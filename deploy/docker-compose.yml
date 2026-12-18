@@ -1,0 +1,32 @@
+# Serveur Cloud (VPS) : PostgreSQL + Mosquitto/TLS + FastAPI + Nginx/HTTPS. Voir docs/GUIDE.md
+services:
+  db:
+    image: postgres:16
+    environment: {POSTGRES_USER: smarthome, POSTGRES_DB: smarthome, POSTGRES_PASSWORD: "${DB_PASSWORD:?}"}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD", "pg_isready", "-U", "smarthome"], interval: 5s, retries: 10}
+    restart: unless-stopped
+  mosquitto:
+    image: eclipse-mosquitto:2
+    working_dir: /app
+    command: mosquitto -c /app/broker/mosquitto.conf
+    volumes: ["../broker:/app/broker:ro", "../certs:/app/certs:ro"]
+    ports: ["8883:8883"]
+    restart: unless-stopped
+  api:
+    build: {context: .., dockerfile: deploy/Dockerfile}
+    env_file: ../.env
+    environment:
+      DATABASE_URL: "postgresql://smarthome:${DB_PASSWORD:?}@db:5432/smarthome"
+      MQTT_HOST: mosquitto
+      MQTT_CA: /app/certs/ca.crt
+    volumes: ["../certs/ca.crt:/app/certs/ca.crt:ro"]
+    depends_on: {db: {condition: service_healthy}, mosquitto: {condition: service_started}}
+    restart: unless-stopped
+  nginx:
+    image: nginx:stable
+    volumes: ["./nginx.conf:/etc/nginx/conf.d/default.conf:ro", "../certs:/etc/nginx/certs:ro"]
+    ports: ["443:443"]
+    depends_on: [api]
+    restart: unless-stopped
+volumes: {pgdata: {}}

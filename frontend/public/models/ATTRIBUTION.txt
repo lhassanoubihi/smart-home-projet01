@@ -1,0 +1,6 @@
+Model: casa_simples.glb
+Local filename: smart_house.glb
+Source repository: https://github.com/kayquer/kit-cidade-lowpoly
+Source file: https://github.com/kayquer/kit-cidade-lowpoly/blob/main/models/residencial/casa_simples.glb
+License: CC0 1.0 (Public Domain Dedication)
+License text: https://creativecommons.org/publicdomain/zero/1.0/

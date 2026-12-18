@@ -1,0 +1,367 @@
+{
+ "version": 1,
+ "author": "Groupe 01",
+ "editor": "wokwi",
+ "parts": [
+  {
+   "type": "wokwi-esp32-devkit-v1",
+   "id": "esp",
+   "left": 0,
+   "top": 0,
+   "attrs": {}
+  },
+  {
+   "type": "wokwi-dht22",
+   "id": "dht",
+   "left": -190,
+   "top": -290,
+   "attrs": {}
+  },
+  {
+   "type": "wokwi-photoresistor-sensor",
+   "id": "ldr",
+   "left": -330,
+   "top": -150,
+   "attrs": {}
+  },
+  {
+   "type": "wokwi-gas-sensor",
+   "id": "mq2",
+   "left": -330,
+   "top": -20,
+   "attrs": {}
+  },
+  {
+   "type": "wokwi-pir-motion-sensor",
+   "id": "pir",
+   "left": -310,
+   "top": 110,
+   "attrs": {}
+  },
+  {
+   "type": "wokwi-hc-sr04",
+   "id": "sr04",
+   "left": -300,
+   "top": 260,
+   "attrs": {}
+  },
+  {
+   "type": "wokwi-slide-switch",
+   "id": "contact",
+   "left": -80,
+   "top": 260,
+   "attrs": {}
+  },
+  {
+   "type": "wokwi-pushbutton",
+   "id": "btn",
+   "left": 40,
+   "top": 260,
+   "attrs": {
+    "color": "blue",
+    "label": "AUTO/MANU"
+   }
+  },
+  {
+   "type": "wokwi-led",
+   "id": "led",
+   "left": 220,
+   "top": -170,
+   "attrs": {
+    "color": "white",
+    "label": "Lumiere"
+   }
+  },
+  {
+   "type": "wokwi-resistor",
+   "id": "r1",
+   "left": 210,
+   "top": -90,
+   "attrs": {
+    "value": "220"
+   }
+  },
+  {
+   "type": "wokwi-led",
+   "id": "fan",
+   "left": 300,
+   "top": -170,
+   "attrs": {
+    "color": "blue",
+    "label": "Ventilateur"
+   }
+  },
+  {
+   "type": "wokwi-resistor",
+   "id": "r2",
+   "left": 300,
+   "top": -90,
+   "attrs": {
+    "value": "220"
+   }
+  },
+  {
+   "type": "wokwi-servo",
+   "id": "servo",
+   "left": 250,
+   "top": -30,
+   "attrs": {}
+  },
+  {
+   "type": "wokwi-buzzer",
+   "id": "bz",
+   "left": 260,
+   "top": 80,
+   "attrs": {}
+  },
+  {
+   "type": "board-mfrc522",
+   "id": "rfid",
+   "left": 240,
+   "top": 190,
+   "attrs": {}
+  }
+ ],
+ "connections": [
+  [
+   "esp:TX0",
+   "$serialMonitor:RX",
+   "green",
+   []
+  ],
+  [
+   "esp:RX0",
+   "$serialMonitor:TX",
+   "green",
+   []
+  ],
+  [
+   "dht:VCC",
+   "esp:3V3",
+   "red",
+   []
+  ],
+  [
+   "dht:GND",
+   "esp:GND.1",
+   "black",
+   []
+  ],
+  [
+   "dht:SDA",
+   "esp:D4",
+   "green",
+   []
+  ],
+  [
+   "ldr:VCC",
+   "esp:3V3",
+   "red",
+   []
+  ],
+  [
+   "ldr:GND",
+   "esp:GND.1",
+   "black",
+   []
+  ],
+  [
+   "ldr:AO",
+   "esp:D34",
+   "green",
+   []
+  ],
+  [
+   "mq2:VCC",
+   "esp:VIN",
+   "red",
+   []
+  ],
+  [
+   "mq2:GND",
+   "esp:GND.1",
+   "black",
+   []
+  ],
+  [
+   "mq2:AOUT",
+   "esp:D35",
+   "green",
+   []
+  ],
+  [
+   "pir:VCC",
+   "esp:VIN",
+   "red",
+   []
+  ],
+  [
+   "pir:GND",
+   "esp:GND.1",
+   "black",
+   []
+  ],
+  [
+   "pir:OUT",
+   "esp:D27",
+   "green",
+   []
+  ],
+  [
+   "sr04:VCC",
+   "esp:VIN",
+   "red",
+   []
+  ],
+  [
+   "sr04:GND",
+   "esp:GND.1",
+   "black",
+   []
+  ],
+  [
+   "sr04:TRIG",
+   "esp:D26",
+   "green",
+   []
+  ],
+  [
+   "sr04:ECHO",
+   "esp:D33",
+   "green",
+   []
+  ],
+  [
+   "contact:2",
+   "esp:D32",
+   "green",
+   []
+  ],
+  [
+   "contact:1",
+   "esp:GND.1",
+   "black",
+   []
+  ],
+  [
+   "btn:1.l",
+   "esp:D21",
+   "green",
+   []
+  ],
+  [
+   "btn:2.l",
+   "esp:GND.1",
+   "black",
+   []
+  ],
+  [
+   "esp:D2",
+   "r1:1",
+   "green",
+   []
+  ],
+  [
+   "r1:2",
+   "led:A",
+   "green",
+   []
+  ],
+  [
+   "led:C",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "esp:D25",
+   "r2:1",
+   "green",
+   []
+  ],
+  [
+   "r2:2",
+   "fan:A",
+   "green",
+   []
+  ],
+  [
+   "fan:C",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "servo:PWM",
+   "esp:D13",
+   "green",
+   []
+  ],
+  [
+   "servo:V+",
+   "esp:VIN",
+   "red",
+   []
+  ],
+  [
+   "servo:GND",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "bz:2",
+   "esp:D14",
+   "green",
+   []
+  ],
+  [
+   "bz:1",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "rfid:3.3V",
+   "esp:3V3",
+   "red",
+   []
+  ],
+  [
+   "rfid:GND",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "rfid:SDA",
+   "esp:D5",
+   "green",
+   []
+  ],
+  [
+   "rfid:SCK",
+   "esp:D18",
+   "green",
+   []
+  ],
+  [
+   "rfid:MOSI",
+   "esp:D23",
+   "green",
+   []
+  ],
+  [
+   "rfid:MISO",
+   "esp:D19",
+   "green",
+   []
+  ],
+  [
+   "rfid:RST",
+   "esp:D22",
+   "green",
+   []
+  ]
+ ]
+}

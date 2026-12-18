@@ -1,0 +1,37 @@
+# Projet 01 — Smart Home (IoT + Machine Learning)
+| Dossier | Contenu |
+|---|---|
+| firmware/ | projet Wokwi ESP32 (sketch.ino, diagram.json, libraries.txt, secrets.h à compléter) |
+| backend/ | API FastAPI, ingestion MQTT, dashboard |
+| frontend/ | application Web responsive React installable (PWA), plan SVG et scène 3D |
+| mobile_app/ | application Flutter Android, alternative mobile native |
+| db/ | schéma PostgreSQL |
+| broker/ | Mosquitto TLS + ACL |
+| ml/ | dataset synthétique, notebook, modèle, inférence |
+| simulator/ | ESP32 virtuel en Python |
+| tests/ | 16 tests de bout en bout |
+| deploy/ | Docker + Nginx (non testé) |
+| docs/ | rapport PDF, guide, API/MQTT, schémas, script et capture vidéo |
+
+Commencer par `docs/GUIDE.md`.
+
+## Plan interactif (React + SVG)
+
+L'interface recommandée se trouve dans `frontend/`. Elle affiche un plan d'appartement interactif en vue de dessus avec salon, cuisine, salle de bain et entrée. Les lampes, le ventilateur, la porte et l'alarme sont reliés aux commandes existantes de l'API.
+
+1. Démarrer l'API et PostgreSQL en suivant `docs/GUIDE.md`.
+2. Dans `frontend/`, lancer `npm install` puis `npm run dev`.
+3. Ouvrir l'adresse locale affichée par Vite (habituellement `http://localhost:5173`).
+4. Choisir **Lancer la démonstration** pour tester l'interface sans API, MQTT ou ESP32. En mode connecté, l'adresse API par défaut est `http://127.0.0.1:8000`. Si votre API utilise une autre adresse, créer `frontend/.env.local` à partir de `.env.example`, régler `VITE_API_BASE_URL`, puis relancer Vite.
+
+Les valeurs de capteurs et prédictions ne s'affichent que lorsqu'elles sont renvoyées par l'API. Le backend ne fournit pas encore de mesure de production ou de consommation électrique ; le graphique énergétique reste donc vide plutôt que d'afficher des valeurs simulées.
+
+Le tableau de bord Web peut être installé depuis Chrome/Edge (menu **Installer l’application**) ou Safari iOS/iPadOS (**Partager → Sur l’écran d’accueil**). Le mode démonstration fonctionne sans API ni ESP32; le mode réel exige toujours un backend accessible. Le workflow GitHub Pages publié avec le projet ne déploie que le frontend.
+
+## Application mobile Flutter
+
+`mobile_app/` contient aussi une application Flutter Android utilisant la même API. Pour l'émulateur Android, lancer `flutter run --dart-define=API_BASE_URL=https://10.0.2.2:8443` après avoir démarré l'API HTTPS et fait approuver son certificat de développement sur l'émulateur.
+
+La prédiction permet de comparer quatre modèles (régression logistique, Random Forest, Extra Trees et Gradient Boosting) avec précision, rappel, exactitude et F1 calculés sur un jeu de test synthétique réservé. Ces scores ne garantissent pas la précision dans une vraie maison.
+
+**À faire avant de rendre** : compléter la page de garde ; tester le firmware dans Wokwi (non compilé) ; déployer ; enregistrer la vidéo de soutenance.

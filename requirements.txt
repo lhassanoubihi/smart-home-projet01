@@ -1,0 +1,16 @@
+fastapi
+uvicorn
+pydantic>=2
+PyJWT
+psycopg[binary]
+paho-mqtt>=2
+pandas
+numpy
+scikit-learn
+joblib
+matplotlib
+nbformat
+nbclient
+ipykernel
+pytest
+httpx

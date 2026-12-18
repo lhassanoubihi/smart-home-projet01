@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Home - Tableau de bord</title>
+<style>
+:root{--bg:#f3f5f7;--card:#fff;--fg:#17212b;--mut:#647383;--acc:#0e7c86;--bad:#c0392b;--line:#dde3e9}
+@media(prefers-color-scheme:dark){:root{--bg:#10161c;--card:#192129;--fg:#e8edf2;--mut:#93a1af;--acc:#35b6c0;--bad:#ff7a6b;--line:#2a3541}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0}h2{font-size:14px;margin:0 0 10px;color:var(--mut)}
+main{max-width:1100px;margin:auto;padding:16px;display:grid;gap:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.v{font-size:24px;font-weight:600}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+button,select,input{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:7px;padding:7px 12px}
+button{cursor:pointer}button.p{background:var(--acc);border-color:var(--acc);color:#fff}button:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.row b{min-width:90px}
+.pill{font-size:12px;border-radius:99px;padding:2px 9px;border:1px solid var(--line);color:var(--mut)}
+.bad{color:var(--bad)}svg{width:100%;height:200px;display:block}
+ul{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto}li{border-bottom:1px solid var(--line);padding:5px 0;overflow-wrap:anywhere}
+#login{max-width:320px;margin:12vh auto;display:grid;gap:10px}[hidden]{display:none!important}
+</style></head><body>
+<form id="login" class="card"><h1>Smart Home</h1>
+<input id="u" placeholder="Utilisateur" autocomplete="username" required>
+<input id="p" type="password" placeholder="Mot de passe" autocomplete="current-password" required>
+<button class="p">Se connecter</button><span id="err" class="bad"></span></form>
+<div id="app" hidden>
+<header><h1>Smart Home</h1><span id="online" class="pill">…</span><span id="role" class="pill"></span><span id="mode" class="pill"></span>
+<button id="out" style="margin-left:auto">Déconnexion</button></header>
+<main>
+<div id="alert" class="card bad" hidden></div>
+<section class="tiles" id="tiles"></section>
+<div class="two">
+<section class="card"><h2>Prédiction de présence à 15 min</h2><div class="v" id="proba">–</div><div id="sugg"></div><div id="pmeta" style="color:var(--mut);font-size:13px"></div></section>
+<section class="card"><h2>Commandes</h2><div id="cmds"></div><div id="ack" style="color:var(--mut)"></div></section>
+</div>
+<section class="card"><h2>Historique</h2><div class="row">
+<select id="sensor"></select><select id="period"><option value="1">1 heure</option><option value="6">6 heures</option><option value="24">24 heures</option><option value="168">7 jours</option></select></div>
+<svg id="chart" viewBox="0 0 600 200"></svg></section>
+<div class="two">
+<section class="card"><h2>Alertes et journal des événements</h2><ul id="events"></ul></section>
+<section class="card" id="cardsbox" hidden><h2>Badges fictifs (administrateur)</h2><ul id="cards"></ul></section>
+</div>
+</main></div>
+<script>
+const $=id=>document.getElementById(id);let token=null,role=null,timer=null,tick=0;
+const S={temperature:["Température","°C",1],humidity:["Humidité","%",0],light:["Lumière","lux",0],presence:["Présence","",0],
+distance:["Distance","cm",0],gas:["Gaz (indice simulé)","/100",0],door_open:["Porte","",0]};
+const CMD=[["led","Lumière",["on","off"]],["fan","Ventilateur",["on","off"]],["buzzer","Buzzer",["on","off"]],["door","Porte",["open"]],["mode","Mode",["auto","manual"]]];
+const LBL={on:"Allumer",off:"Éteindre",open:"Ouvrir",auto:"Auto",manual:"Manuel"};
+for(const k in S)$("sensor").add(new Option(S[k][0],k));
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{"Content-Type":"application/json",...(token&&{Authorization:"Bearer "+token})}});
+ const j=await r.json().catch(()=>({}));if(r.status===401&&token)logout();if(!r.ok)throw new Error(typeof j.detail==="string"?j.detail:"erreur "+r.status);return j}
+$("login").onsubmit=async e=>{e.preventDefault();try{const j=await api("/api/auth/login",{method:"POST",body:JSON.stringify({username:$("u").value,password:$("p").value})});
+ token=j.token;role=j.role;$("p").value="";$("err").textContent="";$("login").hidden=true;$("app").hidden=false;$("role").textContent="rôle : "+role;
+ $("cardsbox").hidden=role!=="admin";buildCmds();tick=0;refresh();timer=setInterval(refresh,2000)}catch(x){$("err").textContent=x.message}};
+function logout(){token=null;clearInterval(timer);$("app").hidden=true;$("login").hidden=false}
+$("out").onclick=logout;
+function buildCmds(){$("cmds").replaceChildren(...CMD.map(([a,name,vals])=>{const d=el("div",null,"row");d.append(el("b",name));
+ for(const v of vals){const b=el("button",LBL[v]);b.id="c-"+a+"-"+v;b.disabled=role==="invite"&&a!=="led";b.onclick=()=>send(a,v);d.append(b)}return d}))}
+async function send(actuator,value){try{const j=await api("/api/commands",{method:"POST",body:JSON.stringify({actuator,value})});$("ack").textContent="Commande envoyée…";
+ for(let i=0;i<12;i++){await new Promise(r=>setTimeout(r,500));const s=await api("/api/commands/"+j.id);
+  if(s.status!=="sent"){$("ack").textContent={done:"✔ Confirmée par l'appareil",rejected:"✖ Refusée : "+s.reason,expired:"✖ Pas de réponse de l'appareil"}[s.status];return}}
+}catch(x){$("ack").textContent="✖ "+x.message}}
+async function refresh(){if(!token)return;try{
+ const d=await api("/api/measurements/latest"),m=d.measurements,dev=d.device;
+ $("online").textContent=dev.online?"● appareil en ligne":"○ appareil hors ligne";$("online").classList.toggle("bad",!dev.online);
+ $("mode").textContent="mode : "+(dev.state.mode||"–");
+ $("tiles").replaceChildren(...Object.entries(S).map(([k,[n,u,dec]])=>{const c=el("div",null,"card");const v=m[k]?.value;
+  let t=v==null?"indisponible":v.toFixed(dec)+" "+u;if(v!=null&&k==="presence")t=v?"Détectée":"Aucune";if(v!=null&&k==="door_open")t=v?"Ouverte":"Fermée";
+  c.append(el("h2",n),el("div",t,"v"+(k==="gas"&&v>=60?" bad":"")));return c}));
+ const g=m.gas?.value>=60&&dev.online;$("alert").hidden=!g;$("alert").textContent="⚠ Alerte air (simulée) : indice de gaz élevé. Ventilation forcée.";
+ const p=(await api("/api/predictions?limit=1")).current;
+ if(p.available){$("proba").textContent=Math.round(p.probability*100)+" %";$("sugg").textContent=p.suggestion;
+  $("pmeta").textContent=`Modèle ${p.model_version} · horizon ${p.horizon_min} min · calculée à ${new Date(p.timestamp).toLocaleTimeString("fr-FR")} · données synthétiques à l'entraînement`}
+ else{$("proba").textContent="indisponible";$("sugg").textContent=p.reason;$("pmeta").textContent="Les règles locales restent actives."}
+ $("events").replaceChildren(...(await api("/api/events")).map(e=>el("li",new Date(e.timestamp).toLocaleTimeString("fr-FR")+"  "+e.type+"  "+e.detail,e.type.startsWith("alerte")||e.type.includes("refus")?"bad":"")));
+ if(role==="admin")$("cards").replaceChildren(...(await api("/api/cards")).map(c=>{const li=el("li",`${c.uid} · ${c.role} · ${c.active?"active":"révoquée"}  `);
+  const b=el("button",c.active?"Révoquer":"Réactiver");b.onclick=async()=>{await api("/api/cards/"+c.id,{method:"PATCH",body:JSON.stringify({active:!c.active})});refresh()};li.append(b);return li}));
+ if(tick++%5===0)chart();
+}catch(x){console.warn(x)}}
+async function chart(){const k=$("sensor").value,h=+$("period").value,end=new Date(),start=new Date(end-h*36e5);
+ const j=await api(`/api/measurements/history?sensor=${k}&start=${start.toISOString()}&end=${end.toISOString()}`);
+ const pts=j.points.filter(p=>p.value!=null),svg=$("chart");const T=(x,y,t,a="start")=>`<text x="${x}" y="${y}" fill="var(--mut)" font-size="11" text-anchor="${a}">${t}</text>`;
+ if(!pts.length){svg.innerHTML=T(300,100,"Aucune donnée sur cette période","middle");return}
+ let lo=Math.min(...pts.map(p=>p.value)),hi=Math.max(...pts.map(p=>p.value));if(hi-lo<1){hi+=.5;lo-=.5}
+ const X=p=>45+550*(new Date(p.timestamp)-start)/(end-start),Y=v=>170-155*(v-lo)/(hi-lo);let out="";
+ for(const v of [lo,(lo+hi)/2,hi])out+=`<line x1="45" x2="595" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/>`+T(40,Y(v)+4,v.toFixed(1),"end");
+ let d="",prev=null;for(const p of pts){const t=new Date(p.timestamp);d+=(prev&&t-prev<Math.max(j.step_s*3000,150000)?"L":"M")+X(p).toFixed(1)+" "+Y(p.value).toFixed(1);prev=t}
+ out+=`<path d="${d}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round"/>`;
+ const f=t=>t.toLocaleString("fr-FR",h>24?{day:"2-digit",month:"2-digit"}:{hour:"2-digit",minute:"2-digit"});
+ svg.innerHTML=out+T(45,192,f(start))+T(595,192,f(end),"end")+T(320,192,S[k][0]+" "+S[k][1],"middle")}
+$("sensor").onchange=$("period").onchange=chart;
+</script></body></html>

@@ -1,0 +1,469 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  ACESFilmicToneMapping,
+  PCFShadowMap,
+  PerspectiveCamera,
+  SRGBColorSpace,
+  Vector3,
+  WebGLRenderer,
+} from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
+import { createHouseScene } from "./houseScene";
+
+const WALK_KEYS = {
+  w: "forward",
+  arrowup: "forward",
+  s: "backward",
+  arrowdown: "backward",
+  a: "left",
+  arrowleft: "left",
+  d: "right",
+  arrowright: "right",
+};
+
+function isOn(value) {
+  return value === true || value === "on" || value === "open";
+}
+
+function disposeScene(root) {
+  const geometries = new Set();
+  const materials = new Set();
+  const textures = new Set();
+
+  root.traverse((object) => {
+    if (object.geometry) geometries.add(object.geometry);
+    if (!object.material) return;
+    const objectMaterials = Array.isArray(object.material)
+      ? object.material
+      : [object.material];
+    objectMaterials.forEach((material) => {
+      materials.add(material);
+      Object.values(material).forEach((value) => {
+        if (value?.isTexture) textures.add(value);
+      });
+    });
+  });
+
+  geometries.forEach((geometry) => geometry.dispose());
+  textures.forEach((texture) => texture.dispose());
+  materials.forEach((material) => material.dispose());
+}
+
+export default function HouseScene3D({
+  deviceState = {},
+  optimisticActuators = {},
+  onShowPlan,
+}) {
+  const mountRef = useRef(null);
+  const sceneRef = useRef(null);
+  const experienceRef = useRef("model");
+  const movementRef = useRef({ forward: false, backward: false, left: false, right: false });
+  const touchWalkRef = useRef(false);
+  const lookPointerRef = useRef(null);
+  const lookPositionRef = useRef({ x: 0, y: 0 });
+  const propsRef = useRef({});
+  propsRef.current = { deviceState, optimisticActuators };
+
+  const [experience, setExperience] = useState("model");
+  const [isLocked, setIsLocked] = useState(false);
+  const [touchWalkActive, setTouchWalkActive] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [isTouchDevice] = useState(() =>
+    typeof window !== "undefined"
+      && (navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches),
+  );
+
+  useEffect(() => {
+    const mount = mountRef.current;
+    if (!mount) return undefined;
+
+    let disposed = false;
+    let renderer;
+    let resizeObserver;
+    let frameTime = 0;
+    let fanVelocity = 0;
+    let canvas;
+    let onPointerDown;
+    let onPointerMove;
+    let onPointerUp;
+
+    try {
+      const house = createHouseScene();
+      const scene = house.scene;
+      const camera = new PerspectiveCamera(38, 1, 0.08, 100);
+      camera.position.set(10, 8.8, 12);
+      const walkCamera = new PerspectiveCamera(74, 1, 0.06, 45);
+      walkCamera.position.set(
+        house.startPosition.x,
+        1.72,
+        house.startPosition.z,
+      );
+      walkCamera.rotation.order = "YXZ";
+      walkCamera.rotation.y = house.startPosition.yaw;
+
+      renderer = new WebGLRenderer({ alpha: true, antialias: true });
+      renderer.setPixelRatio(
+        Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.35 : 1.75),
+      );
+      renderer.outputColorSpace = SRGBColorSpace;
+      renderer.toneMapping = ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = PCFShadowMap;
+      renderer.domElement.setAttribute(
+        "aria-label",
+        "Intérieur 3D de la maison : maquette orbitale et visite immersive",
+      );
+      canvas = renderer.domElement;
+      mount.appendChild(renderer.domElement);
+
+      const orbitControls = new OrbitControls(camera, renderer.domElement);
+      orbitControls.enableDamping = true;
+      orbitControls.dampingFactor = 0.065;
+      orbitControls.enablePan = false;
+      orbitControls.minDistance = 8.2;
+      orbitControls.maxDistance = 21;
+      orbitControls.maxPolarAngle = Math.PI * 0.47;
+      orbitControls.target.set(0, 0.92, 0);
+      orbitControls.autoRotate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      orbitControls.autoRotateSpeed = 0.34;
+      camera.lookAt(orbitControls.target);
+
+      const walkControls = new PointerLockControls(walkCamera, renderer.domElement);
+      walkControls.enabled = false;
+      walkControls.pointerSpeed = 0.75;
+
+      const resize = () => {
+        if (disposed) return;
+        const { width, height } = mount.getBoundingClientRect();
+        if (!width || !height) return;
+        renderer.setSize(width, height, false);
+        camera.aspect = width / height;
+        walkCamera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        walkCamera.updateProjectionMatrix();
+      };
+
+      resizeObserver = new ResizeObserver(resize);
+      resizeObserver.observe(mount);
+      resize();
+
+      const handleLock = () => setIsLocked(true);
+      const handleUnlock = () => setIsLocked(false);
+      walkControls.addEventListener("lock", handleLock);
+      walkControls.addEventListener("unlock", handleUnlock);
+
+      const canMoveTo = (x, z) => {
+        const { bounds, colliders } = house;
+        const radius = 0.25;
+        if (
+          x < bounds.minX
+          || x > bounds.maxX
+          || z < bounds.minZ
+          || z > bounds.maxZ
+        ) return false;
+        return !colliders.some((collider) =>
+          x + radius > collider.minX
+          && x - radius < collider.maxX
+          && z + radius > collider.minZ
+          && z - radius < collider.maxZ);
+      };
+
+      const movePlayer = (delta) => {
+        if (experienceRef.current !== "walk") return;
+        if (!walkControls.isLocked && !touchWalkRef.current) return;
+
+        const direction = walkControls.getDirection(new Vector3());
+        direction.y = 0;
+        direction.normalize();
+        const right = new Vector3().crossVectors(direction, new Vector3(0, 1, 0)).normalize();
+        const movement = new Vector3();
+        const keys = movementRef.current;
+        if (keys.forward) movement.add(direction);
+        if (keys.backward) movement.sub(direction);
+        if (keys.right) movement.add(right);
+        if (keys.left) movement.sub(right);
+        if (movement.lengthSq() === 0) return;
+
+        movement.normalize().multiplyScalar(delta * 2.35);
+        const x = walkCamera.position.x;
+        const z = walkCamera.position.z;
+        const nextX = x + movement.x;
+        const nextZ = z + movement.z;
+        if (canMoveTo(nextX, z)) walkCamera.position.x = nextX;
+        if (canMoveTo(walkCamera.position.x, nextZ)) walkCamera.position.z = nextZ;
+      };
+
+      const handleKeyDown = (event) => {
+        const key = event.key.toLowerCase();
+        const direction = WALK_KEYS[key];
+        if (!direction || experienceRef.current !== "walk") return;
+        movementRef.current[direction] = true;
+        event.preventDefault();
+      };
+      const handleKeyUp = (event) => {
+        const direction = WALK_KEYS[event.key.toLowerCase()];
+        if (direction) movementRef.current[direction] = false;
+      };
+      const stopMovement = () => {
+        movementRef.current = { forward: false, backward: false, left: false, right: false };
+      };
+      const handlePointerLockError = () => {
+        touchWalkRef.current = true;
+        setTouchWalkActive(true);
+        setIsLocked(false);
+      };
+
+      onPointerDown = (event) => {
+        if (experienceRef.current !== "walk" || walkControls.isLocked) return;
+        lookPointerRef.current = event.pointerId;
+        lookPositionRef.current = { x: event.clientX, y: event.clientY };
+        canvas.setPointerCapture?.(event.pointerId);
+      };
+      onPointerMove = (event) => {
+        if (event.pointerId !== lookPointerRef.current) return;
+        const last = lookPositionRef.current;
+        const deltaX = event.clientX - last.x;
+        const deltaY = event.clientY - last.y;
+        lookPositionRef.current = { x: event.clientX, y: event.clientY };
+        walkCamera.rotation.y -= deltaX * 0.004;
+        walkCamera.rotation.x = Math.max(
+          -1.2,
+          Math.min(1.2, walkCamera.rotation.x - deltaY * 0.004),
+        );
+      };
+      onPointerUp = (event) => {
+        if (event.pointerId === lookPointerRef.current) lookPointerRef.current = null;
+      };
+
+      renderer.domElement.addEventListener("pointerdown", onPointerDown);
+      renderer.domElement.addEventListener("pointermove", onPointerMove);
+      renderer.domElement.addEventListener("pointerup", onPointerUp);
+      renderer.domElement.addEventListener("pointercancel", onPointerUp);
+      window.addEventListener("keydown", handleKeyDown);
+      window.addEventListener("keyup", handleKeyUp);
+      window.addEventListener("blur", stopMovement);
+      document.addEventListener("pointerlockerror", handlePointerLockError);
+
+      sceneRef.current = { house, camera, walkCamera, orbitControls, walkControls, renderer };
+
+      renderer.setAnimationLoop((time) => {
+        const delta = frameTime ? Math.min((time - frameTime) / 1000, 0.05) : 0;
+        frameTime = time;
+        const state = propsRef.current;
+        const actuators = state.deviceState?.actuators || {};
+        const lightOn = state.optimisticActuators?.led ?? isOn(actuators.led);
+        const fanOn = state.optimisticActuators?.fan ?? isOn(actuators.fan);
+        const doorOpen = state.optimisticActuators?.door ?? isOn(actuators.door);
+        const alarmOn = state.optimisticActuators?.buzzer ?? isOn(actuators.buzzer);
+        const lampTarget = lightOn ? 2.1 : 0;
+
+        house.lights.forEach(({ light, bulb }) => {
+          light.intensity += (lampTarget - light.intensity) * (1 - Math.exp(-delta * 3.2));
+          bulb.material.emissiveIntensity += (
+            (lightOn ? 1.15 : 0.18) - bulb.material.emissiveIntensity
+          ) * (1 - Math.exp(-delta * 3.2));
+        });
+        fanVelocity += ((fanOn ? 4.2 : 0) - fanVelocity) * (1 - Math.exp(-delta * 2.5));
+        house.fans.rotation.y += fanVelocity * delta;
+        house.door.rotation.y += (
+          (doorOpen ? -Math.PI * 0.48 : 0) - house.door.rotation.y
+        ) * (1 - Math.exp(-delta * 4));
+        house.alarm.material.color.set(alarmOn ? "#d9574f" : "#c78891");
+        house.alarm.material.emissive.set(alarmOn ? "#9e2925" : "#000000");
+        house.alarm.material.emissiveIntensity = alarmOn ? 0.8 : 0;
+
+        if (experienceRef.current === "model") {
+          orbitControls.update();
+          renderer.render(scene, camera);
+        } else {
+          movePlayer(delta);
+          renderer.render(scene, walkCamera);
+        }
+      });
+
+      setLoaded(true);
+
+      return () => {
+        disposed = true;
+        resizeObserver?.disconnect();
+        window.removeEventListener("keydown", handleKeyDown);
+        window.removeEventListener("keyup", handleKeyUp);
+        window.removeEventListener("blur", stopMovement);
+        document.removeEventListener("pointerlockerror", handlePointerLockError);
+        renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+        renderer.domElement.removeEventListener("pointermove", onPointerMove);
+        renderer.domElement.removeEventListener("pointerup", onPointerUp);
+        renderer.domElement.removeEventListener("pointercancel", onPointerUp);
+        if (walkControls.isLocked) walkControls.unlock();
+        walkControls.removeEventListener("lock", handleLock);
+        walkControls.removeEventListener("unlock", handleUnlock);
+        orbitControls.dispose();
+        walkControls.dispose();
+        renderer.setAnimationLoop(null);
+        disposeScene(scene);
+        renderer.dispose();
+        renderer.domElement.remove();
+        sceneRef.current = null;
+      };
+    } catch (error) {
+      setLoadError(
+        `La scène 3D n’a pas pu démarrer : ${error instanceof Error ? error.message : "erreur inconnue"}`,
+      );
+      return () => {
+        disposed = true;
+        resizeObserver?.disconnect();
+        renderer?.dispose();
+        renderer?.domElement.remove();
+      };
+    }
+  }, [isTouchDevice]);
+
+  function setMove(direction, active) {
+    movementRef.current[direction] = active;
+  }
+
+  function startWalkthrough() {
+    const controls = sceneRef.current?.walkControls;
+    const camera = sceneRef.current?.walkCamera;
+    const house = sceneRef.current?.house;
+    if (!controls || !camera || !house) return;
+
+    experienceRef.current = "walk";
+    setExperience("walk");
+    house.cutawayFront.visible = false;
+    house.walkthroughFront.visible = true;
+    sceneRef.current.orbitControls.enabled = false;
+    controls.enabled = true;
+    camera.position.set(house.startPosition.x, 1.72, house.startPosition.z);
+    camera.rotation.set(0, house.startPosition.yaw, 0, "YXZ");
+    movementRef.current = { forward: false, backward: false, left: false, right: false };
+
+    if (isTouchDevice || typeof controls.domElement.requestPointerLock !== "function") {
+      touchWalkRef.current = true;
+      setTouchWalkActive(true);
+    } else {
+      touchWalkRef.current = false;
+      setTouchWalkActive(false);
+      controls.lock();
+    }
+  }
+
+  function showModel() {
+    const resources = sceneRef.current;
+    if (!resources) return;
+    experienceRef.current = "model";
+    setExperience("model");
+    touchWalkRef.current = false;
+    setTouchWalkActive(false);
+    setIsLocked(false);
+    movementRef.current = { forward: false, backward: false, left: false, right: false };
+    resources.house.cutawayFront.visible = true;
+    resources.house.walkthroughFront.visible = false;
+    resources.orbitControls.enabled = true;
+    resources.walkControls.enabled = false;
+    if (resources.walkControls.isLocked) resources.walkControls.unlock();
+  }
+
+  return (
+    <div className={`house-scene-3d ${experience === "walk" ? "walking" : ""}`} ref={mountRef}>
+      <div className="scene-experience-toggle" role="tablist" aria-label="Mode de visite 3D">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={experience === "model"}
+          className={experience === "model" ? "selected" : ""}
+          onClick={showModel}
+        >
+          Maquette
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={experience === "walk"}
+          className={experience === "walk" ? "selected" : ""}
+          onClick={startWalkthrough}
+        >
+          Visite
+        </button>
+      </div>
+
+      {!loaded && !loadError && (
+        <div className="scene-3d-loading" role="status">Construction de la maison en 3D…</div>
+      )}
+      {loadError && (
+        <div className="scene-3d-error" role="alert">
+          <strong>Vue 3D indisponible</strong>
+          <span>{loadError}</span>
+          <button type="button" onClick={onShowPlan}>Afficher le plan interactif</button>
+        </div>
+      )}
+
+      {experience === "walk" && !isLocked && !touchWalkActive && (
+        <div className="walk-start-card">
+          <span>VISITE IMMERSIVE</span>
+          <strong>Entrez dans votre maison</strong>
+          <p>WASD pour marcher · souris pour regarder · Échap pour sortir</p>
+          <button type="button" onClick={startWalkthrough}>Commencer la visite <span>→</span></button>
+        </div>
+      )}
+
+      {experience === "walk" && (
+        <div className="walk-instructions" role="status">
+          {isLocked
+            ? "WASD pour marcher · Échap pour quitter"
+            : "Glissez pour regarder · utilisez les flèches pour marcher"}
+        </div>
+      )}
+
+      {experience === "walk" && (isTouchDevice || touchWalkActive) && (
+        <div className="walk-touch-pad" aria-label="Commandes de déplacement">
+          <button
+            type="button"
+            aria-label="Avancer"
+            onPointerDown={(event) => { event.preventDefault(); setMove("forward", true); }}
+            onPointerUp={() => setMove("forward", false)}
+            onPointerLeave={() => setMove("forward", false)}
+            onPointerCancel={() => setMove("forward", false)}
+          >↑</button>
+          <div>
+            <button
+              type="button"
+              aria-label="Aller à gauche"
+              onPointerDown={(event) => { event.preventDefault(); setMove("left", true); }}
+              onPointerUp={() => setMove("left", false)}
+              onPointerLeave={() => setMove("left", false)}
+              onPointerCancel={() => setMove("left", false)}
+            >←</button>
+            <button
+              type="button"
+              aria-label="Reculer"
+              onPointerDown={(event) => { event.preventDefault(); setMove("backward", true); }}
+              onPointerUp={() => setMove("backward", false)}
+              onPointerLeave={() => setMove("backward", false)}
+              onPointerCancel={() => setMove("backward", false)}
+            >↓</button>
+            <button
+              type="button"
+              aria-label="Aller à droite"
+              onPointerDown={(event) => { event.preventDefault(); setMove("right", true); }}
+              onPointerUp={() => setMove("right", false)}
+              onPointerLeave={() => setMove("right", false)}
+              onPointerCancel={() => setMove("right", false)}
+            >→</button>
+          </div>
+        </div>
+      )}
+
+      <div className="scene-3d-hint">
+        <span className="scene-live-dot" />
+        <div>
+          <strong>{experience === "walk" ? "Visite immersive" : "Maquette 3D"}</strong>
+          <span>{experience === "walk" ? "Explorez les pièces à hauteur d’homme" : "Glissez pour tourner · molette pour zoomer"}</span>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,46 @@
+{
+  "evaluation": "holdout_synthetic_test",
+  "test_samples": 12943,
+  "models": [
+    {
+      "id": "logistic_regression",
+      "name": "Régression logistique",
+      "threshold": 0.53,
+      "accuracy": 0.8752,
+      "precision": 0.8842,
+      "recall": 0.7764,
+      "f1": 0.8268,
+      "test_samples": 12943
+    },
+    {
+      "id": "random_forest",
+      "name": "Random Forest",
+      "threshold": 0.47,
+      "accuracy": 0.8897,
+      "precision": 0.9162,
+      "recall": 0.7843,
+      "f1": 0.8451,
+      "test_samples": 12943
+    },
+    {
+      "id": "extra_trees",
+      "name": "Extra Trees",
+      "threshold": 0.54,
+      "accuracy": 0.8902,
+      "precision": 0.9123,
+      "recall": 0.7897,
+      "f1": 0.8466,
+      "test_samples": 12943
+    },
+    {
+      "id": "gradient_boosting",
+      "name": "Gradient Boosting",
+      "threshold": 0.5,
+      "accuracy": 0.8931,
+      "precision": 0.922,
+      "recall": 0.7879,
+      "f1": 0.8497,
+      "test_samples": 12943
+    }
+  ]
+}

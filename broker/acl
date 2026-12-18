@@ -1,0 +1,20 @@
+# Moindre privilege : un compte par composant
+user esp32-groupe01
+topic write iot/groupe01/telemetry
+topic write iot/groupe01/status
+topic write iot/groupe01/alerts
+topic write iot/groupe01/rfid
+topic write iot/groupe01/ack
+topic read  iot/groupe01/commands
+topic read  iot/groupe01/cards
+
+user backend
+topic read  iot/groupe01/telemetry
+topic read  iot/groupe01/status
+topic read  iot/groupe01/alerts
+topic read  iot/groupe01/rfid
+topic read  iot/groupe01/ack
+topic write iot/groupe01/commands
+topic write iot/groupe01/cards
+topic write iot/groupe01/predictions
+topic read  iot/groupe01/predictions
