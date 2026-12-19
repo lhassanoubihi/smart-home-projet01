@@ -28,6 +28,7 @@ import {
   ShieldCheck,
   Sofa,
   Sparkles,
+  Sprout,
   Sun,
   Thermometer,
   Utensils,
@@ -77,6 +78,7 @@ const VILLA_ROOMS = [
   { id: "bureau", label: "Bureau", Icon: Briefcase },
   { id: "gite", label: "Gîte", Icon: Building2 },
   { id: "garage", label: "Garage", Icon: Car },
+  { id: "jardin", label: "Jardin", Icon: Sprout },
 ];
 
 const AREA_NAV = [
@@ -86,8 +88,8 @@ const AREA_NAV = [
 ];
 
 const planRoomForArea = (id) => {
-  if (id === "piscine") return "overview";
-  return ROOMS.some((room) => room.id === id) ? id : "salon";
+  if (id === "overview") return "overview";
+  return AREA_NAV.some((area) => area.id === id) ? id : "salon";
 };
 
 const SENSORS = [
@@ -580,7 +582,7 @@ function App() {
       });
       return next;
     });
-  }, [actualActuators.led, actualActuators.fan, actualActuators.door, actualActuators.buzzer]);
+  }, [actualActuators.led, actualActuators.fan, actualActuators.door, actualActuators.buzzer, actualActuators.pump]);
 
   useEffect(() => {
     if (modePreview && displayMode === deviceState.mode) setModePreview(null);
@@ -615,7 +617,7 @@ function App() {
   const airQualityLabel = !Number.isFinite(airQuality)
     ? "Mesure indisponible"
     : airQuality < 35 ? "Air sain" : airQuality < 60 ? "Air à surveiller" : "Alerte air";
-  const activeDeviceCount = ["led", "fan", "buzzer"].filter((key) => isOn(actuators[key])).length + (isOn(actuators.door) ? 1 : 0);
+  const activeDeviceCount = ["led", "fan", "buzzer", "pump"].filter((key) => isOn(actuators[key])).length + (isOn(actuators.door) ? 1 : 0);
   let homeStatus = "Connexion à votre maison…";
   if (latest) {
     if (isOn(actuators.buzzer)) homeStatus = session.demo ? "Alarme sonore simulée active · bip dans le navigateur" : "Une alerte sonore est active";
@@ -686,7 +688,7 @@ function App() {
   }
 
   function clearCommandPreview(actuator) {
-    if (["led", "fan", "door", "buzzer"].includes(actuator)) {
+    if (["led", "fan", "door", "buzzer", "pump"].includes(actuator)) {
       setSceneActuatorOverrides((current) => {
         const next = { ...current };
         delete next[actuator];
@@ -736,7 +738,7 @@ function App() {
     setSelected(actuator);
     setActiveScene("");
     setCommandBusy(actuator);
-    const sceneActuator = ["led", "fan", "door", "buzzer"].includes(actuator);
+    const sceneActuator = ["led", "fan", "door", "buzzer", "pump"].includes(actuator);
     if (sceneActuator) {
       setSceneActuatorOverrides((current) => ({
         ...current,
@@ -751,6 +753,11 @@ function App() {
         const next = applyDemoCommand(latestRef.current, actuator, value);
         commitSnapshot(next);
         setPrediction(makeDemoPrediction(models?.selected || "random_forest", next));
+        if (next.commandStatus === "rejected") {
+          clearCommandPreview(actuator);
+          setNotice({ type: "error", text: next.commandReason || "Commande refusée par la règle locale de sécurité." });
+          return false;
+        }
         setNotice({
           type: "success",
           text: actuator === "buzzer"
@@ -785,14 +792,14 @@ function App() {
   }
 
   async function sendScenario(scenario) {
-    if (commandBusy) return;
+    if (commandBusy) return false;
     if (session.demo && scenario.commands.some(({ actuator, value }) => actuator === "buzzer" && value === "on")) {
       primeDemoAlarmAudio();
     }
     setActiveScene(scenario.id);
     setCommandBusy(`scene:${scenario.id}`);
     scenario.commands.forEach(({ actuator, value }) => {
-      if (["led", "fan", "door", "buzzer"].includes(actuator)) {
+      if (["led", "fan", "door", "buzzer", "pump"].includes(actuator)) {
         setSceneActuatorOverrides((current) => ({
           ...current,
           [actuator]: actuator === "door" ? value === "open" : value === "on",
@@ -803,14 +810,21 @@ function App() {
     try {
       if (session.demo) {
         await new Promise((resolve) => window.setTimeout(resolve, 520));
-        if (sessionRef.current !== session) return;
+        if (sessionRef.current !== session) return false;
         const next = applyDemoScenario(latestRef.current, scenario);
         commitSnapshot(next);
         setPrediction(makeDemoPrediction(models?.selected || "random_forest", next));
+        if (next.commandStatus === "rejected") {
+          setSceneActuatorOverrides({});
+          setModePreview(null);
+          setNotice({ type: "error", text: next.commandReason || "Le scénario a été bloqué par une règle locale de sécurité." });
+          return false;
+        }
         setNotice({ type: "success", text: `Scénario ${scenario.label} activé · simulation locale.` });
+        return true;
       } else {
         for (const command of scenario.commands) {
-          if (sessionRef.current?.token !== session.token) return;
+          if (sessionRef.current?.token !== session.token) return false;
           await apiRequest("/api/commands", session.token, {
             method: "POST",
             body: JSON.stringify(command),
@@ -818,12 +832,14 @@ function App() {
         }
         setNotice({ type: "info", text: `Scénario ${scenario.label} envoyé · confirmation en cours.` });
         refresh(session.token);
+        return true;
       }
     } catch (error) {
-      if (sessionRef.current !== session) return;
+      if (sessionRef.current !== session) return false;
       setSceneActuatorOverrides({});
       setModePreview(null);
       setNotice({ type: "error", text: error.message });
+      return false;
     } finally {
       setCommandBusy("");
     }
@@ -1066,7 +1082,7 @@ function App() {
                           if (AREA_NAV.some((area) => area.id === id)) {
                             setSelectedRoom(planRoomForArea(id));
                           } else if (id === "overview") {
-                            setSelectedRoom("salon");
+                            setSelectedRoom("overview");
                           }
                           if (NAV_SECTION_IDS.includes(id) && window.location.hash !== `#${id}`) {
                             window.history.pushState(null, "", `#${id}`);
@@ -1085,7 +1101,7 @@ function App() {
                 ) : (
                   <>
                     <div className="room-segments" role="tablist" aria-label="Pièces de la maison">
-                      {ROOMS.map((room) => (
+                      {AREA_NAV.map((room) => (
                         <button key={room.id} role="tab" aria-selected={selectedRoom === room.id} className={selectedRoom === room.id ? "selected" : ""} onClick={() => focusRoom(room.id)}>{room.label}</button>
                       ))}
                     </div>
@@ -1300,7 +1316,9 @@ function App() {
           token={session.token}
           measurements={measurements}
           actuators={actuators}
+          device={device}
           onCommand={sendCommand}
+          onScenario={sendScenario}
           onProfile={applyProfile}
           refreshKey={updatedAt?.getTime() || 0}
         />

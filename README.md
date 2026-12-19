@@ -17,7 +17,7 @@ Commencer par `docs/GUIDE.md`. La [présentation](docs/PRESENTATION.md) et le [r
 
 ## Plan interactif (React + SVG)
 
-L'interface recommandée se trouve dans `frontend/`. Elle affiche un plan interactif et une villa 3D agrandie avec deux ailes : salon, cuisine, salle de bain, entrée, chambre, bureau, gîte, garage, piscine et jardin. Le dock latéral et les points de vue 3D ouvrent chaque zone précisément. Les lampes, le ventilateur, la porte (`open`/`closed`) et l'alarme sont reliés aux commandes de l'API.
+L'interface recommandée se trouve dans `frontend/`. Elle affiche un plan interactif 2D aligné sur la villa, la piscine et le jardin, ainsi qu'une villa 3D agrandie avec deux ailes : salon, cuisine, salle de bain, entrée, chambre, bureau, gîte, garage, piscine et jardin. Le dock latéral et les points de vue 3D ouvrent chaque zone précisément. Les lampes, le ventilateur, la porte (`open`/`closed`), l'alarme et l'arrosage sont reliés aux commandes de l'API.
 
 1. Démarrer l'API et PostgreSQL en suivant `docs/GUIDE.md`.
 2. Dans `frontend/`, lancer `npm install` puis `npm run dev`.
@@ -30,7 +30,7 @@ Les valeurs de capteurs et prédictions ne s'affichent que lorsqu'elles sont ren
 
 - **Jardin automatisé** : humidité du sol (`soil_moisture`), hystérésis d’arrosage et commande `pump` via un relais.
 - **Qualité de l’air** : particules `pm25` et alerte `air_quality`, en plus de l’indice de gaz historique.
-- **Assistant vocal** : reconnaissance française du navigateur et synthèse vocale locale ; aucune donnée audio n’est envoyée à l’API. Le navigateur doit prendre en charge `SpeechRecognition`.
+- **Assistant IA texte et voix** : commandes et questions sur l’état de la villa, avec reconnaissance française du navigateur et synthèse vocale locale. Le transcrit est envoyé à notre API authentifiée ; aucune donnée audio n’est envoyée à cette API. Gemini reste configuré uniquement côté backend. Voir [docs/ASSISTANT.md](docs/ASSISTANT.md) pour le catalogue exhaustif et le parcours MQTT.
 - **3D** : badge RFID et carte d’information sont deux objets indépendants, avec interrupteurs d’affichage persistants dans `smart-home-scene-overlays`.
 - **Administration** : les comptes admin peuvent créer des utilisateurs, changer leurs rôles, activer/désactiver leurs comptes, réinitialiser leur mot de passe et activer chaque module par utilisateur. Le dernier administrateur actif ne peut pas être retiré. Le retrait est logique pour conserver le journal.
 

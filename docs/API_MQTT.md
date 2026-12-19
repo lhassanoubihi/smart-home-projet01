@@ -13,6 +13,8 @@
 | GET /api/predictions/models | tous | modèles disponibles et modèle sélectionné |
 | PUT /api/predictions/models `{model_id}` | tous | sélectionne un modèle : régression logistique, Random Forest, Extra Trees ou Gradient Boosting |
 | POST /api/commands | selon rôle | `{actuator,value}` -> 202 `{id,status}` |
+| GET /api/assistant/commands | `voice_assistant` | catalogue exhaustif des actions, scénarios et permissions |
+| POST /api/assistant/chat | `voice_assistant` | `{message}` -> réponse et éventuelle action validée |
 | GET /api/commands/{id} | tous | sent, done, rejected ou expired (10 s) |
 | GET /api/events?limit= | tous (invité : alertes seules) | journal |
 | GET /api/cards · PATCH /api/cards/{id} `{active,location}` | admin | badges, emplacement et révocation |
@@ -20,7 +22,7 @@
 | PATCH /api/users/{id} | admin | rôle, activation, mot de passe et modules par utilisateur |
 | DELETE /api/users/{id} | admin | retrait logique, révocation des badges et conservation du journal |
 
-Actionneurs : led, fan, buzzer, pump (on/off), door (open/closed), mode (auto/manual). La commande `door=open` reste ouverte jusqu'à `door=closed`; l'ouverture temporaire du badge RFID est distincte. L'invité ne peut commander que `led`. `pump` exige le rôle resident/admin **et** le module `garden` activé pour le compte. Les modules `air_quality` et `voice_assistant` sont également contrôlés par les permissions ; l’assistant vocal utilise la reconnaissance du navigateur et ne transfère pas d’audio à l’API. Dans la démo Web, `buzzer=on` active aussi un bip local simulé via Web Audio ; ce bip s'arrête à `buzzer=off` et n'est jamais joué en mode connecté.
+Actionneurs : led, fan, buzzer, pump (on/off), door (open/closed), mode (auto/manual). La commande `door=open` reste ouverte jusqu'à `door=closed`; l'ouverture temporaire du badge RFID est distincte. L'invité ne peut commander que `led`. `pump` exige le rôle resident/admin **et** le module `garden` activé pour le compte. Les modules `air_quality` et `voice_assistant` sont également contrôlés par les permissions ; l’assistant vocal utilise la reconnaissance du navigateur et ne transfère pas d’audio à l’API. Le chat retourne une action validée que le frontend transmet à `/api/commands` ; il ne publie pas une seconde fois sur MQTT. `GEMINI_API_KEY` est lue uniquement par le backend. Dans la démo Web, `buzzer=on` active aussi un bip local simulé via Web Audio ; ce bip s'arrête à `buzzer=off` et n'est jamais joué en mode connecté. Voir [ASSISTANT.md](ASSISTANT.md) pour le catalogue complet.
 Il n'existe pas encore de route de mesure de production solaire ou de consommation électrique. Les estimations de la démo sont documentées dans [SOLAR.md](SOLAR.md) et ne doivent pas être confondues avec des mesures API. Pour une future source réelle, les clients lisent un objet `energy` optionnel dans `GET /api/measurements/latest`; son absence laisse la section correspondante indisponible. Une consommation réelle peut être fournie dans `energy.consumption` (ou `consumption`) avec son propre indicateur `available` ; sans cette source, aucune valeur n'est déduite des capteurs.
 La documentation OpenAPI interactive est disponible sur `/docs`.
 

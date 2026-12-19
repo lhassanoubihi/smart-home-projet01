@@ -258,8 +258,12 @@ export function applyDemoCommand(previous, actuator, value, now = new Date()) {
   internal.actuators.pump ||= "off";
 
   if (internal.gas >= 60 && actuator === "fan" && value === "off") {
-    addEvent(internal, "commande:refus", "Ventilation bloquée : règle locale d’alerte air prioritaire", now);
-    return materialize(internal, now);
+    const reason = "Ventilation bloquée : règle locale d’alerte air prioritaire";
+    addEvent(internal, "commande:refus", reason, now);
+    const result = materialize(internal, now);
+    result.commandStatus = "rejected";
+    result.commandReason = reason;
+    return result;
   }
 
   if (actuator === "mode") {
@@ -273,7 +277,9 @@ export function applyDemoCommand(previous, actuator, value, now = new Date()) {
   const label = ACTUATOR_LABELS[actuator] || actuator;
   const stateLabel = VALUE_LABELS[value] || value;
   addEvent(internal, actuator === "door" ? "door" : "commande", `${label} ${stateLabel} depuis le tableau de bord`, now);
-  return materialize(internal, now);
+  const result = materialize(internal, now);
+  result.commandStatus = "done";
+  return result;
 }
 
 export function applyDemoScenario(previous, scenario, now = new Date()) {
@@ -286,10 +292,13 @@ export function applyDemoScenario(previous, scenario, now = new Date()) {
         actuators: { ...previous.simulation.actuators, buzzer: "off" },
       }, now)
     : previous;
-  const result = scenario.commands.reduce(
-    (snapshot, command) => applyDemoCommand(snapshot, command.actuator, command.value, now),
-    base,
-  );
+  let refusedDuringScenario = false;
+  const result = scenario.commands.reduce((snapshot, command) => {
+    if (refusedDuringScenario) return snapshot;
+    const next = applyDemoCommand(snapshot, command.actuator, command.value, now);
+    if (next.commandStatus === "rejected") refusedDuringScenario = true;
+    return next;
+  }, base);
   if (scenario.id !== "alerteAir" || !result?.simulation) return result;
   const internal = {
     ...result.simulation,
@@ -306,7 +315,10 @@ export function applyDemoScenario(previous, scenario, now = new Date()) {
       ...result.simulation.events,
     ],
   };
-  return materialize(internal, now);
+  const alertResult = materialize(internal, now);
+  alertResult.commandStatus = result.commandStatus || "done";
+  if (result.commandReason) alertResult.commandReason = result.commandReason;
+  return alertResult;
 }
 
 export function makeDemoPrediction(modelId, snapshot) {

@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Activity, Droplets, Mic2, Sprout, UsersRound, Wind } from "lucide-react";
 import { apiRequest } from "./api";
+import AssistantPanel from "./AssistantPanel";
 import "./modules.css";
 
 const MODULE_META = {
@@ -27,7 +28,9 @@ export default function ModulesPanel({
   token,
   measurements = {},
   actuators = {},
+  device = {},
   onCommand,
+  onScenario,
   onProfile,
   refreshKey = 0,
 }) {
@@ -41,9 +44,6 @@ export default function ModulesPanel({
   const [adminOpen, setAdminOpen] = useState(false);
   const [newUser, setNewUser] = useState({ username: "", password: "", role: "invite", features: { garden: false, air_quality: false, voice_assistant: false } });
   const [passwordDrafts, setPasswordDrafts] = useState({});
-  const [voiceState, setVoiceState] = useState("idle");
-  const [voiceTranscript, setVoiceTranscript] = useState("");
-  const recognitionRef = useRef(null);
 
   const features = demo
     ? { garden: true, air_quality: true, voice_assistant: true }
@@ -75,8 +75,6 @@ export default function ModulesPanel({
     loadProfile();
     loadUsers();
   }, [loadProfile, loadUsers, refreshKey]);
-
-  useEffect(() => () => recognitionRef.current?.abort(), []);
 
   function updateUser(user, changes) {
     setUsers((current) => current.map((item) => item.id === user.id ? { ...item, ...changes } : item));
@@ -131,84 +129,6 @@ export default function ModulesPanel({
     }
   }
 
-  function speak(text) {
-    if (typeof window === "undefined" || !window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "fr-FR";
-    window.speechSynthesis.speak(utterance);
-  }
-
-  async function voiceCommand(transcript) {
-    const text = transcript.toLowerCase();
-    setVoiceTranscript(transcript);
-    let command;
-    if (/lumi[èe]re/.test(text)) command = ["led", /désactiv|éteint|off/.test(text) ? "off" : "on"];
-    else if (/ventilation|air/.test(text)) command = ["fan", /désactiv|éteint|off/.test(text) ? "off" : "on"];
-    else if (/arrosage|jardin|pompe/.test(text)) command = ["pump", /désactiv|éteint|off/.test(text) ? "off" : "on"];
-    else if (/porte/.test(text)) command = ["door", /ferm/.test(text) ? "closed" : "open"];
-    if (!command) {
-      setVoiceState("error");
-      speak("Commande non reconnue. Essayez lumière, ventilation, arrosage ou porte.");
-      return;
-    }
-    const [actuator, value] = command;
-    const allowed = demo || actuator !== "pump" || features.garden;
-    if (!allowed) {
-      setVoiceState("error");
-      speak("Le module jardin est désactivé pour ce compte.");
-      return;
-    }
-    try {
-      const sent = await onCommand?.(actuator, value);
-      setVoiceState(sent === false ? "error" : "idle");
-      if (sent !== false) speak(`Commande ${actuator} ${value}.`);
-    } catch {
-      setVoiceState("error");
-      setVoiceTranscript("La commande n’a pas pu être envoyée.");
-    }
-  }
-
-  function startVoice() {
-    if (!features.voice_assistant) {
-      setVoiceState("error");
-      return;
-    }
-    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Recognition) {
-      setVoiceState("error");
-      setVoiceTranscript("La reconnaissance vocale n’est pas disponible dans ce navigateur.");
-      return;
-    }
-    if (recognitionRef.current) {
-      recognitionRef.current.stop();
-      recognitionRef.current = null;
-      setVoiceState("idle");
-      return;
-    }
-    const recognition = new Recognition();
-    recognition.lang = "fr-FR";
-    recognition.interimResults = false;
-    recognition.continuous = false;
-    recognition.onstart = () => setVoiceState("listening");
-    recognition.onresult = (event) => voiceCommand(event.results[0][0].transcript);
-    recognition.onerror = (event) => {
-      setVoiceState("error");
-      setVoiceTranscript(event.error === "not-allowed" ? "Autorisez le microphone dans le navigateur." : "La reconnaissance vocale a été interrompue.");
-      recognitionRef.current = null;
-    };
-    recognition.onend = () => {
-      recognitionRef.current = null;
-      setVoiceState((current) => current === "listening" ? "idle" : current);
-    };
-    recognitionRef.current = recognition;
-    try { recognition.start(); } catch {
-      recognitionRef.current = null;
-      setVoiceState("error");
-      setVoiceTranscript("Impossible de démarrer la reconnaissance vocale.");
-    }
-  }
-
   const pumpOn = isOn(actuators.pump);
   const airIndex = Number(measurements.gas?.value);
   const airLabel = !Number.isFinite(airIndex) ? "Mesure indisponible" : airIndex >= 60 ? "Alerte air" : airIndex >= 35 ? "Air à surveiller" : "Air sain";
@@ -240,16 +160,16 @@ export default function ModulesPanel({
           <small>{demo ? "Valeurs simulées dans le navigateur, sans MQTT." : measurements.pm25 ? "Mesures transmises par l’ESP32 via MQTT." : "En attente d’une mesure PM2.5 de l’appareil."}</small>
         </article>
 
-        <article className="module-card glass-card voice-module">
-          <div className="module-card-top"><span className="module-icon voice"><Mic2 size={20} /></span><span className={`module-state ${features.voice_assistant ? "enabled" : ""}`}>{features.voice_assistant ? "ACTIF" : "DÉSACTIVÉ"}</span></div>
-          <h3>{MODULE_META.voice_assistant.label}</h3><p>{MODULE_META.voice_assistant.description}</p>
-          <button type="button" className={`voice-button ${voiceState === "listening" ? "listening" : ""}`} disabled={!features.voice_assistant} onClick={startVoice}>
-            <Mic2 size={17} />{voiceState === "listening" ? "Écoute en cours · appuyer pour arrêter" : "Dicter une commande"}
-          </button>
-          <p className="voice-help">Essayez : « allume la lumière », « active l’arrosage » ou « ferme la porte ».</p>
-          {voiceTranscript && <p className="voice-transcript" role="status">« {voiceTranscript} »</p>}
-          {!features.voice_assistant && <small>Activation requise dans l’administration du compte.</small>}
-        </article>
+        <AssistantPanel
+          session={session}
+          token={token}
+          device={device}
+          measurements={measurements}
+          actuators={actuators}
+          enabled={features.voice_assistant}
+          onCommand={onCommand}
+          onScenario={onScenario}
+        />
       </div>
 
       {isAdmin && <section className="user-admin glass-card">

@@ -43,3 +43,10 @@
   .scene-overlay-controls button { min-width: 124px; padding: 5px; }
   .scene-overlay-controls button b { display: none; }
 }
+
+.scene-quick-controls {
+  max-width: calc(100% - 32px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.scene-quick-controls::-webkit-scrollbar { display: none; }

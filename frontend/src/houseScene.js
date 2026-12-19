@@ -20,18 +20,19 @@ import {
   SphereGeometry,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import {
+  FLOOR_HEIGHT,
+  PLAN_SCALE,
+  POOL_POSITION,
+  VILLA_LEFT_PLAN,
+  VILLA_PLAN_ROOMS,
+  VILLA_RIGHT_PLAN,
+  WALL_HEIGHT,
+  planX,
+  planZ,
+} from "./villaLayout";
 
-const PLAN_SCALE = 0.017;
-const PLAN_CENTER_X = 481.5;
-const PLAN_CENTER_Y = 278;
-const FLOOR_HEIGHT = 0.16;
-const WALL_HEIGHT = 2.65;
-const VILLA_LEFT_PLAN = -175;
-const VILLA_RIGHT_PLAN = 1138;
-export const POOL_POSITION = { x: -3.7, z: 5.8, width: 4.4, depth: 1.8 };
-
-const planX = (value) => (value - PLAN_CENTER_X) * PLAN_SCALE;
-const planZ = (value) => (value - PLAN_CENTER_Y) * PLAN_SCALE;
+export { POOL_POSITION } from "./villaLayout";
 
 // Camera presets live beside the geometry so the larger villa keeps its room
 // navigation aligned with the actual cutaway and walkthrough coordinates.
@@ -42,6 +43,7 @@ export const CAMERA_PRESETS = {
   salleDeBain: { position: [9.2, 5.8, 7.8], target: [4.5, 0.85, 1.8] },
   entree: { position: [5.8, 4.8, 8.2], target: [1.75, 0.85, 1.8] },
   piscine: { position: [2, 7, 17], target: [POOL_POSITION.x, 0, POOL_POSITION.z] },
+  jardin: { position: [0, 10, 22], target: [0, 0, 5.8] },
   chambre: {
     position: [planX(-25) - 1.8, 3.4, planZ(68) + 0.45],
     target: [planX(-25), 0.85, planZ(174)],
@@ -285,6 +287,30 @@ function addFloor(scene, x, z, width, depth, material, repeatScale = 1.7) {
   }
   scene.add(mesh);
   return mesh;
+}
+
+function addLayoutFloors(scene, materials, roomIds) {
+  const floorMaterials = {
+    chambre: materials.woodFloor,
+    bureau: materials.woodFloor,
+    salon: materials.woodFloor,
+    cuisine: materials.tileFloor,
+    gite: materials.tileFloor,
+    entree: materials.entryFloor,
+    salleDeBain: materials.tileFloor,
+    garage: materials.slab,
+  };
+  VILLA_PLAN_ROOMS.filter((room) => roomIds.includes(room.id)).forEach((room) => {
+    addFloor(
+      scene,
+      planX(room.x + room.width / 2),
+      planZ(room.y + room.height / 2),
+      room.width * PLAN_SCALE,
+      room.height * PLAN_SCALE,
+      floorMaterials[room.id],
+      room.id === "salleDeBain" ? 1.2 : 1.7,
+    );
+  });
 }
 
 function addWall(scene, colliders, materials, options) {
@@ -727,6 +753,34 @@ function addAlarm(scene, materials) {
   return light;
 }
 
+function addIrrigationIndicator(scene, materials) {
+  const group = new Group();
+  group.name = "arrosage-jardin";
+  const x = planX(700);
+  const z = planZ(550);
+  const base = new Mesh(new RoundedBoxGeometry(0.42, 0.18, 0.32, 3, 0.04), materials.darkTrim);
+  base.position.set(x, 0.02, z);
+  base.castShadow = true;
+  group.add(base);
+  const pipe = new Mesh(new CylinderGeometry(0.035, 0.045, 0.62, 10), materials.metal);
+  pipe.position.set(x, 0.38, z);
+  pipe.castShadow = true;
+  group.add(pipe);
+  const droplets = [];
+  for (let index = 0; index < 5; index += 1) {
+    const drop = new Mesh(new SphereGeometry(0.045, 10, 8), materials.poolWater);
+    const baseY = 0.58 + (index % 3) * 0.12;
+    drop.position.set(x + (index - 2) * 0.11, baseY, z + 0.12);
+    drop.userData.baseY = baseY;
+    drop.visible = false;
+    group.add(drop);
+    droplets.push(drop);
+  }
+  group.userData.droplets = droplets;
+  scene.add(group);
+  return group;
+}
+
 function addSolarArray(roof, materials, centerX, centerZ, baseY) {
   const panels = new Group();
   panels.name = "panneaux-solaires";
@@ -918,10 +972,7 @@ function addVillaExtensions(scene, colliders, materials, cutawayFront, walkthrou
 
   // Two furnished wings make the villa approximately 22.3 m wide while
   // retaining the original living core and its direct connections.
-  addFloor(scene, leftCenter, (back + middle) / 2, leftEnd - leftStart, middle - back, materials.woodFloor);
-  addFloor(scene, leftCenter, (middle + front) / 2, leftEnd - leftStart, front - middle, materials.woodFloor);
-  addFloor(scene, rightCenter, (back + middle) / 2, rightEnd - rightStart, middle - back, materials.tileFloor);
-  addFloor(scene, rightCenter, (middle + front) / 2, rightEnd - rightStart, front - middle, materials.slab);
+  addLayoutFloors(scene, materials, ["chambre", "bureau", "gite", "garage"]);
 
   // Exterior shell: large windows on the bedroom wings and a real garage
   // opening on the right wing.
@@ -1236,10 +1287,7 @@ export function createHouseScene() {
     material: materials.slab,
   });
 
-  addFloor(scene, planX(315), planZ(278), 380 * PLAN_SCALE, 420 * PLAN_SCALE, materials.woodFloor);
-  addFloor(scene, planX(675), planZ(172), 325 * PLAN_SCALE, 208 * PLAN_SCALE, materials.tileFloor);
-  addFloor(scene, planX(585.5), planZ(386), 145 * PLAN_SCALE, 204 * PLAN_SCALE, materials.entryFloor);
-  addFloor(scene, planX(752), planZ(386), 172 * PLAN_SCALE, 204 * PLAN_SCALE, materials.tileFloor, 1.2);
+  addLayoutFloors(scene, materials, ["salon", "cuisine", "entree", "salleDeBain"]);
 
   const cutawayFront = new Group();
   const walkthroughFront = new Group();
@@ -1339,6 +1387,7 @@ export function createHouseScene() {
 
   const door = addFrontDoor(scene, materials);
   const alarm = addAlarm(scene, materials);
+  const irrigation = addIrrigationIndicator(scene, materials);
 
   const roof = new Group();
   roof.name = "toit-et-panneaux-solaires";
@@ -1420,6 +1469,7 @@ export function createHouseScene() {
     fans,
     door,
     alarm,
+    irrigation,
     cutawayFront,
     walkthroughFront,
     bounds: {
