@@ -166,9 +166,13 @@ function createMaterials() {
     tileFloor: new MeshStandardMaterial({ map: tileTexture, roughness: 0.62 }),
     entryFloor: new MeshStandardMaterial({ color: "#b79b7c", roughness: 0.82 }),
     wall: new MeshStandardMaterial({ color: "#f0eee7", roughness: 0.9 }),
-    outerWall: new MeshStandardMaterial({ color: "#e5e3dd", roughness: 0.88 }),
-    trim: new MeshStandardMaterial({ color: "#fbfaf5", roughness: 0.76 }),
-    darkTrim: new MeshStandardMaterial({ color: "#424b4c", roughness: 0.45, metalness: 0.22 }),
+    outerWall: new MeshStandardMaterial({ color: "#e9e3d8", roughness: 0.88 }),
+    roof: new MeshStandardMaterial({ color: "#53615e", roughness: 0.72, metalness: 0.08 }),
+    trim: new MeshStandardMaterial({ color: "#fffaf0", roughness: 0.76 }),
+    darkTrim: new MeshStandardMaterial({ color: "#263b3a", roughness: 0.45, metalness: 0.22 }),
+    solarPanel: new MeshStandardMaterial({ color: "#173b52", roughness: 0.24, metalness: 0.48 }),
+    solarFrame: new MeshStandardMaterial({ color: "#a9b8b5", roughness: 0.32, metalness: 0.68 }),
+    solarGrid: new MeshStandardMaterial({ color: "#6e9aad", roughness: 0.3, metalness: 0.35 }),
     glass: new MeshStandardMaterial({
       color: "#b5d5df",
       roughness: 0.14,
@@ -693,6 +697,50 @@ function addAlarm(scene, materials) {
   return light;
 }
 
+function addSolarArray(roof, materials, centerX, centerZ, baseY) {
+  const panels = new Group();
+  panels.name = "panneaux-solaires";
+  const panelWidth = 2.65;
+  const panelDepth = 1.25;
+  const columns = [-3.8, 0, 3.8];
+  const rows = [-1.35, 1.35];
+
+  rows.forEach((offsetZ) => {
+    columns.forEach((offsetX) => {
+      const x = centerX + offsetX;
+      const z = centerZ + offsetZ;
+      addBox(panels, [], {
+        x, y: baseY, z,
+        width: panelWidth + 0.09, height: 0.045, depth: panelDepth + 0.09,
+        material: materials.solarFrame, radius: 0.025,
+      });
+      addBox(panels, [], {
+        x, y: baseY + 0.045, z,
+        width: panelWidth, height: 0.045, depth: panelDepth,
+        material: materials.solarPanel, radius: 0.018,
+      });
+      // Cellules photovoltaïques : quelques lignes suffisent à lire l'ensemble
+      // sans alourdir le rendu WebGL sur mobile.
+      [-0.66, 0, 0.66].forEach((offset) => {
+        addBox(panels, [], {
+          x: x + offset, y: baseY + 0.094, z,
+          width: 0.018, height: 0.008, depth: panelDepth - 0.08,
+          material: materials.solarGrid, castShadow: false,
+        });
+      });
+      [-0.3, 0.3].forEach((offset) => {
+        addBox(panels, [], {
+          x, y: baseY + 0.094, z: z + offset,
+          width: panelWidth - 0.08, height: 0.008, depth: 0.018,
+          material: materials.solarGrid, castShadow: false,
+        });
+      });
+    });
+  });
+  roof.add(panels);
+  return panels;
+}
+
 function addTree(scene, materials, x, z, scale = 1) {
   const trunk = new Mesh(new CylinderGeometry(0.11 * scale, 0.16 * scale, 1.25 * scale, 10), materials.walnut);
   trunk.position.set(x, 0.42 * scale, z);
@@ -981,6 +1029,7 @@ export function createHouseScene() {
   const alarm = addAlarm(scene, materials);
 
   const roof = new Group();
+  roof.name = "toit-et-panneaux-solaires";
   roof.visible = false;
   const ceiling = new Mesh(
     new PlaneGeometry((838 - 125) * PLAN_SCALE + 0.3, (488 - 68) * PLAN_SCALE + 0.3),
@@ -995,13 +1044,13 @@ export function createHouseScene() {
   addBox(roof, [], {
     x: houseCenterX, y: FLOOR_HEIGHT + WALL_HEIGHT + 0.02, z: houseCenterZ,
     width: roofWidth, height: 0.16, depth: roofDepth,
-    material: materials.outerWall, radius: 0.035,
+    material: materials.roof, radius: 0.035,
   });
   addBox(roof, [], {
-    x: houseCenterX - 2.1, y: FLOOR_HEIGHT + WALL_HEIGHT + 0.19, z: houseCenterZ - 0.8,
-    width: 1.25, height: 0.035, depth: 0.82, material: materials.glass, radius: 0.02,
+    x: houseCenterX, y: FLOOR_HEIGHT + WALL_HEIGHT + 0.19, z: houseCenterZ,
+    width: 1.1, height: 0.035, depth: 0.65, material: materials.glass, radius: 0.02,
   });
-  // Toit-terrasse avec faible parapet : la villa reste lisible de l'extérieur.
+  // Toit-terrasse contemporain avec faible parapet et six panneaux.
   addBox(roof, [], { x: houseCenterX, y: FLOOR_HEIGHT + WALL_HEIGHT + 0.18, z: houseCenterZ - roofDepth / 2 + 0.06, width: roofWidth, height: 0.28, depth: 0.12, material: materials.trim });
   addBox(roof, [], { x: houseCenterX, y: FLOOR_HEIGHT + WALL_HEIGHT + 0.18, z: houseCenterZ + roofDepth / 2 - 0.06, width: roofWidth, height: 0.28, depth: 0.12, material: materials.trim });
   [-1, 1].forEach((side) => addBox(roof, [], {
@@ -1020,12 +1069,20 @@ export function createHouseScene() {
       collides: false,
     });
   });
+  const solarPanels = addSolarArray(
+    roof,
+    materials,
+    houseCenterX,
+    houseCenterZ,
+    FLOOR_HEIGHT + WALL_HEIGHT + 0.23,
+  );
   scene.add(roof);
 
   return {
     scene,
     environment,
     roof,
+    solarPanels,
     materials,
     colliders,
     lights,

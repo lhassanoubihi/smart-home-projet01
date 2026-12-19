@@ -537,7 +537,7 @@ export default function FloorPlan({
         onClick={toggleLight}
       />
 
-      <text className="plan-caption" x="135" y="526">PLAN D’APPARTEMENT · VUE DE DESSUS</text>
+      <text className="plan-caption" x="135" y="526">PLAN DE LA MAISON · VUE DE DESSUS</text>
       <text className="plan-scale" x="821" y="526">N ↑</text>
     </svg>
   );

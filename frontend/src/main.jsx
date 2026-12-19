@@ -34,6 +34,8 @@ import {
   Zap,
 } from "lucide-react";
 import FloorPlan from "./FloorPlan";
+import HistoryCard from "./HistoryCard";
+import BadgesCard from "./BadgesCard";
 import { apiRequest } from "./api";
 import {
   advanceDemoSnapshot,
@@ -46,6 +48,8 @@ import {
 } from "./demo";
 import { ActivityFeed, EnergyChart, HelpDialog, SceneBar, Sparkline } from "./visuals";
 import demoModelMetrics from "../../ml/model_metrics.json";
+import demoModelEvaluation from "../../ml/metrics.json";
+import confusionMatrix from "../../ml/confusion_test.png";
 import "./styles.css";
 import "./theme.css";
 
@@ -88,7 +92,15 @@ const MODEL_NAMES = {
   gradient_boosting: "Gradient Boosting",
 };
 
-const NAV_SECTION_IDS = ["overview", "climate", "devices", "energy", "activity", ...AREA_NAV.map((area) => area.id)];
+const NAV_SECTION_IDS = ["overview", "climate", "history", "devices", "energy", "activity", "badges", ...AREA_NAV.map((area) => area.id)];
+const MOBILE_NAV = [
+  { id: "overview", label: "Maison", Icon: House },
+  { id: "climate", label: "Climat", Icon: Thermometer },
+  { id: "history", label: "Historique", Icon: Clock3 },
+  { id: "devices", label: "Appareils", Icon: LayoutDashboard },
+  { id: "energy", label: "Énergie", Icon: Zap },
+  { id: "activity", label: "Activité", Icon: Activity },
+];
 const PREVIEW_MEASUREMENTS = {
   temperature: { value: 23.4, unit: "°C" },
   humidity: { value: 47, unit: "%" },
@@ -109,6 +121,12 @@ function formatValue(value, unit = "") {
   if (unit) return `${text} ${unit}`;
   if (typeof value === "number" && (value === 0 || value === 1)) return value ? "Détectée" : "Aucune";
   return text;
+}
+
+function energyNumber(value, digits = 2) {
+  if (value === null || value === undefined || value === "") return "—";
+  const number = Number(value);
+  return Number.isFinite(number) ? number.toFixed(digits) : "—";
 }
 
 function formatTime(value) {
@@ -240,7 +258,7 @@ function App() {
       setModels(modelResult);
       setHistory(historyResult?.points || []);
       setEvents(eventResult || []);
-      setEnergy(null);
+      setEnergy(measurementResult?.energy || null);
       setApiError("");
       setUpdatedAt(new Date());
     } catch (error) {
@@ -715,9 +733,11 @@ function App() {
           ))}
           <div className="dock-nav-divider" aria-hidden="true" />
           <DockLink href="#climate" label="Climat" active={activeSection === "climate"} onClick={(event) => { event.preventDefault(); navigateTo("climate"); }}><Thermometer /></DockLink>
+          <DockLink href="#history" label="Historique" active={activeSection === "history"} onClick={(event) => { event.preventDefault(); navigateTo("history"); }}><Clock3 /></DockLink>
           <DockLink href="#devices" label="Appareils" active={activeSection === "devices"} onClick={(event) => { event.preventDefault(); navigateTo("devices"); }}><LayoutDashboard /></DockLink>
           <DockLink href="#energy" label="Énergie" active={activeSection === "energy"} onClick={(event) => { event.preventDefault(); navigateTo("energy"); }}><ChartNoAxesColumnIncreasing /></DockLink>
           <DockLink href="#activity" label="Activité" active={activeSection === "activity"} onClick={(event) => { event.preventDefault(); navigateTo("activity"); }}><Activity /></DockLink>
+          {session.role === "admin" && !session.demo && <DockLink href="#badges" label="Badges RFID" active={activeSection === "badges"} onClick={(event) => { event.preventDefault(); navigateTo("badges"); }}><ShieldCheck /></DockLink>}
         </nav>
         <div className="dock-bottom">
           <button className="dock-icon" title="Aide" aria-label="Aide" onClick={() => setHelpOpen(true)}><CircleHelp /></button>
@@ -726,6 +746,21 @@ function App() {
           </button>
         </div>
       </aside>
+
+      <nav className="mobile-nav" aria-label="Navigation mobile">
+        {MOBILE_NAV.map(({ id, label, Icon }) => (
+          <button
+            type="button"
+            key={id}
+            className={activeSection === id ? "active" : ""}
+            aria-current={activeSection === id ? "location" : undefined}
+            onClick={() => navigateTo(id)}
+          >
+            <Icon size={19} strokeWidth={1.7} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
 
       <main className="dashboard" id="overview">
         <header className="topbar">
@@ -833,10 +868,10 @@ function App() {
                 )}
               </div>
 
-              <SceneBar scenarios={DEMO_SCENARIOS} activeScene={activeScene} onSelect={sendScenario} busy={commandBusy} disabled={!allowedActuators.has("mode") || Boolean(commandBusy)} />
+              <SceneBar scenarios={session.demo ? DEMO_SCENARIOS : DEMO_SCENARIOS.filter((scenario) => !scenario.demoOnly)} activeScene={activeScene} onSelect={sendScenario} busy={commandBusy} disabled={!allowedActuators.has("mode") || Boolean(commandBusy)} />
               <div className="house-card-footer">
                 {sceneView === "3d" ? (
-                  <><span><span className="legend-dot active-dot" /> Rendu temps réel</span><span><span className="legend-dot select-dot" /> Commandes directes</span><span className="model-note">Glissez pour explorer · molette pour zoomer</span></>
+                  <><span><span className="legend-dot active-dot" /> {session.demo ? "Rendu simulé" : "Rendu temps réel"}</span><span><span className="legend-dot select-dot" /> {session.demo ? "Commandes locales" : "Commandes directes"}</span><span className="model-note">Glissez pour explorer · molette pour zoomer</span></>
                 ) : (
                   <><span><span className="legend-dot active-dot" /> Actif</span><span><span className="legend-dot select-dot" /> Sélectionnez un appareil</span><span className="model-note">Cliquez une pièce pour la centrer</span></>
                 )}
@@ -864,25 +899,53 @@ function App() {
               </div>
             </section>
 
+            <HistoryCard
+              session={session}
+              snapshot={latest}
+              token={session.token}
+              refreshKey={updatedAt?.getTime() || 0}
+            />
+
             <section className="energy-card glass-card" id="energy">
               <div className="energy-heading">
-                <div className="energy-title"><span className="energy-icon"><Zap size={17} /></span><div><p className="eyebrow">ÉNERGIE</p><h2>Suivi énergétique</h2></div></div>
-                <span className={energy?.available ? "live-pill" : "unavailable-pill"}>{energy?.available ? "ESTIMATION DÉMO" : "En attente d’un compteur"}</span>
+                <div className="energy-title"><span className="energy-icon"><Sun size={17} /></span><div><p className="eyebrow">PRODUCTION SOLAIRE</p><h2>Énergie du toit</h2></div></div>
+                <span className={energy?.available ? "live-pill" : "unavailable-pill"}>{energy?.available ? energy.simulated ? "ESTIMATION SIMULÉE" : "MESURE API" : "INDISPONIBLE"}</span>
               </div>
               {energy?.available ? (
-                <>
+                <div className="solar-estimate">
+                  <div className="solar-hero">
+                    <div><span>Estimation journalière</span><strong>{energyNumber(energy.daily ?? energy.today)} <small>kWh</small></strong></div>
+                    <span className="solar-hero-icon"><Sun size={25} /></span>
+                  </div>
                   <div className="energy-stats">
-                    <div><span>Puissance actuelle</span><strong>{Number(energy.currentPower).toFixed(2)} <small>kW</small></strong></div>
-                    <div><span>Aujourd’hui</span><strong>{Number(energy.today).toFixed(1)} <small>kWh</small></strong></div>
-                    <div><span>Tendance</span><strong className="energy-trend"><Sun size={15} /> Stable</strong></div>
+                    <div><span>Puissance moyenne de l’heure</span><strong>{energyNumber(energy.currentPowerKw)} <small>kW</small></strong></div>
+                    <div><span>Aujourd’hui</span><strong>{energyNumber(energy.today)} <small>kWh</small></strong></div>
+                    <div><span>Puissance installée</span><strong>{energyNumber(energy.assumptions?.installedPowerKw)} <small>kWp</small></strong></div>
                   </div>
                   <EnergyChart energy={energy} />
-                  <p className="energy-caption">Estimation locale basée sur les équipements simulés · aucun compteur réel.</p>
-                </>
+                  {energy.simulated && energy.assumptions && (
+                    <details className="solar-assumptions">
+                      <summary>Voir les hypothèses et la formule <ChevronDown size={14} /></summary>
+                      <div className="solar-assumptions-body">
+                        <p>Estimation de démonstration uniquement. Elle ne représente pas la production de votre installation.</p>
+                        <dl>
+                          <div><dt>Panneaux</dt><dd>{energy.assumptions.panelCount} × {energy.assumptions.panelPowerWp} Wp</dd></div>
+                          <div><dt>Irradiation supposée</dt><dd>{energy.assumptions.irradianceKwhM2Day} kWh/m²/jour</dd></div>
+                          <div><dt>Rendement global supposé</dt><dd>{Math.round(energy.assumptions.performanceRatio * 100)} %</dd></div>
+                          <div><dt>Profil</dt><dd>{energy.assumptions.location}</dd></div>
+                        </dl>
+                        <code>{energy.formula}</code>
+                        <code>{energy.powerFormula}</code>
+                        <p className="solar-formula-detail">{energy.assumptions.panelCount} × {energy.assumptions.panelPowerWp / 1000} kWp × {energy.assumptions.irradianceKwhM2Day} × {energy.assumptions.performanceRatio} = {energyNumber(energy.daily)} kWh/jour.</p>
+                      </div>
+                    </details>
+                  )}
+                  <p className="energy-caption">{energy.simulated ? "Simulation locale claire · aucun compteur réel · aucune valeur CONNECTÉE inventée." : "Valeurs effectivement renvoyées par l’API."}</p>
+                </div>
               ) : (
-                <div className="energy-empty">
-                  <div className="empty-chart" aria-label="Graphique en attente de mesures énergétiques"><div /><div /><div /><span className="empty-baseline" /><span className="empty-bars">{[0, 1, 2, 3, 4, 5, 6].map((bar) => <i key={bar} />)}</span></div>
-                  <div><strong>Aucune donnée énergétique disponible</strong><p>L’API ne reçoit pas encore de mesures de production ou de consommation électrique.</p></div>
+                <div className="energy-empty solar-unavailable">
+                  <span className="energy-empty-icon"><Sun size={25} /></span>
+                  <div><strong>Production solaire indisponible</strong><p>En mode connecté, seule une mesure de production fournie par l’API serait affichée. Le capteur LDR ne suffit pas à calculer une énergie.</p><span className="energy-honesty"><ShieldCheck size={13} /> Aucune estimation inventée.</span></div>
                 </div>
               )}
             </section>
@@ -959,7 +1022,11 @@ function App() {
                     </button>
                   ))}
                 </div>
-                {models?.models?.length > 0 && <p className="ml-evaluation-note">{models.models[0].test_samples.toLocaleString("fr-FR")} exemples de test synthétiques · ces scores ne mesurent pas les performances sur votre maison.</p>}
+                {models?.models?.length > 0 && <p className="ml-evaluation-note">{models.models[0].test_samples.toLocaleString("fr-FR")} exemples de test synthétiques · baseline persistance F1 {(demoModelEvaluation.test.Persistance.F1 * 100).toFixed(1)} % · ces scores ne mesurent pas les performances sur votre maison.</p>}
+                <div className="confusion-matrix">
+                  <img src={confusionMatrix} alt="Matrice de confusion du modèle Random Forest sur le jeu de test synthétique" />
+                  <div><strong>Matrice de confusion</strong><p>Random Forest · test chronologique réservé, données synthétiques.</p></div>
+                </div>
               </details>
             </section>
 
@@ -967,6 +1034,8 @@ function App() {
               <div className="widget-heading"><div><p className="eyebrow">JOURNAL DE LA MAISON</p><h2>Activité récente</h2></div><span className="live-pill"><span className="status-dot" /> EN DIRECT</span></div>
               <ActivityFeed events={events} />
             </section>
+
+            <BadgesCard session={session} token={session.token} refreshKey={updatedAt?.getTime() || 0} />
           </aside>
         </div>
 
