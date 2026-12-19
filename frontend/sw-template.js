@@ -1,4 +1,4 @@
-const CACHE_NAME = "maison-shell-v2";
+const CACHE_NAME = "maison-shell-v3";
 const APP_ROOT = new URL("./", self.location.href).href;
 const PRECACHE_ASSETS = __PRECACHE_ASSETS__;
 const APP_SHELL = [

@@ -286,7 +286,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .scene-live-dot { background: var(--amber); box-shadow: none; }
 
 .scene-experience-toggle, .scene-camera-bar, .scene-quick-controls, .scene-roof-control,
-.scene-3d-loading, .scene-3d-error, .walk-start-card, .walk-instructions, .walk-touch-pad,
+.scene-3d-loading, .scene-3d-error, .walk-start-card, .walk-instructions,
 .room-segments, .plan-control {
   border: 1px solid var(--scene-line);
   background: var(--scene-glass);
@@ -677,7 +677,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 /* Floating controls use light glass so the villa remains visible. */
 .scene-3d-sensors > span,
 .scene-experience-toggle, .scene-camera-bar, .scene-quick-controls, .scene-roof-control,
-.scene-3d-loading, .scene-3d-error, .walk-start-card, .walk-instructions, .walk-touch-pad,
+.scene-3d-loading, .scene-3d-error, .walk-start-card, .walk-instructions,
 .room-segments, .plan-control {
   border: 1px solid var(--scene-line);
   background: var(--scene-glass);

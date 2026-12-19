@@ -8,7 +8,7 @@ const SENSOR_OPTIONS = [
   { id: "humidity", label: "Humidité", unit: "%" },
   { id: "light", label: "Luminosité", unit: "lux" },
   { id: "presence", label: "Présence", unit: "bool" },
-  { id: "gas", label: "Indice de gaz", unit: "" },
+  { id: "gas", label: "Indice de gaz", unit: "/100" },
   { id: "distance", label: "Distance", unit: "cm" },
   { id: "door_open", label: "Contact porte", unit: "bool" },
 ];
@@ -75,6 +75,8 @@ export default function HistoryCard({ session, snapshot, token, refreshKey }) {
   const maximum = values.length ? Math.max(...values) : null;
   const format = (value) => {
     if (value == null) return "—";
+    if (selected.id === "presence") return Number(value) ? "Détectée" : "Absente";
+    if (selected.id === "door_open") return Number(value) ? "Ouverte" : "Fermée";
     if (selected.unit === "bool") return Number(value) ? "Détecté" : "Non détecté";
     const number = Number(value);
     return `${Number.isInteger(number) ? number : number.toFixed(1)}${selected.unit ? ` ${selected.unit}` : ""}`;

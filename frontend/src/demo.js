@@ -28,6 +28,13 @@ function solarLight(date) {
   return 35 + Math.max(0, Math.sin(((hour - 6) / 13) * Math.PI)) * 1850;
 }
 
+function indoorLight(date, ledOn) {
+  // The sensor represents an interior room, not the outdoor irradiance used
+  // by the solar estimator. LED and daylight remain separate contributions.
+  const outdoor = Math.max(0, solarLight(date) - 8);
+  return (ledOn ? 300 : 12) + Math.min(180, outdoor * 0.18);
+}
+
 function makePoint(date, value, unit) {
   return { timestamp: iso(date), value: round(value), unit };
 }
@@ -46,7 +53,7 @@ function seedHistory(now) {
     temperature.push(makePoint(date, 22.7 + wave * 0.65, "°C"));
     humidity.push(makePoint(date, 49 - wave * 2.4, "%"));
     presence.push(makePoint(date, Math.sin((23 - index) * 0.31) > -0.55 ? 1 : 0, "bool"));
-    light.push(makePoint(date, solarLight(date), "lux"));
+    light.push(makePoint(date, indoorLight(date, true), "lux"));
     gas.push(makePoint(date, 16 + Math.sin((23 - index) * 0.17) * 1.8, ""));
     distance.push(makePoint(date, 90 + Math.sin((23 - index) * 0.23) * 13, "cm"));
     doorOpen.push(makePoint(date, 0, "bool"));
@@ -88,9 +95,10 @@ function createInternalState(now) {
     actuators,
     temperature,
     humidity: 47,
-    light: solarLight(now) + 145,
+    light: indoorLight(now, true),
     presence: 1,
     gas: 16,
+    gasAlert: false,
     distance: 82,
     lastMotion: now.getTime() - 8000,
     history: seedHistory(now),
@@ -205,10 +213,11 @@ export function advanceDemoSnapshot(previous, now = new Date()) {
   const humidityTarget = 51 - (internal.temperature - 22) * 2.1 + Math.sin(internal.tick * 0.13) * 0.5;
   internal.humidity += (humidityTarget - internal.humidity) * (1 - Math.exp(-Math.max(elapsed, 1) / 65));
 
-  const lightTarget = solarLight(now) + (internal.actuators.led === "on" ? 145 : 0);
+  const lightTarget = indoorLight(now, internal.actuators.led === "on");
   internal.light += (lightTarget - internal.light) * (1 - Math.exp(-Math.max(elapsed, 1) / 18));
   internal.light += Math.sin(internal.tick * 2.1) * 4;
-  internal.gas = 16 + Math.sin(internal.tick * 0.17) * 1.8;
+  const gasTarget = internal.gasAlert ? 85 : 16;
+  internal.gas = gasTarget + Math.sin(internal.tick * 0.17) * (internal.gasAlert ? 2 : 1.8);
   internal.distance = (internal.presence ? 82 : 138) + Math.sin(internal.tick * 0.23) * 13;
 
   appendHistory(internal, now);
@@ -253,6 +262,7 @@ export function applyDemoScenario(previous, scenario, now = new Date()) {
     ? materialize({
         ...previous.simulation,
         gas: 16,
+        gasAlert: false,
         actuators: { ...previous.simulation.actuators, buzzer: "off" },
       }, now)
     : previous;
@@ -264,6 +274,7 @@ export function applyDemoScenario(previous, scenario, now = new Date()) {
   const internal = {
     ...result.simulation,
     gas: 85,
+    gasAlert: true,
     actuators: { ...result.simulation.actuators, fan: "on" },
     events: [
       {

@@ -1392,7 +1392,6 @@
 :root[data-theme="light"] .scene-3d-error,
 :root[data-theme="light"] .walk-start-card,
 :root[data-theme="light"] .walk-instructions,
-:root[data-theme="light"] .walk-touch-pad,
 :root[data-theme="light"] .room-segments,
 :root[data-theme="light"] .plan-control {
   border-color: var(--scene-line);
@@ -1750,7 +1749,6 @@
 :root[data-theme] .scene-3d-error,
 :root[data-theme] .walk-start-card,
 :root[data-theme] .walk-instructions,
-:root[data-theme] .walk-touch-pad,
 :root[data-theme] .scene-3d-hint,
 :root[data-theme] .room-segments,
 :root[data-theme] .plan-control {
@@ -1842,5 +1840,110 @@
 
   :root[data-theme] .scene-3d-hint {
     display: flex;
+  }
+}
+
+:root[data-theme] .dock-brand.active .brand-mark {
+  background: #f5c542;
+  color: #21180c;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30);
+}
+
+/* The touch pad is a set of independent controls, not a dark floating card. */
+:root[data-theme] .walk-touch-pad {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+:root[data-theme] .walk-touch-pad button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 14px;
+  background: rgba(24, 32, 27, 0.90);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  color: #f1f4ed;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+:root[data-theme] .walk-touch-pad button:active,
+:root[data-theme] .walk-touch-pad button:focus-visible {
+  border-color: #f5c542;
+  outline: none;
+  background: #f5c542;
+  color: #21180c;
+}
+
+/* Keep all seven readings readable and balance the final row on wide, medium
+   and narrow layouts without changing the connected API values. */
+:root[data-theme] .sensor-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+:root[data-theme] .sensor-card {
+  min-height: 84px;
+  padding: 12px;
+}
+
+:root[data-theme] .sensor-card:last-child {
+  grid-column: span 2;
+}
+
+:root[data-theme] .sensor-card {
+  position: relative;
+}
+
+:root[data-theme] .sensor-time {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+:root[data-theme] .sensor-copy > span {
+  padding-right: 34px;
+}
+
+:root[data-theme] .sensor-copy strong {
+  overflow: visible;
+  font-size: 19px;
+  text-overflow: clip;
+}
+
+@media (max-width: 1200px) and (min-width: 701px) {
+  :root[data-theme] .sensor-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  :root[data-theme] .sensor-card:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 700px) {
+  :root[data-theme] .sensor-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :root[data-theme] .sensor-card {
+    min-height: 72px;
+    padding: 9px;
+  }
+
+  :root[data-theme] .sensor-card:last-child {
+    grid-column: span 2;
+  }
+
+  :root[data-theme] .sensor-copy > span {
+    padding-right: 0;
+  }
+
+  :root[data-theme] .walk-touch-pad button {
+    width: 40px;
+    height: 40px;
   }
 }
