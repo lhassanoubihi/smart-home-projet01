@@ -797,12 +797,11 @@ function App() {
 
         <section className="welcome-row">
           <div>
-            <p className="eyebrow">VOTRE ESPACE DE VIE · {device.name || "MAISON"}</p>
-            <h1>{greeting()}, {session.username} <span className="welcome-spark">✳</span></h1>
+            <p className="eyebrow">VUE D’ENSEMBLE · {device.name || "MAISON"}</p>
+            <h1>{greeting()}, {session.username}</h1>
             <p className="welcome-sub">{homeStatus}</p>
           </div>
           <div className="welcome-actions">
-            <span className="privacy-chip">{session.demo ? <Sparkles size={14} /> : <ShieldCheck size={14} />}{session.demo ? "Données simulées" : "Privé et sécurisé"}</span>
             <span className="home-health"><span className="status-dot" />{activeDeviceCount} équipement{activeDeviceCount > 1 ? "s" : ""} actif{activeDeviceCount > 1 ? "s" : ""}</span>
           </div>
         </section>
@@ -887,15 +886,15 @@ function App() {
               <SceneBar scenarios={session.demo ? DEMO_SCENARIOS : DEMO_SCENARIOS.filter((scenario) => !scenario.demoOnly)} activeScene={activeScene} onSelect={sendScenario} busy={commandBusy} disabled={!allowedActuators.has("mode") || Boolean(commandBusy)} />
               <div className="house-card-footer">
                 {sceneView === "3d" ? (
-                  <><span><span className="legend-dot active-dot" /> {session.demo ? "Rendu simulé" : "Rendu temps réel"}</span><span><span className="legend-dot select-dot" /> {session.demo ? "Commandes locales" : "Commandes directes"}</span><span className="model-note">Glissez pour explorer · molette pour zoomer</span></>
+                  <><span><span className="legend-dot active-dot" /> {session.demo ? "Simulation locale" : "Vue temps réel"}</span><span className="model-note">Glisser pour explorer</span></>
                 ) : (
-                  <><span><span className="legend-dot active-dot" /> Actif</span><span><span className="legend-dot select-dot" /> Sélectionnez un appareil</span><span className="model-note">Cliquez une pièce pour la centrer</span></>
+                  <><span><span className="legend-dot active-dot" /> Plan interactif</span><span className="model-note">Sélectionner une pièce</span></>
                 )}
               </div>
             </section>
 
             <section className="sensor-section" id="climate">
-              <div className="section-heading"><div><p className="eyebrow">ENVIRONNEMENT INTÉRIEUR</p><h2>Le pouls de votre maison</h2></div><span className="section-caption">Mesures des capteurs</span></div>
+              <div className="section-heading"><div><p className="eyebrow">ENVIRONNEMENT INTÉRIEUR</p><h2>Capteurs</h2></div><span className="section-caption">{session.demo ? "Données simulées" : "Mesures récentes"}</span></div>
               <div className="sensor-grid">
                 {SENSORS.map(({ id, label, unit, Icon, tint }) => {
                   const reading = measurements[id];
@@ -908,7 +907,7 @@ function App() {
                     <article className="sensor-card glass-card" key={id}>
                       <span className={`sensor-icon ${tint}`}><Icon size={17} strokeWidth={1.7} /></span>
                       <div className="sensor-copy"><span>{label}</span><strong>{value}</strong></div>
-                      <span className="sensor-time">{session.demo ? "SIMULÉ" : reading ? formatTime(reading.timestamp) || "API" : "En attente"}</span>
+                      <span className="sensor-time">{session.demo ? "Démo" : reading ? formatTime(reading.timestamp) || "API" : "En attente"}</span>
                     </article>
                   );
                 })}
@@ -925,7 +924,7 @@ function App() {
             <section className="energy-card glass-card" id="energy">
               <div className="energy-heading">
                 <div className="energy-title"><span className="energy-icon"><Sun size={17} /></span><div><p className="eyebrow">PRODUCTION SOLAIRE</p><h2>Énergie du toit</h2></div></div>
-                <span className={energy?.available ? "live-pill" : "unavailable-pill"}>{energy?.available ? energy.simulated ? "ESTIMATION SIMULÉE" : "MESURE API" : "INDISPONIBLE"}</span>
+                <span className={energy?.available ? "live-pill" : "unavailable-pill"}>{energy?.available ? energy.simulated ? "ESTIMÉ · DÉMO" : "MESURE API" : "INDISPONIBLE"}</span>
               </div>
               {energy?.available ? (
                 <div className="solar-estimate">
@@ -956,7 +955,7 @@ function App() {
                       </div>
                     </details>
                   )}
-                  <p className="energy-caption">{energy.simulated ? "Simulation locale claire · aucun compteur réel · aucune valeur CONNECTÉE inventée." : "Valeurs effectivement renvoyées par l’API."}</p>
+                  <p className="energy-caption">{energy.simulated ? "Estimation locale · non mesurée." : "Valeurs renvoyées par l’API."}</p>
                 </div>
               ) : (
                 <div className="energy-empty solar-unavailable">
