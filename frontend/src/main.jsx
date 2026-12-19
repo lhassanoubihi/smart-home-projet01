@@ -21,6 +21,7 @@ import {
   House,
   LayoutDashboard,
   Lightbulb,
+  Moon,
   RefreshCw,
   ShieldCheck,
   Sofa,
@@ -55,6 +56,7 @@ import demoModelEvaluation from "../../ml/metrics.json";
 import confusionMatrix from "../../ml/confusion_test.png";
 import "./styles.css";
 import "./theme.css";
+import "./light-theme.css";
 
 const HouseScene3D = lazy(() => import("./HouseScene3D"));
 
@@ -123,6 +125,26 @@ const PREVIEW_MEASUREMENTS = {
   light: { value: 1450, unit: "lux" },
 };
 
+const THEME_STORAGE_KEY = "smart-home-theme";
+const THEME_COLORS = { dark: "#111513", light: "#f5f5f7" };
+
+function getInitialTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+  } catch {
+    // Storage can be unavailable in private browsing; dark remains the fallback.
+  }
+  return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+}
+
+function syncTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.style.colorScheme = theme;
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  if (themeColor) themeColor.setAttribute("content", THEME_COLORS[theme]);
+}
+
 function isOn(value) {
   return value === true || value === "on" || value === "open";
 }
@@ -173,6 +195,7 @@ function validDemoMetrics(data) {
 }
 
 function App() {
+  const [theme, setTheme] = useState(getInitialTheme);
   const [session, setSession] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem("smart-home-session") || "null");
@@ -213,6 +236,21 @@ function App() {
   const commandTimersRef = useRef(new Set());
   const sessionRef = useRef(session);
   sessionRef.current = session;
+
+  useEffect(() => {
+    syncTheme(theme);
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    const nextTheme = theme === "dark" ? "light" : "dark";
+    syncTheme(nextTheme);
+    setTheme(nextTheme);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+    } catch {
+      // Keep the visual toggle usable when storage is blocked.
+    }
+  }, [theme]);
 
   const commitSnapshot = useCallback((snapshot) => {
     latestRef.current = snapshot;
@@ -659,6 +697,7 @@ function App() {
   if (!session) {
     return (
       <main className="login-page">
+        <ThemeToggle theme={theme} onToggle={toggleTheme} className="login-theme-toggle" />
         <div className="login-art">
           <Suspense fallback={<div className="scene-3d-loading" role="status">Préparation du jumeau 3D…</div>}>
             <HouseScene3D
@@ -789,6 +828,7 @@ function App() {
           <span className="topbar-divider" />
           <div className="last-update"><Clock3 size={14} /><span>{updatedAt ? `Mis à jour à ${formatTime(updatedAt.toISOString())}` : "Synchronisation…"}</span></div>
           <button className="icon-button refresh-button" onClick={() => refresh(session.token)} title="Actualiser" aria-label="Actualiser"><RefreshCw size={17} /></button>
+          <ThemeToggle theme={theme} onToggle={toggleTheme} className="desktop-theme-toggle" />
           {!isInstalled && (
             <button className="icon-button install-button" onClick={handleInstall} title={installPrompt ? "Installer l’application" : "Conseils pour installer sur mobile"} aria-label="Installer Maison sur mobile"><Download size={16} /></button>
           )}
@@ -1060,6 +1100,25 @@ function App() {
       {notice && <div className={`toast ${notice.type}`} role="status"><span>{notice.type === "success" ? "✓" : notice.type === "error" ? "!" : "→"}</span>{notice.text}<button onClick={() => setNotice(null)} aria-label="Fermer"><X size={15} /></button></div>}
       {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
     </div>
+  );
+}
+
+function ThemeToggle({ theme, onToggle, className = "" }) {
+  const isDark = theme === "dark";
+  const label = isDark ? "Activer le mode clair" : "Activer le mode sombre";
+  return (
+    <button
+      type="button"
+      className={`icon-button theme-toggle ${className}`}
+      onClick={onToggle}
+      title={label}
+      aria-label={label}
+      aria-pressed={theme === "light"}
+      data-theme-toggle="true"
+      data-theme-mode={theme}
+    >
+      {isDark ? <Sun size={17} strokeWidth={1.7} /> : <Moon size={17} strokeWidth={1.7} />}
+    </button>
   );
 }
 
