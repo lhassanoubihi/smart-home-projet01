@@ -15,7 +15,7 @@
 | GET /api/events?limit= | tous (invité : alertes seules) | journal |
 | GET /api/cards · PATCH /api/cards/{id} `{active}` | admin | badges et révocation |
 
-Actionneurs : led, fan, buzzer (on/off), door (open/closed), mode (auto/manual). La commande `door=open` reste ouverte jusqu'à `door=closed`; l'ouverture temporaire du badge RFID est distincte. L'invité ne peut commander que `led`.
+Actionneurs : led, fan, buzzer (on/off), door (open/closed), mode (auto/manual). La commande `door=open` reste ouverte jusqu'à `door=closed`; l'ouverture temporaire du badge RFID est distincte. L'invité ne peut commander que `led`. Dans la démo Web, `buzzer=on` active aussi un bip local simulé via Web Audio ; ce bip s'arrête à `buzzer=off` et n'est jamais joué en mode connecté.
 Il n'existe pas encore de route de mesure de production solaire ou de consommation électrique. Les estimations de la démo sont documentées dans [SOLAR.md](SOLAR.md) et ne doivent pas être confondues avec des mesures API. Pour une future source réelle, les clients lisent un objet `energy` optionnel dans `GET /api/measurements/latest`; son absence laisse la section correspondante indisponible. Une consommation réelle peut être fournie dans `energy.consumption` (ou `consumption`) avec son propre indicateur `available` ; sans cette source, aucune valeur n'est déduite des capteurs.
 La documentation OpenAPI interactive est disponible sur `/docs`.
 

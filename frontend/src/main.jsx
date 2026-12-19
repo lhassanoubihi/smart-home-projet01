@@ -6,6 +6,7 @@ import {
   Bed,
   BellRing,
   Box,
+  Building2,
   Briefcase,
   Car,
   ChartNoAxesColumnIncreasing,
@@ -23,6 +24,7 @@ import {
   Lightbulb,
   Moon,
   RefreshCw,
+  Ruler,
   ShieldCheck,
   Sofa,
   Sparkles,
@@ -42,6 +44,7 @@ import HistoryCard from "./HistoryCard";
 import BadgesCard from "./BadgesCard";
 import { apiRequest } from "./api";
 import { getConsumptionPeriod } from "./energy.js";
+import { primeDemoAlarmAudio, setDemoAlarmActive, stopDemoAlarmAudio } from "./demoAlarm.js";
 import {
   advanceDemoSnapshot,
   applyDemoCommand,
@@ -71,7 +74,7 @@ const ROOMS = [
 const VILLA_ROOMS = [
   { id: "chambre", label: "Chambre", Icon: Bed },
   { id: "bureau", label: "Bureau", Icon: Briefcase },
-  { id: "gite", label: "Gîte", Icon: House },
+  { id: "gite", label: "Gîte", Icon: Building2 },
   { id: "garage", label: "Garage", Icon: Car },
 ];
 
@@ -91,9 +94,9 @@ const SENSORS = [
   { id: "humidity", label: "Humidité", unit: "%", Icon: Droplets, tint: "blue" },
   { id: "light", label: "Luminosité", unit: "lux", Icon: Sun, tint: "gold" },
   { id: "presence", label: "Présence", unit: "", Icon: Activity, tint: "green" },
-  { id: "gas", label: "Qualité de l’air", unit: "", Icon: Wind, tint: "mint" },
-  { id: "distance", label: "Distance", unit: "cm", Icon: Activity, tint: "violet" },
-  { id: "door_open", label: "Porte", unit: "", Icon: DoorOpen, tint: "slate" },
+  { id: "gas", label: "Indice de gaz", unit: "/100", Icon: Wind, tint: "mint" },
+  { id: "distance", label: "Distance", unit: "cm", Icon: Ruler, tint: "violet" },
+  { id: "door_open", label: "Contact porte", unit: "", Icon: DoorOpen, tint: "slate" },
 ];
 
 const DEVICES = [
@@ -123,7 +126,7 @@ const MOBILE_NAV = [
 const PREVIEW_MEASUREMENTS = {
   temperature: { value: 23.4, unit: "°C" },
   humidity: { value: 47, unit: "%" },
-  light: { value: 1450, unit: "lux" },
+  light: { value: 320, unit: "lux" },
 };
 
 const THEME_STORAGE_KEY = "smart-home-theme";
@@ -160,6 +163,23 @@ function formatValue(value, unit = "") {
   if (unit) return `${text} ${unit}`;
   if (typeof value === "number" && (value === 0 || value === 1)) return value ? "Détectée" : "Aucune";
   return text;
+}
+
+function formatSensorReading(id, reading, fallbackUnit = "") {
+  if (!reading || reading.value === null || reading.value === undefined || reading.value === "") return "—";
+  const value = reading.value;
+  if (id === "presence" || id === "door_open") {
+    const numeric = Number(value);
+    if (value === true || numeric === 1) return id === "presence" ? "Détectée" : "Ouverte";
+    if (value === false || numeric === 0) return id === "presence" ? "Absente" : "Fermée";
+    return String(value);
+  }
+  if (id === "gas") {
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) return "—";
+    return `${Number.isInteger(numeric) ? numeric : numeric.toFixed(1)} /100`;
+  }
+  return formatValue(value, reading.unit || fallbackUnit);
 }
 
 function energyNumber(value, digits = 2) {
@@ -524,6 +544,18 @@ function App() {
   const sceneDeviceState = { ...deviceState, mode: displayMode, actuators };
 
   useEffect(() => {
+    const syncDemoAlarm = () => {
+      setDemoAlarmActive(!document.hidden && Boolean(session?.demo) && isOn(actualActuators.buzzer));
+    };
+    syncDemoAlarm();
+    document.addEventListener("visibilitychange", syncDemoAlarm);
+    return () => {
+      document.removeEventListener("visibilitychange", syncDemoAlarm);
+      stopDemoAlarmAudio();
+    };
+  }, [session?.demo, actualActuators.buzzer]);
+
+  useEffect(() => {
     setSceneActuatorOverrides((current) => {
       let next = current;
       Object.entries(current).forEach(([actuator, value]) => {
@@ -568,7 +600,7 @@ function App() {
   const activeDeviceCount = ["led", "fan", "buzzer"].filter((key) => isOn(actuators[key])).length + (isOn(actuators.door) ? 1 : 0);
   let homeStatus = "Connexion à votre maison…";
   if (latest) {
-    if (isOn(actuators.buzzer)) homeStatus = "Une alerte sonore est active";
+    if (isOn(actuators.buzzer)) homeStatus = session.demo ? "Alarme sonore simulée active · bip dans le navigateur" : "Une alerte sonore est active";
     else if (isOn(actuators.door)) homeStatus = "La porte d’entrée est ouverte";
     else if (isOn(actuators.fan)) homeStatus = "L’air est en cours de renewal";
     else if (presence) homeStatus = "Vous êtes à la maison, tout est en ordre";
@@ -676,6 +708,9 @@ function App() {
 
   async function sendCommand(actuator, value) {
     if (commandBusy) return false;
+    // Web Audio must be unlocked by the user gesture before the simulated
+    // command is committed. Connected mode never plays browser audio.
+    if (session.demo && actuator === "buzzer" && value === "on") primeDemoAlarmAudio();
     setSelected(actuator);
     setActiveScene("");
     setCommandBusy(actuator);
@@ -694,7 +729,14 @@ function App() {
         const next = applyDemoCommand(latestRef.current, actuator, value);
         commitSnapshot(next);
         setPrediction(makeDemoPrediction(models?.selected || "random_forest", next));
-        setNotice({ type: "success", text: `Commande confirmée · simulateur local (${actuator} : ${value}).` });
+        setNotice({
+          type: "success",
+          text: actuator === "buzzer"
+            ? value === "on"
+              ? "Alarme simulée activée · bip répété dans le navigateur."
+              : "Alarme simulée désactivée · bip arrêté."
+            : `Commande confirmée · simulateur local (${actuator} : ${value}).`,
+        });
         return true;
       }
       const result = await apiRequest("/api/commands", session.token, {
@@ -722,6 +764,9 @@ function App() {
 
   async function sendScenario(scenario) {
     if (commandBusy) return;
+    if (session.demo && scenario.commands.some(({ actuator, value }) => actuator === "buzzer" && value === "on")) {
+      primeDemoAlarmAudio();
+    }
     setActiveScene(scenario.id);
     setCommandBusy(`scene:${scenario.id}`);
     scenario.commands.forEach(({ actuator, value }) => {
@@ -887,10 +932,15 @@ function App() {
   return (
     <div className="app-shell">
       <aside className="dock" aria-label="Navigation principale">
-        <a className="dock-brand" href="#overview" aria-label="maison."><BrandMark /></a>
+        <a
+          className={`dock-brand ${activeSection === "overview" ? "active" : ""}`}
+          href="#overview"
+          aria-label="Maison · vue globale"
+          title="Maison · vue globale"
+          aria-current={activeSection === "overview" ? "location" : undefined}
+          onClick={(event) => { event.preventDefault(); navigateTo("overview"); }}
+        ><BrandMark /></a>
         <nav className="dock-nav" aria-label="Maison, pièces et fonctions">
-          <DockLink href="#overview" label="Vue globale" active={activeSection === "overview"} onClick={(event) => { event.preventDefault(); navigateTo("overview"); }}><House /></DockLink>
-          <div className="dock-nav-divider" aria-hidden="true" />
           {AREA_NAV.map(({ id, label, Icon }) => (
             <DockLink key={id} href={`#${id}`} label={label} active={activeSection === id} onClick={(event) => { event.preventDefault(); navigateTo(id); }}><Icon /></DockLink>
           ))}
@@ -1006,7 +1056,7 @@ function App() {
                     <div className="scene-3d-sensors" aria-label="Dernières mesures">
                       <span><Thermometer size={14} /><strong>{temperatureValue == null ? "—" : temperatureValue.toFixed(1)}°</strong></span>
                       <span><Droplets size={14} /><strong>{formatValue(measurements.humidity?.value, measurements.humidity?.unit || "%")}</strong></span>
-                      <span className="air-sensor"><Wind size={14} /><strong>{Number.isFinite(airQuality) ? airQualityLabel : "—"}</strong></span>
+                      <span className="air-sensor" title={`Indice de gaz : ${airQualityLabel}`}><Wind size={14} /><strong>{Number.isFinite(airQuality) ? `${Math.round(airQuality)} /100` : "—"}</strong></span>
                     </div>
                   </div>
                 ) : (
@@ -1047,16 +1097,18 @@ function App() {
               <div className="sensor-grid">
                 {SENSORS.map(({ id, label, unit, Icon, tint }) => {
                   const reading = measurements[id];
-                  const value = reading
-                    ? id === "door_open"
-                      ? Number(reading.value) ? "Ouverte" : "Fermée"
-                      : formatValue(reading.value, reading.unit || unit)
-                    : "—";
+                  const value = formatSensorReading(id, reading, unit);
                   return (
-                    <article className="sensor-card glass-card" key={id}>
+                    <article className="sensor-card glass-card" key={id} data-sensor={id} title={`${label} : ${value}`}>
                       <span className={`sensor-icon ${tint}`}><Icon size={17} strokeWidth={1.7} /></span>
                       <div className="sensor-copy"><span>{label}</span><strong>{value}</strong></div>
-                      <span className="sensor-time">{session.demo ? "Démo" : reading ? formatTime(reading.timestamp) || "API" : "En attente"}</span>
+                      <span className="sensor-time">
+                        {session.demo
+                          ? "SIMULÉ"
+                          : reading
+                            ? <time dateTime={reading.timestamp}>{formatTime(reading.timestamp) || "API"}</time>
+                            : "En attente"}
+                      </span>
                     </article>
                   );
                 })}
@@ -1162,7 +1214,10 @@ function App() {
                   return (
                     <div className={`device-row ${selected === item.id ? "selected" : ""}`} key={item.id}>
                       <button className={`device-symbol ${active ? "active" : ""}`} onClick={() => setSelected(item.id)} aria-label={`Sélectionner ${item.label}`}><Icon size={17} strokeWidth={1.65} /></button>
-                      <button className="device-description" onClick={() => setSelected(item.id)}><strong>{item.label}</strong><span>{item.room} · {status}</span></button>
+                      <button className="device-description" onClick={() => setSelected(item.id)}>
+                        <strong>{item.label}</strong>
+                        <span>{item.room} · {status}{item.id === "buzzer" && session.demo ? " · bip simulé" : ""}</span>
+                      </button>
                       {item.kind === "mode" ? (
                         <select className="mode-control" aria-label="Mode maison" value={state || "auto"} disabled={!allowed || waiting} onChange={(event) => sendCommand("mode", event.target.value)}><option value="auto">Auto</option><option value="manual">Manuel</option></select>
                       ) : (
@@ -1179,7 +1234,7 @@ function App() {
                   );
                 })}
               </div>
-              <p className="device-note"><ShieldCheck size={13} /> {session.demo ? "Commandes locales simulées · aucun MQTT." : "Les commandes respectent les droits du compte."}</p>
+              <p className="device-note"><ShieldCheck size={13} /> {session.demo ? "Commandes locales simulées · alarme audible dans le navigateur · aucun MQTT." : "Les commandes respectent les droits du compte."}</p>
             </section>
 
             <section className="prediction-card glass-card">

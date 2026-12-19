@@ -301,6 +301,8 @@ export default function HouseScene3D({
       window.addEventListener("keydown", handleKeyDown);
       window.addEventListener("keyup", handleKeyUp);
       window.addEventListener("blur", stopMovement);
+      window.addEventListener("pointerup", stopMovement);
+      window.addEventListener("pointercancel", stopMovement);
       document.addEventListener("pointerlockerror", handlePointerLockError);
 
       sceneRef.current = { house, camera, walkCamera, orbitControls, walkControls, renderer };
@@ -387,6 +389,8 @@ export default function HouseScene3D({
         window.removeEventListener("keydown", handleKeyDown);
         window.removeEventListener("keyup", handleKeyUp);
         window.removeEventListener("blur", stopMovement);
+        window.removeEventListener("pointerup", stopMovement);
+        window.removeEventListener("pointercancel", stopMovement);
         document.removeEventListener("pointerlockerror", handlePointerLockError);
         renderer.domElement.removeEventListener("pointerdown", onPointerDown);
         renderer.domElement.removeEventListener("pointermove", onPointerMove);
@@ -429,6 +433,36 @@ export default function HouseScene3D({
 
   function setMove(direction, active) {
     movementRef.current[direction] = active;
+    if (active) {
+      touchWalkRef.current = true;
+      setTouchWalkActive(true);
+    }
+  }
+
+  function movementButtonProps(direction) {
+    const stop = () => setMove(direction, false);
+    return {
+      onPointerDown: (event) => {
+        event.preventDefault();
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        setMove(direction, true);
+      },
+      onPointerUp: stop,
+      onPointerCancel: stop,
+      onPointerLeave: stop,
+      onLostPointerCapture: stop,
+      onKeyDown: (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        setMove(direction, true);
+      },
+      onKeyUp: (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        stop();
+      },
+      onBlur: stop,
+    };
   }
 
   function moveCamera(id) {
@@ -607,44 +641,32 @@ export default function HouseScene3D({
         <div className="walk-instructions" role="status">
           {isLocked
             ? "WASD pour marcher · Échap pour quitter"
-            : "Glissez pour regarder · utilisez les flèches pour marcher"}
+            : "Glissez pour regarder · maintenez les flèches pour marcher"}
         </div>
       )}
 
       {experience === "walk" && (isTouchDevice || touchWalkActive) && (
-        <div className="walk-touch-pad" aria-label="Commandes de déplacement">
+        <div className="walk-touch-pad" role="group" aria-label="Commandes de déplacement" onContextMenu={(event) => event.preventDefault()}>
           <button
             type="button"
             aria-label="Avancer"
-            onPointerDown={(event) => { event.preventDefault(); setMove("forward", true); }}
-            onPointerUp={() => setMove("forward", false)}
-            onPointerLeave={() => setMove("forward", false)}
-            onPointerCancel={() => setMove("forward", false)}
+            {...movementButtonProps("forward")}
           >↑</button>
           <div>
             <button
               type="button"
               aria-label="Aller à gauche"
-              onPointerDown={(event) => { event.preventDefault(); setMove("left", true); }}
-              onPointerUp={() => setMove("left", false)}
-              onPointerLeave={() => setMove("left", false)}
-              onPointerCancel={() => setMove("left", false)}
+              {...movementButtonProps("left")}
             >←</button>
             <button
               type="button"
               aria-label="Reculer"
-              onPointerDown={(event) => { event.preventDefault(); setMove("backward", true); }}
-              onPointerUp={() => setMove("backward", false)}
-              onPointerLeave={() => setMove("backward", false)}
-              onPointerCancel={() => setMove("backward", false)}
+              {...movementButtonProps("backward")}
             >↓</button>
             <button
               type="button"
               aria-label="Aller à droite"
-              onPointerDown={(event) => { event.preventDefault(); setMove("right", true); }}
-              onPointerUp={() => setMove("right", false)}
-              onPointerLeave={() => setMove("right", false)}
-              onPointerCancel={() => setMove("right", false)}
+              {...movementButtonProps("right")}
             >→</button>
           </div>
         </div>

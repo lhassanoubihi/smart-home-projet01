@@ -26,6 +26,8 @@ L'interface recommandée se trouve dans `frontend/`. Elle affiche un plan intera
 
 Les valeurs de capteurs et prédictions ne s'affichent que lorsqu'elles sont renvoyées par l'API. La démo locale affiche en revanche une **estimation solaire et une consommation électrique simulées, clairement identifiées** ; leurs hypothèses et leurs unités sont documentées dans [docs/SOLAR.md](docs/SOLAR.md). Le backend ne fournit pas encore de mesure de production ou de consommation électrique : en mode connecté, les sections correspondantes restent indisponibles plutôt que d'inventer des valeurs. Le capteur LDR ne suffit pas à mesurer une production.
 
+Dans la démo Web, le capteur de luminosité représente une pièce intérieure, l'indice de gaz est affiché sur 100 et le contact de porte distingue « Ouverte » / « Fermée ». L'alerte de gaz simulée reste active pendant les rafraîchissements jusqu'à l'annulation du scénario. Le buzzer de démo produit un bip répété via Web Audio uniquement lorsque « Alarme sonore » est activée ; le mode connecté ne joue aucun son de navigateur et reste commandé par l'ESP32.
+
 Le tableau de bord Web peut être installé depuis Chrome/Edge (menu **Installer l’application**) ou Safari iOS/iPadOS (**Partager → Sur l’écran d’accueil**). Le mode démonstration fonctionne sans API ni ESP32; le mode réel exige toujours un backend accessible. Le workflow GitHub Pages publié avec le projet ne déploie que le frontend.
 
 ## Application mobile Flutter
