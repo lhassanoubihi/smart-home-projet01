@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Activity,
@@ -11,6 +11,8 @@ import {
   Download,
   DoorOpen,
   Droplets,
+  Eye,
+  EyeOff,
   Fan,
   House,
   LayoutDashboard,
@@ -20,6 +22,7 @@ import {
   Sparkles,
   Sun,
   Thermometer,
+  UserRound,
   Wifi,
   WifiOff,
   Wind,
@@ -28,7 +31,19 @@ import {
 } from "lucide-react";
 import FloorPlan from "./FloorPlan";
 import { apiRequest } from "./api";
+import {
+  advanceDemoSnapshot,
+  applyDemoCommand,
+  applyDemoScenario,
+  createDemoSnapshot,
+  DEMO_PREVIEW_STATE,
+  DEMO_SCENARIOS,
+  makeDemoPrediction,
+} from "./demo";
+import { ActivityFeed, EnergyChart, HelpDialog, SceneBar, Sparkline } from "./visuals";
+import demoModelMetrics from "../../ml/model_metrics.json";
 import "./styles.css";
+import "./theme.css";
 
 const HouseScene3D = lazy(() => import("./HouseScene3D"));
 
@@ -50,11 +65,11 @@ const SENSORS = [
 ];
 
 const DEVICES = [
-  { id: "led", label: "Éclairage", Icon: Lightbulb, kind: "toggle" },
-  { id: "fan", label: "Ventilation", Icon: Fan, kind: "toggle" },
-  { id: "door", label: "Porte d’entrée", Icon: DoorOpen, kind: "door" },
-  { id: "buzzer", label: "Alarme sonore", Icon: BellRing, kind: "toggle" },
-  { id: "mode", label: "Mode maison", Icon: House, kind: "mode" },
+  { id: "led", label: "Éclairage", room: "Salon", Icon: Lightbulb, kind: "toggle" },
+  { id: "fan", label: "Ventilation", room: "Salon", Icon: Fan, kind: "toggle" },
+  { id: "door", label: "Porte d’entrée", room: "Entrée", Icon: DoorOpen, kind: "door" },
+  { id: "buzzer", label: "Alarme sonore", room: "Entrée", Icon: BellRing, kind: "toggle" },
+  { id: "mode", label: "Mode maison", room: "Automatisation", Icon: House, kind: "mode" },
 ];
 
 const MODEL_NAMES = {
@@ -64,7 +79,12 @@ const MODEL_NAMES = {
   gradient_boosting: "Gradient Boosting",
 };
 
-const NAV_SECTION_IDS = ["overview", "climate", "devices", "energy"];
+const NAV_SECTION_IDS = ["overview", "climate", "devices", "energy", "activity"];
+const PREVIEW_MEASUREMENTS = {
+  temperature: { value: 23.4, unit: "°C" },
+  humidity: { value: 47, unit: "%" },
+  light: { value: 1450, unit: "lux" },
+};
 
 function isOn(value) {
   return value === true || value === "on" || value === "open";
@@ -78,9 +98,7 @@ function formatValue(value, unit = "") {
   if (!Number.isFinite(number)) return String(value);
   const text = Number.isInteger(number) ? String(number) : number.toFixed(1);
   if (unit) return `${text} ${unit}`;
-  if (typeof value === "number" && (value === 0 || value === 1)) {
-    return value ? "Détectée" : "Aucune";
-  }
+  if (typeof value === "number" && (value === 0 || value === 1)) return value ? "Détectée" : "Aucune";
   return text;
 }
 
@@ -89,56 +107,26 @@ function formatTime(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? null
-    : new Intl.DateTimeFormat("fr-FR", {
-        hour: "2-digit",
-        minute: "2-digit",
-      }).format(date);
+    : new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
-function makeDemoSnapshot(previousState, now = new Date()) {
-      const phase = now.getTime() / 1000;
-      const state = previousState || {
-        mode: "auto",
-        actuators: { led: "on", fan: "off", door: "closed", buzzer: "off" },
-      };
-      const presence = Math.sin(phase / 19) > -0.25 ? 1 : 0;
-      const measurements = {
-        temperature: { value: Number((22.1 + Math.sin(phase / 43) * 0.6).toFixed(1)), unit: "°C" },
-        humidity: { value: Math.round(46 + Math.sin(phase / 31) * 4), unit: "%" },
-        light: { value: Math.round(360 + Math.sin(phase / 17) * 90), unit: "lux" },
-        presence: { value: presence, unit: "bool" },
-        gas: { value: Math.round(38 + Math.sin(phase / 27) * 3), unit: "" },
-        distance: { value: Math.round(118 + Math.sin(phase / 13) * 12), unit: "cm" },
-        door_open: { value: state.actuators?.door === "open" ? 1 : 0, unit: "bool" },
-      };
-      Object.values(measurements).forEach((reading) => {
-        reading.timestamp = now.toISOString();
-      });
-      return {
-        device: { name: "Maison de démonstration", online: false, state },
-        measurements,
-      };
+function greeting() {
+  const hour = new Date().getHours();
+  if (hour < 6) return "Bonne nuit";
+  if (hour < 12) return "Bonjour";
+  if (hour < 18) return "Bel après-midi";
+  return "Bonsoir";
 }
 
-function makeDemoPrediction(modelId, now = new Date()) {
-      const modelScores = {
-        logistic_regression: 0.64,
-        random_forest: 0.76,
-        extra_trees: 0.72,
-        gradient_boosting: 0.74,
-      };
-      const probability = Math.max(
-        0.1,
-        Math.min(0.95, (modelScores[modelId] || 0.7) + Math.sin(now.getTime() / 30000) * 0.035),
-      );
-      return {
-        available: true,
-        probability,
-        label: probability >= 0.5 ? 1 : 0,
-        horizon_min: 15,
-        model_version: `${modelId} · démo`,
-        simulated: true,
-      };
+function validDemoMetrics(data) {
+  return data?.evaluation === "holdout_synthetic_test"
+    && Array.isArray(data.models)
+    && data.models.length === 4
+    && data.models.every((model) =>
+      ["accuracy", "precision", "recall", "f1"].every(
+        (metric) => Number.isFinite(model[metric]) && model[metric] >= 0 && model[metric] <= 1,
+      ),
+    );
 }
 
 function App() {
@@ -151,56 +139,101 @@ function App() {
   });
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState("");
   const [latest, setLatest] = useState(null);
+  const latestRef = useRef(null);
   const [prediction, setPrediction] = useState(null);
   const [models, setModels] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [events, setEvents] = useState([]);
+  const [energy, setEnergy] = useState(null);
   const [selected, setSelected] = useState("led");
   const [selectedRoom, setSelectedRoom] = useState("salon");
   const [sceneView, setSceneView] = useState("3d");
   const [roomFocusSignal, setRoomFocusSignal] = useState(0);
   const [commandBusy, setCommandBusy] = useState("");
   const [sceneActuatorOverrides, setSceneActuatorOverrides] = useState({});
+  const [modePreview, setModePreview] = useState(null);
+  const [activeScene, setActiveScene] = useState("");
   const [notice, setNotice] = useState(null);
   const [apiError, setApiError] = useState("");
   const [updatedAt, setUpdatedAt] = useState(null);
   const [activeSection, setActiveSection] = useState("overview");
   const [installPrompt, setInstallPrompt] = useState(null);
   const [isInstalled, setIsInstalled] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const commandTimersRef = useRef(new Set());
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+
+  const commitSnapshot = useCallback((snapshot) => {
+    latestRef.current = snapshot;
+    setLatest(snapshot);
+    if (snapshot?.history) setHistory(snapshot.history.temperature || []);
+    if (snapshot?.events) setEvents(snapshot.events);
+    setEnergy(snapshot?.energy || null);
+    setUpdatedAt(new Date());
+  }, []);
 
   const signOut = useCallback(() => {
+    sessionRef.current = null;
     localStorage.removeItem("smart-home-session");
+    commandTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    commandTimersRef.current.clear();
     setSession(null);
+    latestRef.current = null;
     setLatest(null);
     setPrediction(null);
     setModels(null);
+    setHistory([]);
+    setEvents([]);
+    setEnergy(null);
     setSceneActuatorOverrides({});
+    setModePreview(null);
+    setActiveScene("");
     setBusy(false);
+    setBusyAction("");
     setApiError("");
+    setHelpOpen(false);
   }, []);
 
   const refresh = useCallback(async (token, initial = false) => {
+    if (!sessionRef.current) {
+      if (initial) setBusy(false);
+      return;
+    }
+    const requestSession = sessionRef.current;
     if (session?.demo) {
       const now = new Date();
-      setLatest((current) => makeDemoSnapshot(current?.device?.state, now));
-      setPrediction(makeDemoPrediction(models?.selected || "random_forest", now));
+      const next = advanceDemoSnapshot(latestRef.current, now);
+      commitSnapshot(next);
+      setPrediction(makeDemoPrediction(models?.selected || "random_forest", next));
       setApiError("");
-      setUpdatedAt(now);
       return;
     }
     try {
-      const [measurementResult, predictionResult, modelResult] = await Promise.all([
+      const [measurementResult, predictionResult, modelResult, historyResult, eventResult] = await Promise.all([
         apiRequest("/api/measurements/latest", token),
         apiRequest("/api/predictions?limit=1", token),
         apiRequest("/api/predictions/models", token),
+        apiRequest("/api/measurements/history?sensor=temperature", token).catch(() => ({ points: [] })),
+        apiRequest("/api/events?limit=8", token).catch(() => []),
       ]);
+      if (sessionRef.current !== requestSession) return;
+      latestRef.current = measurementResult;
       setLatest(measurementResult);
       setPrediction(predictionResult?.current ?? null);
       setModels(modelResult);
+      setHistory(historyResult?.points || []);
+      setEvents(eventResult || []);
+      setEnergy(null);
       setApiError("");
       setUpdatedAt(new Date());
     } catch (error) {
+      if (sessionRef.current !== requestSession) return;
       if (error.status === 401) {
         signOut();
         setLoginError("Votre session a expiré. Veuillez vous reconnecter.");
@@ -210,7 +243,7 @@ function App() {
     } finally {
       if (initial) setBusy(false);
     }
-  }, [models?.selected, session?.demo, signOut]);
+  }, [models?.selected, session?.demo, signOut, commitSnapshot]);
 
   useEffect(() => {
     if (!session) return undefined;
@@ -228,7 +261,7 @@ function App() {
 
   useEffect(() => {
     if (!notice) return undefined;
-    const timer = window.setTimeout(() => setNotice(null), 4200);
+    const timer = window.setTimeout(() => setNotice(null), 4800);
     return () => window.clearTimeout(timer);
   }, [notice]);
 
@@ -239,16 +272,13 @@ function App() {
     };
     updateActiveSection();
     window.addEventListener("hashchange", updateActiveSection);
-    return () => {
-      window.removeEventListener("hashchange", updateActiveSection);
-    };
+    return () => window.removeEventListener("hashchange", updateActiveSection);
   }, []);
 
   useEffect(() => {
-    const standalone = window.matchMedia("(display-mode: standalone)").matches ||
-      window.navigator.standalone === true;
+    const standalone = window.matchMedia("(display-mode: standalone)").matches
+      || window.navigator.standalone === true;
     setIsInstalled(standalone);
-
     const onBeforeInstallPrompt = (event) => {
       event.preventDefault();
       setInstallPrompt(event);
@@ -260,54 +290,85 @@ function App() {
     };
     window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
     window.addEventListener("appinstalled", onAppInstalled);
-
     if (import.meta.env.PROD && "serviceWorker" in navigator) {
       navigator.serviceWorker
         .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
         .catch((error) => console.error("Impossible d’enregistrer le mode hors ligne :", error));
     }
-
     return () => {
       window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
       window.removeEventListener("appinstalled", onAppInstalled);
+      commandTimersRef.current.forEach((timer) => window.clearTimeout(timer));
     };
   }, []);
 
   const measurements = latest?.measurements || {};
   const device = latest?.device || {};
   const deviceState = device.state || {};
-  const actuators = deviceState.actuators || {};
+  const actualActuators = deviceState.actuators || {};
+  const actuators = { ...actualActuators };
+  Object.entries(sceneActuatorOverrides).forEach(([actuator, value]) => {
+    actuators[actuator] = actuator === "door"
+      ? value ? "open" : "closed"
+      : value ? "on" : "off";
+  });
+  const displayMode = modePreview ?? deviceState.mode;
+  const sceneDeviceState = { ...deviceState, mode: displayMode, actuators };
+
   useEffect(() => {
     setSceneActuatorOverrides((current) => {
       let next = current;
       Object.entries(current).forEach(([actuator, value]) => {
-        if (isOn(actuators[actuator]) === value) {
+        if (isOn(actualActuators[actuator]) === value) {
           if (next === current) next = { ...current };
           delete next[actuator];
         }
       });
       return next;
     });
-  }, [actuators.led, actuators.fan, actuators.door, actuators.buzzer]);
+  }, [actualActuators.led, actualActuators.fan, actualActuators.door, actualActuators.buzzer]);
+
   useEffect(() => {
-    if (!Object.keys(sceneActuatorOverrides).length) return undefined;
-    const timer = window.setTimeout(() => setSceneActuatorOverrides({}), 8500);
+    if (modePreview && displayMode === deviceState.mode) setModePreview(null);
+  }, [deviceState.mode, modePreview, displayMode]);
+
+  useEffect(() => {
+    if (!Object.keys(sceneActuatorOverrides).length && modePreview == null) return undefined;
+    const timer = window.setTimeout(() => {
+      setSceneActuatorOverrides({});
+      setModePreview(null);
+    }, 8500);
     return () => window.clearTimeout(timer);
-  }, [sceneActuatorOverrides]);
+  }, [sceneActuatorOverrides, modePreview]);
+
   const allowedActuators = useMemo(
-    () =>
-      session?.role === "admin" || session?.role === "resident"
-        ? new Set(DEVICES.map((item) => item.id))
-        : new Set(["led"]),
+    () => session?.role === "admin" || session?.role === "resident"
+      ? new Set(DEVICES.map((item) => item.id))
+      : new Set(["led"]),
     [session?.role],
   );
   const temperature = measurements.temperature?.value;
   const parsedTemperature = temperature == null ? null : Number(temperature);
-  const temperatureValue =
-    parsedTemperature != null && Number.isFinite(parsedTemperature)
-      ? parsedTemperature
-      : null;
+  const temperatureValue = parsedTemperature != null && Number.isFinite(parsedTemperature) ? parsedTemperature : null;
   const predictionAvailable = prediction?.available === true;
+  const presence = Number(measurements.presence?.value) === 1;
+  const rawAirQuality = measurements.gas?.value;
+  const airQuality = rawAirQuality == null ? Number.NaN : Number(rawAirQuality);
+  const airQualityLabel = !Number.isFinite(airQuality)
+    ? "Mesure indisponible"
+    : airQuality < 35 ? "Air sain" : airQuality < 60 ? "Air à surveiller" : "Alerte air";
+  const activeDeviceCount = ["led", "fan", "buzzer"].filter((key) => isOn(actuators[key])).length + (isOn(actuators.door) ? 1 : 0);
+  let homeStatus = "Connexion à votre maison…";
+  if (latest) {
+    if (isOn(actuators.buzzer)) homeStatus = "Une alerte sonore est active";
+    else if (isOn(actuators.door)) homeStatus = "La porte d’entrée est ouverte";
+    else if (isOn(actuators.fan)) homeStatus = "L’air est en cours de renewal";
+    else if (presence) homeStatus = "Vous êtes à la maison, tout est en ordre";
+    else homeStatus = "La maison est en mode veille";
+  }
+  const comfortLabel = temperatureValue == null
+    ? "En attente"
+    : temperatureValue >= 28 ? "Plutôt chaud" : temperatureValue <= 18 ? "Plutôt frais" : "Confortable";
 
   function focusRoom(roomId) {
     setSelectedRoom(roomId);
@@ -318,6 +379,7 @@ function App() {
     event.preventDefault();
     setLoginError("");
     setBusy(true);
+    setBusyAction("login");
     try {
       const data = await apiRequest("/api/auth/login", null, {
         method: "POST",
@@ -327,49 +389,84 @@ function App() {
       localStorage.setItem("smart-home-session", JSON.stringify(nextSession));
       setSession(nextSession);
       setPassword("");
+      setBusy(false);
+      setBusyAction("");
     } catch (error) {
       setLoginError(error.message);
       setBusy(false);
+      setBusyAction("");
     }
   }
 
   async function enterDemo() {
     setLoginError("");
     setBusy(true);
+    setBusyAction("demo");
     try {
-      const response = await fetch(`${import.meta.env.BASE_URL}model_metrics.json`);
-      if (!response.ok) {
-        throw new Error("Les statistiques ML de démonstration sont introuvables. Préparez les modèles puis réessayez.");
-      }
-      const data = await response.json();
-      const validModels =
-        data?.evaluation === "holdout_synthetic_test" &&
-        Array.isArray(data.models) &&
-        data.models.length === 4 &&
-        data.models.every((model) =>
-          ["accuracy", "precision", "recall", "f1"].every(
-            (metric) => Number.isFinite(model[metric]) && model[metric] >= 0 && model[metric] <= 1,
-          ),
-        );
-      if (!validModels) {
-        throw new Error("Le catalogue de démonstration doit contenir les métriques valides des quatre modèles ML.");
+      if (!validDemoMetrics(demoModelMetrics)) {
+        throw new Error("Les statistiques de démonstration sont introuvables ou invalides.");
       }
       const now = new Date();
-      setModels({ selected: "random_forest", models: data.models });
-      setLatest(makeDemoSnapshot(undefined, now));
-      setPrediction(makeDemoPrediction("random_forest", now));
+      const snapshot = createDemoSnapshot(now);
+      commitSnapshot(snapshot);
+      setModels({ selected: "random_forest", models: demoModelMetrics.models });
+      setPrediction(makeDemoPrediction("random_forest", snapshot));
       setApiError("");
-      setUpdatedAt(now);
-      setSession({ role: "resident", username: "Démo", demo: true });
+      setSceneActuatorOverrides({});
+      setModePreview(null);
+      setActiveScene("");
+      setSession({ role: "resident", username: "Alex", demo: true });
     } catch (error) {
       setLoginError(error.message);
     } finally {
       setBusy(false);
+      setBusyAction("");
     }
   }
 
+  function clearCommandPreview(actuator) {
+    if (["led", "fan", "door", "buzzer"].includes(actuator)) {
+      setSceneActuatorOverrides((current) => {
+        const next = { ...current };
+        delete next[actuator];
+        return next;
+      });
+    }
+    if (actuator === "mode") setModePreview(null);
+  }
+
+  function trackCommand(commandId, actuator, token) {
+    const check = async () => {
+      if (!sessionRef.current?.token) return;
+      try {
+        const result = await apiRequest(`/api/commands/${commandId}`, token);
+        if (sessionRef.current?.token !== token) return;
+        if (result.status === "done") {
+          clearCommandPreview(actuator);
+          setNotice({ type: "success", text: `Commande confirmée · ${actuator}` });
+          refresh(token);
+          return;
+        }
+        if (result.status === "rejected" || result.status === "expired") {
+          clearCommandPreview(actuator);
+          setNotice({ type: "error", text: result.reason || "La commande a été refusée par l’appareil." });
+          refresh(token);
+          return;
+        }
+        const timer = window.setTimeout(check, 1200);
+        commandTimersRef.current.add(timer);
+      } catch (error) {
+        if (error.status === 401) signOut();
+      }
+    };
+    const timer = window.setTimeout(check, 900);
+    commandTimersRef.current.add(timer);
+  }
+
   async function sendCommand(actuator, value) {
+    if (commandBusy) return false;
     setSelected(actuator);
+    setActiveScene("");
     setCommandBusy(actuator);
     const sceneActuator = ["led", "fan", "door", "buzzer"].includes(actuator);
     if (sceneActuator) {
@@ -378,45 +475,29 @@ function App() {
         [actuator]: actuator === "door" ? value === "open" : value === "on",
       }));
     }
+    if (actuator === "mode") setModePreview(value);
     try {
       if (session.demo) {
-        setLatest((current) => {
-          const currentState = current?.device?.state || {};
-          const nextState = {
-            ...currentState,
-            actuators: { ...(currentState.actuators || {}) },
-          };
-          if (actuator === "mode") {
-            nextState.mode = value;
-          } else {
-            nextState.actuators[actuator] = value;
-          }
-          return makeDemoSnapshot(nextState);
-        });
-        setNotice({
-          type: "success",
-          text: `Action simulée · aucune commande MQTT envoyée (${actuator} : ${value}).`,
-        });
+        await new Promise((resolve) => window.setTimeout(resolve, 420));
+        if (sessionRef.current !== session) return false;
+        const next = applyDemoCommand(latestRef.current, actuator, value);
+        commitSnapshot(next);
+        setPrediction(makeDemoPrediction(models?.selected || "random_forest", next));
+        setNotice({ type: "success", text: `Commande confirmée · simulateur local (${actuator} : ${value}).` });
         return true;
       }
       const result = await apiRequest("/api/commands", session.token, {
         method: "POST",
         body: JSON.stringify({ actuator, value }),
       });
-      setNotice({
-        type: "success",
-        text: `Commande envoyée · ${result.status || "en attente"}`,
-      });
+      if (sessionRef.current?.token !== session.token) return false;
+      setNotice({ type: "info", text: "Commande envoyée · en attente de confirmation de l’ESP32." });
+      trackCommand(result.id, actuator, session.token);
       refresh(session.token);
       return true;
     } catch (error) {
-      if (sceneActuator) {
-        setSceneActuatorOverrides((current) => {
-          const next = { ...current };
-          delete next[actuator];
-          return next;
-        });
-      }
+      if (sessionRef.current !== session) return false;
+      clearCommandPreview(actuator);
       if (error.status === 401) {
         signOut();
         setLoginError("Votre session a expiré. Veuillez vous reconnecter.");
@@ -428,10 +509,52 @@ function App() {
     }
   }
 
+  async function sendScenario(scenario) {
+    if (commandBusy) return;
+    setActiveScene(scenario.id);
+    setCommandBusy(`scene:${scenario.id}`);
+    scenario.commands.forEach(({ actuator, value }) => {
+      if (["led", "fan", "door", "buzzer"].includes(actuator)) {
+        setSceneActuatorOverrides((current) => ({
+          ...current,
+          [actuator]: actuator === "door" ? value === "open" : value === "on",
+        }));
+      }
+      if (actuator === "mode") setModePreview(value);
+    });
+    try {
+      if (session.demo) {
+        await new Promise((resolve) => window.setTimeout(resolve, 520));
+        if (sessionRef.current !== session) return;
+        const next = applyDemoScenario(latestRef.current, scenario);
+        commitSnapshot(next);
+        setPrediction(makeDemoPrediction(models?.selected || "random_forest", next));
+        setNotice({ type: "success", text: `Scénario ${scenario.label} activé · simulation locale.` });
+      } else {
+        for (const command of scenario.commands) {
+          if (sessionRef.current?.token !== session.token) return;
+          await apiRequest("/api/commands", session.token, {
+            method: "POST",
+            body: JSON.stringify(command),
+          });
+        }
+        setNotice({ type: "info", text: `Scénario ${scenario.label} envoyé · confirmation en cours.` });
+        refresh(session.token);
+      }
+    } catch (error) {
+      if (sessionRef.current !== session) return;
+      setSceneActuatorOverrides({});
+      setModePreview(null);
+      setNotice({ type: "error", text: error.message });
+    } finally {
+      setCommandBusy("");
+    }
+  }
+
   async function selectModel(model_id) {
     setModels((value) => ({ ...value, selected: model_id }));
     if (session.demo) {
-      setPrediction(makeDemoPrediction(model_id));
+      setPrediction(makeDemoPrediction(model_id, latestRef.current));
       setNotice({ type: "success", text: "Modèle sélectionné · prédiction illustrative du mode démo." });
       return;
     }
@@ -460,9 +583,7 @@ function App() {
     try {
       await installPrompt.prompt();
       const choice = await installPrompt.userChoice;
-      if (choice.outcome === "accepted") {
-        setNotice({ type: "success", text: "Installation lancée." });
-      }
+      if (choice.outcome === "accepted") setNotice({ type: "success", text: "Installation lancée." });
       setInstallPrompt(null);
     } catch (error) {
       setNotice({ type: "error", text: `Installation impossible : ${error.message}` });
@@ -472,55 +593,78 @@ function App() {
   if (!session) {
     return (
       <main className="login-page">
-        <div className="login-art" aria-hidden="true">
-          <div className="login-orbit orbit-a" />
-          <div className="login-orbit orbit-b" />
-          <div className="login-mini-house">
-            <div className="mini-roof" />
-            <div className="mini-wall">
-              <i />
-              <i />
-              <b />
-            </div>
+        <div className="login-art">
+          <Suspense fallback={<div className="scene-3d-loading" role="status">Préparation du jumeau 3D…</div>}>
+            <HouseScene3D
+              deviceState={DEMO_PREVIEW_STATE}
+              measurements={PREVIEW_MEASUREMENTS}
+              presentation
+              onShowPlan={enterDemo}
+            />
+          </Suspense>
+          <div className="login-art-shade" aria-hidden="true" />
+          <div className="login-art-copy">
+            <span className="login-art-kicker"><span /> VOTRE MAISON, EN MOUVEMENT</span>
+            <h2>Le confort.<br />En un regard.</h2>
+            <p>Un jumeau numérique vivant pour comprendre,<br />contrôler et anticiper chaque détail.</p>
+          </div>
+          <div className="login-art-badges" aria-hidden="true">
+            <span><Thermometer size={14} /> 23,4°</span>
+            <span><Wind size={14} /> Air sain</span>
+            <span><ShieldCheck size={14} /> Sécurisée</span>
           </div>
         </div>
-        <section className="login-card glass-card">
+        <section className="login-card">
           <Brand />
           <p className="eyebrow">MAISON CONNECTÉE</p>
           <h1>Votre maison.<br />À votre façon.</h1>
-          <p className="login-description">
-            Retrouvez vos appareils, vos capteurs et votre confort au même endroit.
-          </p>
+          <p className="login-description">Retrouvez vos appareils, vos capteurs et votre confort au même endroit.</p>
+          <div className="login-features">
+            <span><Box size={14} /> Jumeau 3D interactif</span>
+            <span><Activity size={14} /> Capteurs en direct</span>
+            <span><Sparkles size={14} /> Scénarios intelligents</span>
+          </div>
           <form onSubmit={handleLogin} className="login-form">
             <label htmlFor="username">Identifiant</label>
-            <input
-              id="username"
-              name="username"
-              autoComplete="username"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              required
-            />
+            <div className="login-input">
+              <UserRound size={16} />
+              <input
+                id="username"
+                name="username"
+                autoComplete="username"
+                placeholder="Votre identifiant"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                required
+              />
+            </div>
             <label htmlFor="password">Mot de passe</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-            />
+            <div className="login-input">
+              <ShieldCheck size={16} />
+              <input
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder="Votre mot de passe"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
+              <button type="button" className="password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}>
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
             {loginError && <p className="form-error" role="alert">{loginError}</p>}
             <button className="primary-button login-submit" disabled={busy}>
-              {busy ? "Connexion…" : <>Continuer <span>→</span></>}
+              {busyAction === "login" ? "Connexion…" : <>Se connecter <span>→</span></>}
             </button>
           </form>
-          <div className="login-divider"><span>ou explorer sans connexion</span></div>
+          <div className="login-divider"><span>ou découvrir sans compte</span></div>
           <button type="button" className="demo-button" onClick={enterDemo} disabled={busy}>
-            {busy ? "Préparation…" : <>Lancer la démonstration <span>→</span></>}
+            {busyAction === "demo" ? "Préparation de la maison…" : <><Sparkles size={16} /> Explorer la démo 3D <span>→</span></>}
           </button>
-          <p className="demo-caption">Sans ESP32, broker MQTT ni compte · mesures simulées</p>
+          <p className="demo-caption">Aucune installation requise · mesures et commandes simulées</p>
           <p className="login-foot"><ShieldCheck size={14} /> Connexion sécurisée · API Smart Home</p>
         </section>
       </main>
@@ -530,17 +674,16 @@ function App() {
   return (
     <div className="app-shell">
       <aside className="dock" aria-label="Navigation principale">
-        <a className="dock-brand" href="#overview" aria-label="maison.">
-          <BrandMark />
-        </a>
+        <a className="dock-brand" href="#overview" aria-label="maison."><BrandMark /></a>
         <nav className="dock-nav">
           <DockLink href="#overview" label="Maison" active={activeSection === "overview"} onClick={() => setActiveSection("overview")}><House /></DockLink>
           <DockLink href="#climate" label="Climat" active={activeSection === "climate"} onClick={() => setActiveSection("climate")}><Thermometer /></DockLink>
           <DockLink href="#devices" label="Appareils" active={activeSection === "devices"} onClick={() => setActiveSection("devices")}><LayoutDashboard /></DockLink>
           <DockLink href="#energy" label="Énergie" active={activeSection === "energy"} onClick={() => setActiveSection("energy")}><ChartNoAxesColumnIncreasing /></DockLink>
+          <DockLink href="#activity" label="Activité" active={activeSection === "activity"} onClick={() => setActiveSection("activity")}><Activity /></DockLink>
         </nav>
         <div className="dock-bottom">
-          <button className="dock-icon" title="Aide" aria-label="Aide"><CircleHelp /></button>
+          <button className="dock-icon" title="Aide" aria-label="Aide" onClick={() => setHelpOpen(true)}><CircleHelp /></button>
           <button className="dock-profile" onClick={signOut} title="Se déconnecter" aria-label="Se déconnecter">
             {(session.username || "U").slice(0, 1).toUpperCase()}
           </button>
@@ -553,51 +696,31 @@ function App() {
           <div className="topbar-spacer" />
           <div className={`connection-pill ${session.demo ? "demo" : device.online ? "online" : "offline"}`}>
             {session.demo ? <Sparkles size={15} /> : device.online ? <Wifi size={15} /> : <WifiOff size={15} />}
-            <span>{session.demo ? "Démo · sans ESP32" : device.online ? "Maison connectée" : "En attente de l’ESP32"}</span>
+            <span>{session.demo ? "Démo · simulation locale" : device.online ? "Maison connectée" : "En attente de l’ESP32"}</span>
           </div>
           <span className="topbar-divider" />
-          <div className="last-update">
-            <Clock3 size={14} />
-            <span>{updatedAt ? `Mis à jour à ${formatTime(updatedAt.toISOString())}` : "Synchronisation…"}</span>
-          </div>
-          <button className="icon-button refresh-button" onClick={() => refresh(session.token)} title="Actualiser" aria-label="Actualiser">
-            <RefreshCw size={17} />
-          </button>
+          <div className="last-update"><Clock3 size={14} /><span>{updatedAt ? `Mis à jour à ${formatTime(updatedAt.toISOString())}` : "Synchronisation…"}</span></div>
+          <button className="icon-button refresh-button" onClick={() => refresh(session.token)} title="Actualiser" aria-label="Actualiser"><RefreshCw size={17} /></button>
           {!isInstalled && (
-            <button
-              className="icon-button install-button"
-              onClick={handleInstall}
-              title={installPrompt ? "Installer l’application" : "Conseils pour installer sur mobile"}
-              aria-label="Installer Maison sur mobile"
-            >
-              <Download size={16} />
-            </button>
+            <button className="icon-button install-button" onClick={handleInstall} title={installPrompt ? "Installer l’application" : "Conseils pour installer sur mobile"} aria-label="Installer Maison sur mobile"><Download size={16} /></button>
           )}
-          <button className="profile-button" onClick={signOut} title="Se déconnecter" aria-label="Se déconnecter">
-            {(session.username || "U").slice(0, 1).toUpperCase()}
-          </button>
+          <button className="profile-button" onClick={signOut} title="Se déconnecter" aria-label="Se déconnecter">{(session.username || "U").slice(0, 1).toUpperCase()}</button>
         </header>
 
         <section className="welcome-row">
           <div>
-            <p className="eyebrow">VOTRE ESPACE DE VIE</p>
-            <h1>Bonjour, {session.username} <span className="welcome-spark">✳</span></h1>
-            <p className="welcome-sub">Tout ce qui compte, chez vous.</p>
+            <p className="eyebrow">VOTRE ESPACE DE VIE · {device.name || "MAISON"}</p>
+            <h1>{greeting()}, {session.username} <span className="welcome-spark">✳</span></h1>
+            <p className="welcome-sub">{homeStatus}</p>
           </div>
           <div className="welcome-actions">
-            <span className="privacy-chip">
-              {session.demo ? <Sparkles size={14} /> : <ShieldCheck size={14} />}
-              {session.demo ? "Données simulées" : "Privé et sécurisé"}
-            </span>
+            <span className="privacy-chip">{session.demo ? <Sparkles size={14} /> : <ShieldCheck size={14} />}{session.demo ? "Données simulées" : "Privé et sécurisé"}</span>
+            <span className="home-health"><span className="status-dot" />{activeDeviceCount} équipement{activeDeviceCount > 1 ? "s" : ""} actif{activeDeviceCount > 1 ? "s" : ""}</span>
           </div>
         </section>
 
         {apiError && (
-          <div className="api-warning" role="status">
-            <WifiOff size={17} />
-            <p>{apiError}</p>
-            <button onClick={() => refresh(session.token)}>Réessayer</button>
-          </div>
+          <div className="api-warning" role="status"><WifiOff size={17} /><p>{apiError}</p><button onClick={() => refresh(session.token)}>Réessayer</button></div>
         )}
 
         <div className="dashboard-grid">
@@ -606,31 +729,12 @@ function App() {
               <div className="house-card-header">
                 <div className="house-heading">
                   <span className="house-heading-icon"><House size={18} /></span>
-                  <div>
-                    <p className="eyebrow">MAISON CONNECTÉE</p>
-                    <h2>Votre maison</h2>
-                  </div>
+                  <div><p className="eyebrow">JUMEAU NUMÉRIQUE</p><h2>{device.name || "Votre maison"}</h2></div>
                 </div>
                 <div className="house-tools">
                   <div className="scene-view-toggle" role="tablist" aria-label="Vue de la maison">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={sceneView === "3d"}
-                      className={sceneView === "3d" ? "selected" : ""}
-                      onClick={() => setSceneView("3d")}
-                    >
-                      <Box size={14} /> 3D
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={sceneView === "plan"}
-                      className={sceneView === "plan" ? "selected" : ""}
-                      onClick={() => setSceneView("plan")}
-                    >
-                      <LayoutDashboard size={14} /> Plan
-                    </button>
+                    <button type="button" role="tab" aria-selected={sceneView === "3d"} className={sceneView === "3d" ? "selected" : ""} onClick={() => setSceneView("3d")}><Box size={14} /> 3D</button>
+                    <button type="button" role="tab" aria-selected={sceneView === "plan"} className={sceneView === "plan" ? "selected" : ""} onClick={() => setSceneView("plan")}><LayoutDashboard size={14} /> Plan</button>
                   </div>
                 </div>
               </div>
@@ -640,41 +744,32 @@ function App() {
                   <div className="scene-3d-panel" role="tabpanel" aria-label="Vue 3D de la maison">
                     <Suspense fallback={<div className="scene-3d-loading" role="status">Chargement du rendu 3D…</div>}>
                       <HouseScene3D
-                        deviceState={deviceState}
+                        deviceState={sceneDeviceState}
                         optimisticActuators={sceneActuatorOverrides}
+                        measurements={measurements}
+                        allowedActuators={allowedActuators}
+                        commandBusy={commandBusy}
+                        onCommand={sendCommand}
                         onShowPlan={() => setSceneView("plan")}
                       />
                     </Suspense>
                     <div className="scene-3d-vignette" aria-hidden="true" />
                     <div className="scene-3d-sensors" aria-label="Dernières mesures">
-                      <span>
-                        <Thermometer size={14} />
-                        <strong>{temperatureValue == null ? "—" : temperatureValue.toFixed(1)}°</strong>
-                      </span>
-                      <span>
-                        <Droplets size={14} />
-                        <strong>{formatValue(measurements.humidity?.value, measurements.humidity?.unit || "%")}</strong>
-                      </span>
+                      <span><Thermometer size={14} /><strong>{temperatureValue == null ? "—" : temperatureValue.toFixed(1)}°</strong></span>
+                      <span><Droplets size={14} /><strong>{formatValue(measurements.humidity?.value, measurements.humidity?.unit || "%")}</strong></span>
+                      <span className="air-sensor"><Wind size={14} /><strong>{Number.isFinite(airQuality) ? airQualityLabel : "—"}</strong></span>
                     </div>
                   </div>
                 ) : (
                   <>
                     <div className="room-segments" role="tablist" aria-label="Pièces de la maison">
                       {ROOMS.map((room) => (
-                        <button
-                          key={room.id}
-                          role="tab"
-                          aria-selected={selectedRoom === room.id}
-                          className={selectedRoom === room.id ? "selected" : ""}
-                          onClick={() => focusRoom(room.id)}
-                        >
-                          {room.label}
-                        </button>
+                        <button key={room.id} role="tab" aria-selected={selectedRoom === room.id} className={selectedRoom === room.id ? "selected" : ""} onClick={() => focusRoom(room.id)}>{room.label}</button>
                       ))}
                     </div>
                     <FloorPlan
                       measurements={measurements}
-                      deviceState={deviceState}
+                      deviceState={sceneDeviceState}
                       selected={selected}
                       onSelect={setSelected}
                       room={selectedRoom}
@@ -688,47 +783,31 @@ function App() {
                 )}
               </div>
 
+              <SceneBar scenarios={DEMO_SCENARIOS} activeScene={activeScene} onSelect={sendScenario} busy={commandBusy} disabled={!allowedActuators.has("mode") || Boolean(commandBusy)} />
               <div className="house-card-footer">
                 {sceneView === "3d" ? (
-                  <>
-                    <span><span className="legend-dot active-dot" /> Modèle 3D</span>
-                    <span><span className="legend-dot select-dot" /> Intérieur aménagé</span>
-                    <span className="model-note">Maquette orbitale ou visite à la première personne</span>
-                  </>
+                  <><span><span className="legend-dot active-dot" /> Rendu temps réel</span><span><span className="legend-dot select-dot" /> Commandes directes</span><span className="model-note">Glissez pour explorer · molette pour zoomer</span></>
                 ) : (
-                  <>
-                    <span><span className="legend-dot active-dot" /> Actif</span>
-                    <span><span className="legend-dot select-dot" /> Sélectionnez un appareil</span>
-                    <span className="model-note">Cliquez une pièce pour la centrer</span>
-                  </>
+                  <><span><span className="legend-dot active-dot" /> Actif</span><span><span className="legend-dot select-dot" /> Sélectionnez un appareil</span><span className="model-note">Cliquez une pièce pour la centrer</span></>
                 )}
               </div>
             </section>
 
             <section className="sensor-section" id="climate">
-              <div className="section-heading">
-                <div>
-                  <p className="eyebrow">ENVIRONNEMENT INTÉRIEUR</p>
-                  <h2>Un coup d’œil sur la maison</h2>
-                </div>
-                <span className="section-caption">Mesures des capteurs</span>
-              </div>
+              <div className="section-heading"><div><p className="eyebrow">ENVIRONNEMENT INTÉRIEUR</p><h2>Le pouls de votre maison</h2></div><span className="section-caption">Mesures des capteurs</span></div>
               <div className="sensor-grid">
                 {SENSORS.map(({ id, label, unit, Icon, tint }) => {
                   const reading = measurements[id];
                   const value = reading
-                    ? formatValue(reading.value, reading.unit || unit)
+                    ? id === "door_open"
+                      ? Number(reading.value) ? "Ouverte" : "Fermée"
+                      : formatValue(reading.value, reading.unit || unit)
                     : "—";
                   return (
                     <article className="sensor-card glass-card" key={id}>
                       <span className={`sensor-icon ${tint}`}><Icon size={17} strokeWidth={1.7} /></span>
-                      <div className="sensor-copy">
-                        <span>{label}</span>
-                        <strong>{value}</strong>
-                      </div>
-                      <span className="sensor-time">
-                        {session.demo ? "SIMULÉ" : reading ? formatTime(reading.timestamp) || "API" : "En attente"}
-                      </span>
+                      <div className="sensor-copy"><span>{label}</span><strong>{value}</strong></div>
+                      <span className="sensor-time">{session.demo ? "SIMULÉ" : reading ? formatTime(reading.timestamp) || "API" : "En attente"}</span>
                     </article>
                   );
                 })}
@@ -737,128 +816,75 @@ function App() {
 
             <section className="energy-card glass-card" id="energy">
               <div className="energy-heading">
-                <div className="energy-title">
-                  <span className="energy-icon"><Zap size={17} /></span>
-                  <div>
-                    <p className="eyebrow">ÉNERGIE</p>
-                    <h2>Suivi énergétique</h2>
+                <div className="energy-title"><span className="energy-icon"><Zap size={17} /></span><div><p className="eyebrow">ÉNERGIE</p><h2>Suivi énergétique</h2></div></div>
+                <span className={energy?.available ? "live-pill" : "unavailable-pill"}>{energy?.available ? "ESTIMATION DÉMO" : "En attente d’un compteur"}</span>
+              </div>
+              {energy?.available ? (
+                <>
+                  <div className="energy-stats">
+                    <div><span>Puissance actuelle</span><strong>{Number(energy.currentPower).toFixed(2)} <small>kW</small></strong></div>
+                    <div><span>Aujourd’hui</span><strong>{Number(energy.today).toFixed(1)} <small>kWh</small></strong></div>
+                    <div><span>Tendance</span><strong className="energy-trend"><Sun size={15} /> Stable</strong></div>
                   </div>
+                  <EnergyChart energy={energy} />
+                  <p className="energy-caption">Estimation locale basée sur les équipements simulés · aucun compteur réel.</p>
+                </>
+              ) : (
+                <div className="energy-empty">
+                  <div className="empty-chart" aria-label="Graphique en attente de mesures énergétiques"><div /><div /><div /><span className="empty-baseline" /><span className="empty-bars">{[0, 1, 2, 3, 4, 5, 6].map((bar) => <i key={bar} />)}</span></div>
+                  <div><strong>Aucune donnée énergétique disponible</strong><p>L’API ne reçoit pas encore de mesures de production ou de consommation électrique.</p></div>
                 </div>
-                <span className="unavailable-pill">En attente d’un compteur</span>
-              </div>
-              <div className="energy-empty">
-                <div className="empty-chart" aria-label="Graphique en attente de mesures énergétiques">
-                  <div /><div /><div />
-                  <span className="empty-baseline" />
-                  <span className="empty-bars">
-                    {[0, 1, 2, 3, 4, 5, 6].map((bar) => <i key={bar} />)}
-                  </span>
-                </div>
-                <div>
-                  <strong>Aucune donnée énergétique disponible</strong>
-                  <p>L’API ne reçoit pas encore de mesures de production ou de consommation électrique.</p>
-                </div>
-              </div>
+              )}
             </section>
+
           </div>
 
           <aside className="widget-column">
             <section className="climate-card glass-card">
-              <div className="widget-heading">
-                <div>
-                  <p className="eyebrow">CONFORT</p>
-                  <h2>Température</h2>
-                </div>
-                <span className="climate-status"><span /> {session.demo ? "Simulation" : device.online ? "En direct" : "Hors ligne"}</span>
-              </div>
+              <div className="widget-heading"><div><p className="eyebrow">CONFORT</p><h2>Température</h2></div><span className="climate-status"><span /> {session.demo ? "Simulation" : device.online ? "En direct" : "Hors ligne"}</span></div>
               <div className="climate-body">
                 <div className="climate-dial" style={{ "--dial-fill": temperatureValue == null ? "0deg" : `${Math.max(0, Math.min(1, (temperatureValue - 10) / 30)) * 300}deg` }}>
-                  <div className="dial-inner">
-                    <Thermometer size={18} strokeWidth={1.5} />
-                    <strong>{temperatureValue == null ? "—" : temperatureValue.toFixed(1)}<small>{temperatureValue == null ? "" : "°"}</small></strong>
-                    <span>Température</span>
-                  </div>
+                  <div className="dial-inner"><Thermometer size={18} strokeWidth={1.5} /><strong>{temperatureValue == null ? "—" : temperatureValue.toFixed(1)}<small>{temperatureValue == null ? "" : "°"}</small></strong><span>{comfortLabel}</span></div>
                 </div>
-                <div className="climate-meta">
-                  <span>Humidité</span>
-                  <strong>{formatValue(measurements.humidity?.value, measurements.humidity?.unit || "%")}</strong>
-                  <span>Luminosité</span>
-                  <strong>{formatValue(measurements.light?.value, measurements.light?.unit || "lux")}</strong>
-                </div>
+                <div className="climate-meta"><span>Humidité</span><strong>{formatValue(measurements.humidity?.value, measurements.humidity?.unit || "%")}</strong><span>Luminosité</span><strong>{formatValue(measurements.light?.value, measurements.light?.unit || "lux")}</strong></div>
               </div>
+              <Sparkline points={history} unit="température" id="climate" />
               <p className="climate-footnote">Lecture du capteur · aucun thermostat commandable configuré</p>
             </section>
 
             <section className="devices-card glass-card" id="devices">
-              <div className="widget-heading">
-                <div>
-                  <p className="eyebrow">À PORTÉE DE MAIN</p>
-                  <h2>Appareils</h2>
-                </div>
-                <span className="device-count">{DEVICES.length}</span>
-              </div>
+              <div className="widget-heading"><div><p className="eyebrow">À PORTÉE DE MAIN</p><h2>Appareils</h2></div><span className="device-count">{DEVICES.length}</span></div>
               <div className="device-list">
                 {DEVICES.map((item) => {
-                  const state = item.id === "mode" ? deviceState.mode : actuators[item.id];
+                  const state = item.id === "mode" ? displayMode : actuators[item.id];
                   const active = item.id === "mode" ? state === "auto" : isOn(state);
                   const allowed = allowedActuators.has(item.id);
-                  const waiting = commandBusy === item.id;
+                  const waiting = Boolean(commandBusy);
                   const doorAlreadyOpen = item.id === "door" && active;
                   const Icon = item.Icon;
+                  const status = item.id === "mode"
+                    ? state === "manual" ? "Manuel" : "Automatique"
+                    : item.kind === "door"
+                      ? state == null ? "État non remonté" : active ? "Ouverte" : "Fermée"
+                      : state === "open" ? "Ouverte"
+                        : state === "on" || state === true ? "Activé"
+                          : state === "off" || state === false ? "Désactivé" : "État non remonté";
                   return (
                     <div className={`device-row ${selected === item.id ? "selected" : ""}`} key={item.id}>
-                      <button
-                        className={`device-symbol ${active ? "active" : ""}`}
-                        onClick={() => setSelected(item.id)}
-                        aria-label={`Sélectionner ${item.label}`}
-                      >
-                        <Icon size={17} strokeWidth={1.65} />
-                      </button>
-                      <button className="device-description" onClick={() => setSelected(item.id)}>
-                        <strong>{item.label}</strong>
-                        <span>
-                          {item.id === "mode"
-                            ? state === "manual" ? "Manuel" : "Automatique"
-                            : item.kind === "door"
-                              ? state == null ? "État non remonté" : active ? "Ouverte" : "Fermée"
-                            : state === "open" ? "Ouverte"
-                              : state === "on" || state === true ? "Activé"
-                                : state === "off" || state === false ? "Désactivé"
-                                  : "État non remonté"}
-                        </span>
-                      </button>
+                      <button className={`device-symbol ${active ? "active" : ""}`} onClick={() => setSelected(item.id)} aria-label={`Sélectionner ${item.label}`}><Icon size={17} strokeWidth={1.65} /></button>
+                      <button className="device-description" onClick={() => setSelected(item.id)}><strong>{item.label}</strong><span>{item.room} · {status}</span></button>
                       {item.kind === "mode" ? (
-                        <select
-                          className="mode-control"
-                          aria-label="Mode maison"
-                          value={state || "auto"}
-                          disabled={!allowed || waiting}
-                          onChange={(event) => sendCommand("mode", event.target.value)}
-                        >
-                          <option value="auto">Auto</option>
-                          <option value="manual">Manuel</option>
-                        </select>
+                        <select className="mode-control" aria-label="Mode maison" value={state || "auto"} disabled={!allowed || waiting} onChange={(event) => sendCommand("mode", event.target.value)}><option value="auto">Auto</option><option value="manual">Manuel</option></select>
                       ) : (
                         <button
                           role="switch"
                           aria-checked={active}
                           className={`ios-toggle ${active ? "on" : ""}`}
                           disabled={!allowed || waiting || doorAlreadyOpen}
-                          aria-label={
-                            item.kind === "door"
-                              ? doorAlreadyOpen ? "Porte déjà ouverte" : "Ouvrir la porte"
-                              : `${active ? "Désactiver" : "Activer"} ${item.label}`
-                          }
+                          aria-label={item.kind === "door" ? doorAlreadyOpen ? "Porte déjà ouverte" : "Ouvrir la porte" : `${active ? "Désactiver" : "Activer"} ${item.label}`}
                           title={doorAlreadyOpen ? "L’API actuelle ne permet pas de fermer la porte" : undefined}
-                          onClick={() =>
-                            sendCommand(
-                              item.id,
-                              item.kind === "door" ? "open" : active ? "off" : "on",
-                            )
-                          }
-                        >
-                          <span />
-                        </button>
+                          onClick={() => sendCommand(item.id, item.kind === "door" ? "open" : active ? "off" : "on")}
+                        ><span /></button>
                       )}
                     </div>
                   );
@@ -868,90 +894,39 @@ function App() {
             </section>
 
             <section className="prediction-card glass-card">
-              <div className="widget-heading">
-                <div>
-                  <p className="eyebrow">INTELLIGENCE MAISON</p>
-                  <h2>Prédiction</h2>
-                </div>
-                <span className={`prediction-orb ${predictionAvailable ? "ready" : ""}`}><Sparkles size={16} /></span>
-              </div>
+              <div className="widget-heading"><div><p className="eyebrow">INTELLIGENCE MAISON</p><h2>Prédiction</h2></div><span className={`prediction-orb ${predictionAvailable ? "ready" : ""}`}><Sparkles size={16} /></span></div>
               {predictionAvailable ? (
-                <div className="prediction-result">
-                  <strong>{Math.round(Number(prediction.probability) * 100)}<small>%</small></strong>
-                  <div>
-                    <b>{prediction.label ? "Présence attendue" : "Aucune présence prévue"}</b>
-                    <span>Dans {prediction.horizon_min ?? "—"} min · {prediction.model_version || "modèle IA"}</span>
-                  </div>
-                </div>
-              ) : (
-                <p className="prediction-empty">
-                  {prediction?.reason || "En attente des mesures nécessaires."}
-                </p>
-              )}
+                <div className="prediction-result"><strong>{Math.round(Number(prediction.probability) * 100)}<small>%</small></strong><div><b>{prediction.label ? "Présence attendue" : "Aucune présence prévue"}</b><span>Dans {prediction.horizon_min ?? "—"} min · {prediction.model_version || "modèle IA"}</span></div></div>
+              ) : <p className="prediction-empty">{prediction?.reason || "En attente des mesures nécessaires."}</p>}
+              {predictionAvailable && <p className="prediction-insight"><Sparkles size={13} />{prediction.suggestion || "Analyse en cours"}</p>}
               {session.demo && <p className="demo-prediction-note">Illustration simulée, pas une prédiction de votre maison.</p>}
               <label className="model-label" htmlFor="model-select">Modèle de prédiction</label>
-              <div className="select-wrap">
-                <select
-                  id="model-select"
-                  className="model-select"
-                  value={models?.selected || ""}
-                  disabled={!models?.models?.length}
-                  onChange={(event) => selectModel(event.target.value)}
-                >
-                  {models?.models?.length
-                    ? models.models.map((model) => (
-                        <option key={model.id} value={model.id}>
-                          {model.name || MODEL_NAMES[model.id] || model.id}
-                        </option>
-                      ))
-                    : <option value="">Indisponible</option>}
-                </select>
-                <ChevronDown size={15} />
-              </div>
-              <div className="ml-comparison-heading">
-                <strong>Comparer les 4 modèles</strong>
-                <span>F1 · test synthétique</span>
-              </div>
-              <div className="ml-model-grid">
-                {(models?.models || []).map((model) => (
-                  <button
-                    type="button"
-                    key={model.id}
-                    className={`ml-model-card ${models?.selected === model.id ? "selected" : ""}`}
-                    onClick={() => selectModel(model.id)}
-                    aria-pressed={models?.selected === model.id}
-                  >
-                    <span className="ml-model-name">{model.name || MODEL_NAMES[model.id] || model.id}</span>
-                    <strong>{`${(model.f1 * 100).toFixed(1)}%`}</strong>
-                    <span className="ml-model-f1">F1-score</span>
-                    <span className="ml-metric"><span>Précision</span><b>{(model.precision * 100).toFixed(1)}%</b></span>
-                    <span className="ml-metric"><span>Rappel</span><b>{(model.recall * 100).toFixed(1)}%</b></span>
-                    <span className="ml-metric"><span>Exactitude</span><b>{(model.accuracy * 100).toFixed(1)}%</b></span>
-                  </button>
-                ))}
-              </div>
-              {models?.models?.length > 0 && (
-                <p className="ml-evaluation-note">
-                  {models.models[0].test_samples.toLocaleString("fr-FR")} exemples de test synthétiques · ces scores ne mesurent pas les performances sur votre maison.
-                </p>
-              )}
+              <div className="select-wrap"><select id="model-select" className="model-select" value={models?.selected || ""} disabled={!models?.models?.length} onChange={(event) => selectModel(event.target.value)}>{models?.models?.length ? models.models.map((model) => <option key={model.id} value={model.id}>{model.name || MODEL_NAMES[model.id] || model.id}</option>) : <option value="">Indisponible</option>}</select><ChevronDown size={15} /></div>
+              <details className="model-details">
+                <summary><span>Comparer les 4 modèles</span><ChevronDown size={14} /></summary>
+                <div className="ml-model-grid">
+                  {(models?.models || []).map((model) => (
+                    <button type="button" key={model.id} className={`ml-model-card ${models?.selected === model.id ? "selected" : ""}`} onClick={() => selectModel(model.id)} aria-pressed={models?.selected === model.id}>
+                      <span className="ml-model-name">{model.name || MODEL_NAMES[model.id] || model.id}</span><strong>{`${(model.f1 * 100).toFixed(1)}%`}</strong><span className="ml-model-f1">F1-score</span><span className="ml-metric"><span>Précision</span><b>{(model.precision * 100).toFixed(1)}%</b></span><span className="ml-metric"><span>Rappel</span><b>{(model.recall * 100).toFixed(1)}%</b></span><span className="ml-metric"><span>Exactitude</span><b>{(model.accuracy * 100).toFixed(1)}%</b></span>
+                    </button>
+                  ))}
+                </div>
+                {models?.models?.length > 0 && <p className="ml-evaluation-note">{models.models[0].test_samples.toLocaleString("fr-FR")} exemples de test synthétiques · ces scores ne mesurent pas les performances sur votre maison.</p>}
+              </details>
+            </section>
+
+            <section className="activity-card glass-card" id="activity">
+              <div className="widget-heading"><div><p className="eyebrow">JOURNAL DE LA MAISON</p><h2>Activité récente</h2></div><span className="live-pill"><span className="status-dot" /> EN DIRECT</span></div>
+              <ActivityFeed events={events} />
             </section>
           </aside>
         </div>
 
-        <footer className="dashboard-footer">
-          <span>maison. <b>·</b> {session.demo ? "Données simulées localement" : "Données issues de votre installation"}</span>
-          <span>Actualisation automatique toutes les {session.demo ? "5" : "10"} secondes</span>
-        </footer>
+        <footer className="dashboard-footer"><span>maison. <b>·</b> {session.demo ? "Données simulées localement" : "Données issues de votre installation"}</span><span>Actualisation automatique toutes les {session.demo ? "5" : "10"} secondes</span></footer>
       </main>
 
-      {notice && (
-        <div className={`toast ${notice.type}`} role="status">
-          <span>{notice.type === "success" ? "✓" : "!"}</span>
-          {notice.text}
-          <button onClick={() => setNotice(null)} aria-label="Fermer"><X size={15} /></button>
-        </div>
-      )}
+      {notice && <div className={`toast ${notice.type}`} role="status"><span>{notice.type === "success" ? "✓" : notice.type === "error" ? "!" : "→"}</span>{notice.text}<button onClick={() => setNotice(null)} aria-label="Fermer"><X size={15} /></button></div>}
+      {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
     </div>
   );
 }
@@ -961,33 +936,13 @@ function BrandMark() {
 }
 
 function Brand() {
-  return (
-    <a className="brand" href="#overview">
-      <BrandMark />
-      <span>maison<span className="brand-period">.</span></span>
-    </a>
-  );
+  return <a className="brand" href="#overview"><BrandMark /><span>maison<span className="brand-period">.</span></span></a>;
 }
 
 function DockLink({ href, label, active = false, onClick, children }) {
-  return (
-    <a
-      className={`dock-link ${active ? "active" : ""}`}
-      href={href}
-      title={label}
-      aria-label={label}
-      aria-current={active ? "location" : undefined}
-      onClick={onClick}
-    >
-      {React.cloneElement(children, { size: 19, strokeWidth: 1.65 })}
-    </a>
-  );
+  return <a className={`dock-link ${active ? "active" : ""}`} href={href} title={label} aria-label={label} aria-current={active ? "location" : undefined} onClick={onClick}>{React.cloneElement(children, { size: 19, strokeWidth: 1.65 })}</a>;
 }
 
 const root = createRoot(document.getElementById("root"));
-
-if (import.meta.hot) {
-  import.meta.hot.dispose(() => root.unmount());
-}
-
+if (import.meta.hot) import.meta.hot.dispose(() => root.unmount());
 root.render(<App />);

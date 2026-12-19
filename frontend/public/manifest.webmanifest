@@ -1,12 +1,12 @@
 {
   "name": "Maison — Smart Home",
   "short_name": "Maison",
-  "description": "Tableau de bord 3D de votre maison connectée.",
+  "description": "Jumeau numérique 3D de votre maison connectée.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f5f5f7",
-  "theme_color": "#f5f5f7",
+  "background_color": "#0d1210",
+  "theme_color": "#0d1210",
   "icons": [
     {
       "src": "./app-icon.svg",
