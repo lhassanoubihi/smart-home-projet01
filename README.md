@@ -17,12 +17,12 @@ Commencer par `docs/GUIDE.md`.
 
 ## Plan interactif (React + SVG)
 
-L'interface recommandée se trouve dans `frontend/`. Elle affiche un plan d'appartement interactif en vue de dessus avec salon, cuisine, salle de bain et entrée. Les lampes, le ventilateur, la porte et l'alarme sont reliés aux commandes existantes de l'API.
+L'interface recommandée se trouve dans `frontend/`. Elle affiche un plan interactif et une villa 3D avec salon, cuisine, salle de bain, entrée, piscine et jardin. Le dock latéral ouvre chaque zone précisément. Les lampes, le ventilateur, la porte (`open`/`closed`) et l'alarme sont reliés aux commandes de l'API.
 
 1. Démarrer l'API et PostgreSQL en suivant `docs/GUIDE.md`.
 2. Dans `frontend/`, lancer `npm install` puis `npm run dev`.
 3. Ouvrir l'adresse locale affichée par Vite (habituellement `http://localhost:5173`).
-4. Choisir **Lancer la démonstration** pour tester l'interface sans API, MQTT ou ESP32. En mode connecté, l'adresse API par défaut est `http://127.0.0.1:8000`. Si votre API utilise une autre adresse, créer `frontend/.env.local` à partir de `.env.example`, régler `VITE_API_BASE_URL`, puis relancer Vite.
+4. Choisir **Explorer la démo 3D** pour tester l'interface sans API, MQTT ou ESP32. En mode connecté, le navigateur utilise une URL relative `/api`, proxifiée par Vite vers le backend local. Pour un autre backend de développement, régler `VITE_API_PROXY_TARGET`; pour la production, régler `VITE_API_BASE_URL` dans `frontend/.env.local`.
 
 Les valeurs de capteurs et prédictions ne s'affichent que lorsqu'elles sont renvoyées par l'API. Le backend ne fournit pas encore de mesure de production ou de consommation électrique ; le graphique énergétique reste donc vide plutôt que d'afficher des valeurs simulées.
 

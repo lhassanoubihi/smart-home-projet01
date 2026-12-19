@@ -10,7 +10,7 @@ import {
 import { DoorOpen, Fan, Lightbulb, Maximize2 } from "lucide-react";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
-import { createHouseScene } from "./houseScene";
+import { createHouseScene, POOL_POSITION } from "./houseScene";
 
 const WALK_KEYS = {
   w: "forward",
@@ -59,6 +59,9 @@ export default function HouseScene3D({
   commandBusy = "",
   onCommand,
   onShowPlan,
+  focusRequest = 0,
+  focusArea = "overview",
+  onCameraChange,
   presentation = false,
 }) {
   const mountRef = useRef(null);
@@ -99,12 +102,16 @@ export default function HouseScene3D({
 
     try {
       const house = createHouseScene();
+      // La vue globale est une villa fermée ; les pièces utilisent la coupe interne.
+      house.roof.visible = true;
+      house.walkthroughFront.visible = true;
+      house.cutawayFront.visible = false;
       const scene = house.scene;
       const camera = new PerspectiveCamera(presentation ? 42 : 38, 1, 0.08, 100);
       camera.position.set(
-        presentation ? 13.5 : 10,
-        presentation ? 10.5 : 8.8,
-        presentation ? 16.5 : 12,
+        presentation ? 13.5 : 12,
+        presentation ? 10.5 : 10,
+        presentation ? 16.5 : 16,
       );
       const walkCamera = new PerspectiveCamera(74, 1, 0.06, 45);
       walkCamera.position.set(
@@ -136,9 +143,9 @@ export default function HouseScene3D({
       orbitControls.dampingFactor = 0.065;
       orbitControls.enablePan = false;
       orbitControls.minDistance = 8.2;
-      orbitControls.maxDistance = presentation ? 36 : 21;
+      orbitControls.maxDistance = presentation ? 36 : 26;
       orbitControls.maxPolarAngle = Math.PI * 0.47;
-      orbitControls.target.set(0, 0.92, 0);
+      orbitControls.target.set(0, 0.55, 1.15);
       orbitControls.autoRotate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       orbitControls.autoRotateSpeed = presentation ? 0.22 : 0.34;
       orbitControls.addEventListener("start", () => {
@@ -359,6 +366,10 @@ export default function HouseScene3D({
     }
   }, [isTouchDevice, presentation]);
 
+  useEffect(() => {
+    if (loaded && focusRequest > 0) moveCamera(focusArea);
+  }, [loaded, focusRequest, focusArea]);
+
   function setMove(direction, active) {
     movementRef.current[direction] = active;
   }
@@ -368,12 +379,18 @@ export default function HouseScene3D({
     if (!resources) return;
     if (experienceRef.current === "walk") showModel();
     const presets = {
-      overview: { position: [10, 8.8, 12], target: [0, 0.92, 0] },
+      overview: { position: [12, 10, 16], target: [0, 0.55, 1.15] },
       salon: { position: [4.8, 5.4, 7.2], target: [-2.25, 0.85, 0] },
       cuisine: { position: [7.8, 5.5, 4.8], target: [3.25, 0.85, -1.8] },
+      salleDeBain: { position: [9.2, 5.8, 7.8], target: [4.5, 0.85, 1.8] },
       entree: { position: [5.8, 4.8, 8.2], target: [1.75, 0.85, 1.8] },
+      piscine: { position: [1.5, 5.8, 13], target: [POOL_POSITION.x, 0, POOL_POSITION.z] },
     };
     const preset = presets[id] || presets.overview;
+    const exterior = id === "overview" || id === "piscine";
+    resources.house.cutawayFront.visible = !exterior;
+    resources.house.walkthroughFront.visible = exterior;
+    if (resources.house.roof) resources.house.roof.visible = exterior;
     cameraGoalRef.current = {
       startedAt: performance.now(),
       fromPosition: resources.camera.position.clone(),
@@ -383,6 +400,7 @@ export default function HouseScene3D({
     };
     resources.orbitControls.autoRotate = false;
     setActiveCamera(id);
+    onCameraChange?.(id);
   }
 
   function startWalkthrough() {
@@ -422,9 +440,10 @@ export default function HouseScene3D({
     setTouchWalkActive(false);
     setIsLocked(false);
     movementRef.current = { forward: false, backward: false, left: false, right: false };
-    resources.house.cutawayFront.visible = true;
-    resources.house.walkthroughFront.visible = false;
-    if (resources.house.roof) resources.house.roof.visible = false;
+    const exterior = activeCamera === "overview" || activeCamera === "piscine";
+    resources.house.cutawayFront.visible = !exterior;
+    resources.house.walkthroughFront.visible = exterior;
+    if (resources.house.roof) resources.house.roof.visible = exterior;
     resources.orbitControls.enabled = true;
     resources.walkControls.enabled = false;
     if (resources.walkControls.isLocked) resources.walkControls.unlock();
@@ -466,7 +485,9 @@ export default function HouseScene3D({
           <button type="button" className={activeCamera === "overview" ? "selected" : ""} onClick={() => moveCamera("overview")} title="Vue d’ensemble"><Maximize2 size={13} /><span>Vue globale</span></button>
           <button type="button" className={activeCamera === "salon" ? "selected" : ""} onClick={() => moveCamera("salon")}>Salon</button>
           <button type="button" className={activeCamera === "cuisine" ? "selected" : ""} onClick={() => moveCamera("cuisine")}>Cuisine</button>
+          <button type="button" className={activeCamera === "salleDeBain" ? "selected" : ""} onClick={() => moveCamera("salleDeBain")}>Salle de bain</button>
           <button type="button" className={activeCamera === "entree" ? "selected" : ""} onClick={() => moveCamera("entree")}>Entrée</button>
+          <button type="button" className={activeCamera === "piscine" ? "selected" : ""} onClick={() => moveCamera("piscine")}>Piscine</button>
         </div>
       )}
 
@@ -474,7 +495,7 @@ export default function HouseScene3D({
         <div className="scene-quick-controls" aria-label="Commandes rapides">
           <button type="button" className={lightOn ? "active" : ""} disabled={!canControl("led") || Boolean(commandBusy)} onClick={() => onCommand?.("led", lightOn ? "off" : "on")} aria-pressed={lightOn}><Lightbulb size={15} /><span>Lumière</span><i /></button>
           <button type="button" className={fanOn ? "active" : ""} disabled={!canControl("fan") || Boolean(commandBusy)} onClick={() => onCommand?.("fan", fanOn ? "off" : "on")} aria-pressed={fanOn}><Fan size={15} /><span>Air</span><i /></button>
-          <button type="button" className={doorOpen ? "active" : ""} disabled={!canControl("door") || doorOpen || Boolean(commandBusy)} onClick={() => onCommand?.("door", "open")} aria-pressed={doorOpen}><DoorOpen size={15} /><span>Porte</span><i /></button>
+          <button type="button" className={doorOpen ? "active" : ""} disabled={!canControl("door") || Boolean(commandBusy)} onClick={() => onCommand?.("door", doorOpen ? "closed" : "open")} aria-pressed={doorOpen} aria-label={doorOpen ? "Fermer la porte" : "Ouvrir la porte"}><DoorOpen size={15} /><span>{doorOpen ? "Fermer" : "Ouvrir"}</span><i /></button>
         </div>
       )}
 

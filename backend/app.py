@@ -31,7 +31,7 @@ UNITS = {"temperature": "°C", "humidity": "%", "light": "lux", "presence": "boo
 # commandes autorisees par role (controle cote serveur)
 RIGHTS = {"admin": {"led", "fan", "buzzer", "door", "mode"}, "resident": {"led", "fan", "buzzer", "door", "mode"},
           "invite": {"led"}}
-VALUES = {"led": {"on", "off"}, "fan": {"on", "off"}, "buzzer": {"on", "off"}, "door": {"open"}, "mode": {"auto", "manual"}}
+VALUES = {"led": {"on", "off"}, "fan": {"on", "off"}, "buzzer": {"on", "off"}, "door": {"open", "closed"}, "mode": {"auto", "manual"}}
 FAKE_CARDS = [("01:02:03:04", "resident", True), ("11:22:33:44", "invite", True), ("55:66:77:88", "invite", False)]
 
 

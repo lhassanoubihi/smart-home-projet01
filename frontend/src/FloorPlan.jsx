@@ -66,7 +66,7 @@ function PlanControl({
             event.stopPropagation();
             onClick?.();
           }}
-          title={disabled ? `${label} non disponible pour ce compte ou déjà actif` : label}
+          title={disabled ? `${label} non disponible pour ce compte` : label}
         >
           <Icon size={13} strokeWidth={1.8} />
           <span>{label}</span>
@@ -206,8 +206,8 @@ export default function FloorPlan({
   const toggleFan = () => {
     sendIntent("fan", fanOn ? "off" : "on");
   };
-  const openDoor = () => {
-    if (!doorOpen) sendIntent("door", "open");
+  const toggleDoor = () => {
+    sendIntent("door", doorOpen ? "closed" : "open");
   };
   const toggleAlarm = () => {
     sendIntent("buzzer", alarmOn ? "off" : "on");
@@ -505,12 +505,12 @@ export default function FloorPlan({
         x={522}
         y={353}
         width={128}
-        label={doorOpen ? "Porte ouverte" : "Ouvrir la porte"}
+        label={doorOpen ? "Fermer la porte" : "Ouvrir la porte"}
         Icon={DoorOpen}
         active={doorOpen}
         selected={selected === "door"}
-        disabled={!canControl("door") || doorOpen}
-        onClick={openDoor}
+        disabled={!canControl("door")}
+        onClick={toggleDoor}
       />
       <PlanControl
         x={522}

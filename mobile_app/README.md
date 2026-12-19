@@ -1,17 +1,11 @@
-# smart_home_mobile
+# Companion mobile Smart Home
 
-A new Flutter project.
+This Flutter companion uses the same Smart Home backend as the web dashboard. It provides login, live sensor readings, predictions, device controls and door open/close commands through `POST /api/commands`.
 
-## Getting Started
+Set the backend URL at build/run time, for example for an Android emulator:
 
-This project is a starting point for a Flutter application.
+```sh
+flutter run --dart-define=API_BASE_URL=https://10.0.2.2:8443
+```
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+The backend must be reachable from the phone and its development certificate must be trusted by the device/emulator. Sensor values and actuator state come from the API in connected mode; no energy values are fabricated. The web demo remains a separate, explicitly labelled local simulation.

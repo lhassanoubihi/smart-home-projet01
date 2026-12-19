@@ -14,6 +14,7 @@ const VALUE_LABELS = {
   on: "activé",
   off: "désactivé",
   open: "ouvert",
+  closed: "fermé",
   auto: "automatique",
   manual: "manuel",
 };
@@ -32,25 +33,14 @@ function seedHistory(now) {
   const temperature = [];
   const humidity = [];
   const presence = [];
-  const power = [];
   for (let index = 23; index >= 0; index -= 1) {
     const date = new Date(now.getTime() - index * 5 * 60 * 1000);
     const wave = Math.sin((23 - index) * 0.42);
     temperature.push(makePoint(date, 22.7 + wave * 0.65, "°C"));
     humidity.push(makePoint(date, 49 - wave * 2.4, "%"));
     presence.push(makePoint(date, Math.sin((23 - index) * 0.31) > -0.55 ? 1 : 0, "bool"));
-    power.push(makePoint(date, 0.11 + (index % 5 === 0 ? 0.07 : 0) + wave * 0.012, "kW"));
   }
-  return { temperature, humidity, presence, power };
-}
-
-function weekLabels(now) {
-  const formatter = new Intl.DateTimeFormat("fr-FR", { weekday: "short" });
-  return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(now);
-    date.setDate(now.getDate() - (6 - index));
-    return formatter.format(date).replace(".", "");
-  });
+  return { temperature, humidity, presence };
 }
 
 function seedEvents(now) {
@@ -92,19 +82,9 @@ function createInternalState(now) {
     gas: 16,
     distance: 82,
     lastMotion: now.getTime() - 8000,
-    doorOpenedAt: 0,
-    energyToday: 8.36,
     history: seedHistory(now),
     events: seedEvents(now),
-    weekLabels: weekLabels(now),
   };
-}
-
-function powerFor(actuators) {
-  return 0.055
-    + (actuators.led === "on" ? 0.115 : 0)
-    + (actuators.fan === "on" ? 0.048 : 0)
-    + (actuators.buzzer === "on" ? 0.006 : 0);
 }
 
 function addEvent(internal, type, detail, now, id) {
@@ -118,7 +98,6 @@ function appendHistory(internal, now) {
   internal.history.temperature.push(makePoint(now, internal.temperature, "°C"));
   internal.history.humidity.push(makePoint(now, internal.humidity, "%"));
   internal.history.presence.push(makePoint(now, internal.presence, "bool"));
-  internal.history.power.push(makePoint(now, powerFor(internal.actuators), "kW"));
   Object.keys(internal.history).forEach((key) => {
     internal.history[key] = internal.history[key].slice(-32);
   });
@@ -127,8 +106,6 @@ function appendHistory(internal, now) {
 function materialize(internal, now) {
   const timestamp = iso(now);
   const reading = (value, unit) => ({ value, unit, timestamp });
-  const power = powerFor(internal.actuators);
-  const weeklyValues = [6.2, 7.1, 5.8, 8.4, 7.7, 9.2, internal.energyToday];
   return {
     device: {
       id: "esp32-demo",
@@ -147,16 +124,7 @@ function materialize(internal, now) {
       door_open: reading(internal.actuators.door === "open" ? 1 : 0, "bool"),
     },
     history: internal.history,
-    energy: {
-      available: true,
-      simulated: true,
-      currentPower: round(power, 3),
-      today: round(internal.energyToday, 2),
-      weekly: internal.weekLabels.map((label, index) => ({
-        label,
-        value: index === 6 ? round(internal.energyToday, 2) : weeklyValues[index],
-      })),
-    },
+    energy: { available: false, simulated: false },
     events: internal.events,
     simulation: internal,
   };
@@ -175,7 +143,6 @@ export function advanceDemoSnapshot(previous, now = new Date()) {
       Object.entries(previous.simulation.history).map(([key, points]) => [key, [...points]]),
     ),
     events: [...previous.simulation.events],
-    weekLabels: [...previous.simulation.weekLabels],
   };
   const elapsed = clamp((now.getTime() - internal.lastUpdate) / 1000, 0, 90);
   internal.tick += 1;
@@ -201,12 +168,6 @@ export function advanceDemoSnapshot(previous, now = new Date()) {
     if (internal.temperature <= 26) internal.actuators.fan = "off";
   }
 
-  if (internal.actuators.door === "open" && internal.doorOpenedAt && now.getTime() - internal.doorOpenedAt > 6000) {
-    internal.actuators.door = "closed";
-    internal.doorOpenedAt = 0;
-    addEvent(internal, "door", "Porte refermée automatiquement après l’ouverture", now);
-  }
-
   const hour = now.getHours() + now.getMinutes() / 60;
   const thermalTarget = 22.5
     + internal.presence * 0.45
@@ -226,7 +187,6 @@ export function advanceDemoSnapshot(previous, now = new Date()) {
   internal.gas = 16 + Math.sin(internal.tick * 0.17) * 1.8;
   internal.distance = (internal.presence ? 82 : 138) + Math.sin(internal.tick * 0.23) * 13;
 
-  internal.energyToday += powerFor(internal.actuators) * (elapsed / 3600);
   appendHistory(internal, now);
   return materialize(internal, now);
 }
@@ -240,7 +200,6 @@ export function applyDemoCommand(previous, actuator, value, now = new Date()) {
       Object.entries(current.simulation.history).map(([key, points]) => [key, [...points]]),
     ),
     events: [...current.simulation.events],
-    weekLabels: [...current.simulation.weekLabels],
   };
   internal.tick += 1;
   internal.lastUpdate = now.getTime();
@@ -251,7 +210,6 @@ export function applyDemoCommand(previous, actuator, value, now = new Date()) {
   } else {
     internal.actuators[actuator] = value;
     if (["led", "fan", "buzzer"].includes(actuator)) internal.mode = "manual";
-    if (actuator === "door" && value === "open") internal.doorOpenedAt = now.getTime();
   }
 
   const label = ACTUATOR_LABELS[actuator] || actuator;
