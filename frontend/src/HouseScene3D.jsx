@@ -7,7 +7,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { DoorOpen, Fan, Lightbulb, Maximize2 } from "lucide-react";
+import { DoorOpen, Fan, Layers, Lightbulb, Maximize2 } from "lucide-react";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
 import { createHouseScene, POOL_POSITION } from "./houseScene";
@@ -25,6 +25,19 @@ const WALK_KEYS = {
 
 function isOn(value) {
   return value === true || value === "on" || value === "open";
+}
+
+function syncHouseVisibility(house, { exterior, roofRemoved, walking = false }) {
+  if (walking) {
+    house.cutawayFront.visible = false;
+    house.walkthroughFront.visible = true;
+    if (house.roof) house.roof.visible = true;
+    return;
+  }
+  const openInterior = roofRemoved || !exterior;
+  house.cutawayFront.visible = openInterior;
+  house.walkthroughFront.visible = !openInterior;
+  if (house.roof) house.roof.visible = !roofRemoved;
 }
 
 function disposeScene(root) {
@@ -85,6 +98,11 @@ export default function HouseScene3D({
       && (navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches),
   );
   const [activeCamera, setActiveCamera] = useState("overview");
+  const [roofRemoved, setRoofRemoved] = useState(false);
+  const roofRemovedRef = useRef(false);
+  const activeCameraRef = useRef("overview");
+  roofRemovedRef.current = roofRemoved;
+  activeCameraRef.current = activeCamera;
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -103,9 +121,10 @@ export default function HouseScene3D({
     try {
       const house = createHouseScene();
       // La vue globale est une villa fermée ; les pièces utilisent la coupe interne.
-      house.roof.visible = true;
-      house.walkthroughFront.visible = true;
-      house.cutawayFront.visible = false;
+      syncHouseVisibility(house, {
+        exterior: true,
+        roofRemoved: presentation ? false : roofRemovedRef.current,
+      });
       const scene = house.scene;
       const camera = new PerspectiveCamera(presentation ? 42 : 38, 1, 0.08, 100);
       camera.position.set(
@@ -370,6 +389,12 @@ export default function HouseScene3D({
     if (loaded && focusRequest > 0) moveCamera(focusArea);
   }, [loaded, focusRequest, focusArea]);
 
+  useEffect(() => {
+    if (!loaded || !sceneRef.current) return;
+    const exterior = activeCameraRef.current === "overview" || activeCameraRef.current === "piscine";
+    syncHouseVisibility(sceneRef.current.house, { exterior, roofRemoved });
+  }, [loaded, roofRemoved]);
+
   function setMove(direction, active) {
     movementRef.current[direction] = active;
   }
@@ -388,9 +413,13 @@ export default function HouseScene3D({
     };
     const preset = presets[id] || presets.overview;
     const exterior = id === "overview" || id === "piscine";
-    resources.house.cutawayFront.visible = !exterior;
-    resources.house.walkthroughFront.visible = exterior;
-    if (resources.house.roof) resources.house.roof.visible = exterior;
+    const nextRoofRemoved = !exterior;
+    roofRemovedRef.current = nextRoofRemoved;
+    setRoofRemoved(nextRoofRemoved);
+    syncHouseVisibility(resources.house, {
+      exterior,
+      roofRemoved: nextRoofRemoved,
+    });
     cameraGoalRef.current = {
       startedAt: performance.now(),
       fromPosition: resources.camera.position.clone(),
@@ -403,6 +432,16 @@ export default function HouseScene3D({
     onCameraChange?.(id);
   }
 
+  function toggleRoof() {
+    const nextRemoved = !roofRemovedRef.current;
+    roofRemovedRef.current = nextRemoved;
+    setRoofRemoved(nextRemoved);
+    const resources = sceneRef.current;
+    if (!resources) return;
+    const exterior = activeCameraRef.current === "overview" || activeCameraRef.current === "piscine";
+    syncHouseVisibility(resources.house, { exterior, roofRemoved: nextRemoved });
+  }
+
   function startWalkthrough() {
     const controls = sceneRef.current?.walkControls;
     const camera = sceneRef.current?.walkCamera;
@@ -411,9 +450,9 @@ export default function HouseScene3D({
 
     experienceRef.current = "walk";
     setExperience("walk");
-    house.cutawayFront.visible = false;
-    house.walkthroughFront.visible = true;
-    if (house.roof) house.roof.visible = true;
+    roofRemovedRef.current = false;
+    setRoofRemoved(false);
+    syncHouseVisibility(house, { exterior: true, roofRemoved: false, walking: true });
     cameraGoalRef.current = null;
     sceneRef.current.orbitControls.enabled = false;
     controls.enabled = true;
@@ -440,10 +479,11 @@ export default function HouseScene3D({
     setTouchWalkActive(false);
     setIsLocked(false);
     movementRef.current = { forward: false, backward: false, left: false, right: false };
-    const exterior = activeCamera === "overview" || activeCamera === "piscine";
-    resources.house.cutawayFront.visible = !exterior;
-    resources.house.walkthroughFront.visible = exterior;
-    if (resources.house.roof) resources.house.roof.visible = exterior;
+    const exterior = activeCameraRef.current === "overview" || activeCameraRef.current === "piscine";
+    syncHouseVisibility(resources.house, {
+      exterior,
+      roofRemoved: roofRemovedRef.current,
+    });
     resources.orbitControls.enabled = true;
     resources.walkControls.enabled = false;
     if (resources.walkControls.isLocked) resources.walkControls.unlock();
@@ -478,6 +518,20 @@ export default function HouseScene3D({
             Visite
           </button>
         </div>
+      )}
+
+      {!presentation && experience === "model" && (
+        <button
+          type="button"
+          className={`scene-roof-control ${roofRemoved ? "removed" : ""}`}
+          onClick={toggleRoof}
+          aria-pressed={roofRemoved}
+          aria-label={roofRemoved ? "Rétablir le toit" : "Retirer le toit"}
+          title={roofRemoved ? "Rétablir le toit et les panneaux" : "Retirer le toit pour voir l’intérieur"}
+        >
+          <Layers size={14} />
+          <span>{roofRemoved ? "Rétablir le toit" : "Retirer le toit"}</span>
+        </button>
       )}
 
       {!presentation && experience === "model" && (

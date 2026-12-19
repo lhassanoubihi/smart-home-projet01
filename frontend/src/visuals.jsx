@@ -46,16 +46,19 @@ export function Sparkline({ points = [], unit = "", color = "#e7b86a", id = "spa
 }
 
 export function EnergyChart({ energy }) {
-  const values = energy?.weekly || [];
+  const labels = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"];
+  const values = energy?.weekly?.length
+    ? energy.weekly
+    : (energy?.weeklyEnergyKwh || []).map((value, index) => ({ label: labels[index] || `${index + 1}`, energyKwh: value }));
   if (!values.length) return null;
   const width = 620;
   const height = 190;
   const baseline = 148;
-  const max = Math.max(...values.map((item) => Number(item.value) || 0)) * 1.18 || 1;
+  const max = Math.max(...values.map((item) => Number(item.energyKwh ?? item.value) || 0)) * 1.18 || 1;
   const slot = width / values.length;
   const barWidth = Math.min(48, slot * 0.48);
   return (
-    <div className="energy-chart" aria-label="Consommation électrique estimée sur sept jours">
+    <div className="energy-chart" aria-label={energy?.simulated ? "Estimation de production solaire simulée sur sept jours" : "Production solaire fournie par l’API sur sept jours"}>
       <svg viewBox={`0 0 ${width} ${height}`} role="img">
         <defs>
           <linearGradient id="energy-bar" x1="0" y1="0" x2="0" y2="1">
@@ -71,7 +74,7 @@ export function EnergyChart({ energy }) {
           <line key={line} x1="0" x2={width} y1={28 + line * 36} y2={28 + line * 36} className="energy-grid-line" />
         ))}
         {values.map((item, index) => {
-          const value = Number(item.value) || 0;
+          const value = Number(item.energyKwh ?? item.value) || 0;
           const barHeight = Math.max(5, (value / max) * 112);
           const x = index * slot + (slot - barWidth) / 2;
           const y = baseline - barHeight;
@@ -140,7 +143,7 @@ export function ActivityFeed({ events = [] }) {
   );
 }
 
-const SCENE_ICONS = { confort: Sun, ventilation: Wind, absence: Moon };
+const SCENE_ICONS = { confort: Sun, ventilation: Wind, absence: Moon, alerteAir: Wind };
 
 export function SceneBar({ scenarios, activeScene, onSelect, busy, disabled = false }) {
   return (
@@ -153,13 +156,14 @@ export function SceneBar({ scenarios, activeScene, onSelect, busy, disabled = fa
             <button
               type="button"
               key={scenario.id}
-              className={activeScene === scenario.id ? "active" : ""}
+              className={`${activeScene === scenario.id ? "active" : ""} ${scenario.demoOnly ? "demo-scenario" : ""}`}
               onClick={() => onSelect(scenario)}
               disabled={disabled || busy === `scene:${scenario.id}`}
               title={scenario.description}
+              data-demo-only={scenario.demoOnly ? "true" : undefined}
             >
               <Icon size={15} />
-              <span>{busy === `scene:${scenario.id}` ? "Activation…" : scenario.label}</span>
+              <span>{busy === `scene:${scenario.id}` ? "Activation…" : scenario.label}{scenario.demoOnly ? " · sim." : ""}</span>
             </button>
           );
         })}

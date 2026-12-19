@@ -26,8 +26,8 @@ If the page reports `ERR_CONNECTION_REFUSED`, Vite is not running. Re-run `npm r
 - Direct light, ventilation, and entrance-door commands in the 3D scene, plus the existing device switches and floor-plan controls. The door opens and closes with `open`/`closed` and does not trigger the buzzer.
 - Room lighting, fan deceleration, entrance-door swing, alarm indication, a pool with terrace and furniture, landscaping, and a roof in exterior/walk-through views.
 - A stateful local demo: temperature responds to ventilation, humidity and daylight evolve, and presence changes over time. The entrance door stays in the requested state until explicitly opened or closed. Demo commands have a short confirmation delay.
-- One-tap **Confort**, **Ventilation**, and **Absence** scenarios. In connected mode these send the same supported actuator commands through the API.
-- Live temperature history, an energy section that stays empty until real telemetry arrives, and an activity journal. No energy values are invented.
+- One-tap **Confort**, **Ventilation**, and **Absence** scenarios, plus a clearly labelled **Alerte air** simulation in demo mode. In connected mode these send the same supported actuator commands through the API.
+- Live sensor history, an activity journal, and a clearly labelled simulated solar estimate in demo mode. Connected mode stays unavailable until a real solar measurement is supplied; no energy values are invented. See `../docs/SOLAR.md` for assumptions and units.
 - Sign-in through `POST /api/auth/login`; authenticated requests use the returned bearer token.
 - Live polling of `/api/measurements/latest`, `/api/predictions?limit=1`, `/api/predictions/models`, temperature history, and recent events.
 - Command confirmation polling through `/api/commands/{id}`; API failures and rejected commands are shown in the interface.
@@ -37,7 +37,7 @@ If the page reports `ERR_CONNECTION_REFUSED`, Vite is not running. Re-run `npm r
 
 ## Demo versus connected data
 
-The demo is a local visualization, not a second firmware implementation and not a machine-learning inference service. Its sensor values, commands and predictions are labelled as simulated; it generates no energy values. In connected mode, sensor values, events, predictions, command rights, and actuator state come from the API. The temperature widget remains read-only because no thermostat command is exposed by the current backend.
+The demo is a local visualization, not a second firmware implementation and not a machine-learning inference service. Its sensor values, commands, alerts and predictions are labelled as simulated. Its solar values are an explicitly marked estimate with documented assumptions (`../docs/SOLAR.md`), not meter readings. In connected mode, sensor values, events, predictions, command rights, and actuator state come from the API; the backend currently provides no real solar measurement, so the solar section remains unavailable unless a future API response includes a real `energy` object. The temperature widget remains read-only because no thermostat command is exposed by the current backend.
 
 ## GitHub Pages
 

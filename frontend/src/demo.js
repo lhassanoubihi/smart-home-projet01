@@ -1,3 +1,5 @@
+import { createSolarEstimate } from "./solar.js";
+
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const round = (value, digits = 1) => Number(value.toFixed(digits));
 const iso = (date) => date.toISOString();
@@ -33,14 +35,22 @@ function seedHistory(now) {
   const temperature = [];
   const humidity = [];
   const presence = [];
+  const light = [];
+  const gas = [];
+  const distance = [];
+  const doorOpen = [];
   for (let index = 23; index >= 0; index -= 1) {
     const date = new Date(now.getTime() - index * 5 * 60 * 1000);
     const wave = Math.sin((23 - index) * 0.42);
     temperature.push(makePoint(date, 22.7 + wave * 0.65, "°C"));
     humidity.push(makePoint(date, 49 - wave * 2.4, "%"));
     presence.push(makePoint(date, Math.sin((23 - index) * 0.31) > -0.55 ? 1 : 0, "bool"));
+    light.push(makePoint(date, solarLight(date), "lux"));
+    gas.push(makePoint(date, 16 + Math.sin((23 - index) * 0.17) * 1.8, ""));
+    distance.push(makePoint(date, 90 + Math.sin((23 - index) * 0.23) * 13, "cm"));
+    doorOpen.push(makePoint(date, 0, "bool"));
   }
-  return { temperature, humidity, presence };
+  return { temperature, humidity, presence, light, gas, distance, door_open: doorOpen };
 }
 
 function seedEvents(now) {
@@ -95,10 +105,18 @@ function addEvent(internal, type, detail, now, id) {
 }
 
 function appendHistory(internal, now) {
-  internal.history.temperature.push(makePoint(now, internal.temperature, "°C"));
-  internal.history.humidity.push(makePoint(now, internal.humidity, "%"));
-  internal.history.presence.push(makePoint(now, internal.presence, "bool"));
-  Object.keys(internal.history).forEach((key) => {
+  const readings = {
+    temperature: [internal.temperature, "°C"],
+    humidity: [internal.humidity, "%"],
+    presence: [internal.presence, "bool"],
+    light: [internal.light, "lux"],
+    gas: [internal.gas, ""],
+    distance: [internal.distance, "cm"],
+    door_open: [internal.actuators.door === "open" ? 1 : 0, "bool"],
+  };
+  Object.entries(readings).forEach(([key, [value, unit]]) => {
+    if (!Array.isArray(internal.history[key])) internal.history[key] = [];
+    internal.history[key].push(makePoint(now, value, unit));
     internal.history[key] = internal.history[key].slice(-32);
   });
 }
@@ -124,7 +142,9 @@ function materialize(internal, now) {
       door_open: reading(internal.actuators.door === "open" ? 1 : 0, "bool"),
     },
     history: internal.history,
-    energy: { available: false, simulated: false },
+    // Seule la démo locale expose une estimation solaire. Le mode API reste
+    // volontairement vide tant qu'aucun compteur ne fournit de mesure.
+    energy: createSolarEstimate(now),
     events: internal.events,
     simulation: internal,
   };
@@ -164,9 +184,10 @@ export function advanceDemoSnapshot(previous, now = new Date()) {
   if (internal.mode === "auto") {
     const recentPresence = now.getTime() - internal.lastMotion < 30000;
     internal.actuators.led = recentPresence && internal.light < 100 ? "on" : "off";
-    if (internal.temperature >= 28) internal.actuators.fan = "on";
-    if (internal.temperature <= 26) internal.actuators.fan = "off";
+    if (internal.temperature >= 28 || internal.gas >= 60) internal.actuators.fan = "on";
+    if (internal.temperature <= 26 && internal.gas < 50) internal.actuators.fan = "off";
   }
+  if (internal.gas >= 60) internal.actuators.fan = "on";
 
   const hour = now.getHours() + now.getMinutes() / 60;
   const thermalTarget = 22.5
@@ -204,6 +225,11 @@ export function applyDemoCommand(previous, actuator, value, now = new Date()) {
   internal.tick += 1;
   internal.lastUpdate = now.getTime();
 
+  if (internal.gas >= 60 && actuator === "fan" && value === "off") {
+    addEvent(internal, "commande:refus", "Ventilation bloquée : règle locale d’alerte air prioritaire", now);
+    return materialize(internal, now);
+  }
+
   if (actuator === "mode") {
     internal.mode = value;
     if (value === "auto") internal.actuators.buzzer = "off";
@@ -219,10 +245,34 @@ export function applyDemoCommand(previous, actuator, value, now = new Date()) {
 }
 
 export function applyDemoScenario(previous, scenario, now = new Date()) {
-  return scenario.commands.reduce(
+  const resetAlert = previous?.simulation && scenario.id !== "alerteAir" && previous.simulation.gas >= 60;
+  const base = resetAlert
+    ? materialize({
+        ...previous.simulation,
+        gas: 16,
+        actuators: { ...previous.simulation.actuators, buzzer: "off" },
+      }, now)
+    : previous;
+  const result = scenario.commands.reduce(
     (snapshot, command) => applyDemoCommand(snapshot, command.actuator, command.value, now),
-    previous,
+    base,
   );
+  if (scenario.id !== "alerteAir" || !result?.simulation) return result;
+  const internal = {
+    ...result.simulation,
+    gas: 85,
+    actuators: { ...result.simulation.actuators, fan: "on" },
+    events: [
+      {
+        id: `demo-gas-${now.getTime()}`,
+        type: "alerte:gas",
+        detail: "Indice de gaz simulé · maquette basse tension",
+        timestamp: iso(now),
+      },
+      ...result.simulation.events,
+    ],
+  };
+  return materialize(internal, now);
 }
 
 export function makeDemoPrediction(modelId, snapshot) {
@@ -278,6 +328,16 @@ export const DEMO_SCENARIOS = [
       { actuator: "led", value: "off" },
       { actuator: "fan", value: "off" },
       { actuator: "mode", value: "auto" },
+    ],
+  },
+  {
+    id: "alerteAir",
+    label: "Alerte air",
+    description: "Simulation locale d’une anomalie de gaz, sans MQTT",
+    demoOnly: true,
+    commands: [
+      { actuator: "fan", value: "on" },
+      { actuator: "buzzer", value: "on" },
     ],
   },
 ];

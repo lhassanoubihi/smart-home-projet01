@@ -16,6 +16,7 @@
 | GET /api/cards · PATCH /api/cards/{id} `{active}` | admin | badges et révocation |
 
 Actionneurs : led, fan, buzzer (on/off), door (open/closed), mode (auto/manual). La commande `door=open` reste ouverte jusqu'à `door=closed`; l'ouverture temporaire du badge RFID est distincte. L'invité ne peut commander que `led`.
+Il n'existe pas encore de route de mesure de production solaire ou de consommation électrique. Les estimations de la démo sont documentées dans [SOLAR.md](SOLAR.md) et ne doivent pas être confondues avec des mesures API. Pour une future source réelle, les clients lisent un objet `energy` optionnel dans `GET /api/measurements/latest`; son absence laisse la section indisponible.
 La documentation OpenAPI interactive est disponible sur `/docs`.
 
 L'API autorise les origines localhost pour Flutter Web en développement ; configurer une liste d'origines explicite avant tout déploiement Web public.
