@@ -120,6 +120,29 @@
    "left": 240,
    "top": 190,
    "attrs": {}
+  },
+  {
+   "type": "wokwi-soil-moisture-sensor",
+   "id": "soil",
+   "left": -520,
+   "top": -290,
+   "attrs": {}
+  },
+  {
+   "type": "wokwi-gas-sensor",
+   "id": "pm25",
+   "left": -520,
+   "top": -140,
+   "attrs": {
+    "label": "PM2.5 simulation"
+   }
+  },
+  {
+   "type": "wokwi-relay-module",
+   "id": "pump_relay",
+   "left": 430,
+   "top": 80,
+   "attrs": {}
   }
  ],
  "connections": [
@@ -360,6 +383,60 @@
   [
    "rfid:RST",
    "esp:D22",
+   "green",
+   []
+  ],
+  [
+   "soil:VCC",
+   "esp:3V3",
+   "red",
+   []
+  ],
+  [
+   "soil:GND",
+   "esp:GND.3",
+   "black",
+   []
+  ],
+  [
+   "soil:AO",
+   "esp:D36",
+   "green",
+   []
+  ],
+  [
+   "pm25:VCC",
+   "esp:VIN",
+   "red",
+   []
+  ],
+  [
+   "pm25:GND",
+   "esp:GND.3",
+   "black",
+   []
+  ],
+  [
+   "pm25:AOUT",
+   "esp:D39",
+   "green",
+   []
+  ],
+  [
+   "pump_relay:VCC",
+   "esp:VIN",
+   "red",
+   []
+  ],
+  [
+   "pump_relay:GND",
+   "esp:GND.3",
+   "black",
+   []
+  ],
+  [
+   "pump_relay:IN",
+   "esp:D16",
    "green",
    []
   ]

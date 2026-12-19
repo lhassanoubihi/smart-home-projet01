@@ -12,8 +12,8 @@ LUX_DARK, TEMP_FAN_ON, TEMP_FAN_OFF, GAS_ALERT, GAS_CLEAR = 100.0, 28.0, 26.0, 6
 class Device:
     def __init__(self, group="groupe01", host="localhost", port=8883, ca=None, password="", period=5.0):
         self.group, self.id, self.period = group, f"esp32-{group}", period
-        self.values = dict(temperature=23.0, humidity=50.0, light=300.0, presence=0, distance=150.0, gas=15.0, door_open=0)
-        self.led = self.fan = self.buzzer = self.gas_alarm = self.manual = False
+        self.values = dict(temperature=23.0, humidity=50.0, light=300.0, presence=0, distance=150.0, gas=15.0, door_open=0, soil_moisture=42.0, pm25=8.0)
+        self.led = self.fan = self.buzzer = self.gas_alarm = self.air_alarm = self.pump = self.manual = False
         self.door_until = self.last_authorized = 0.0
         # La commande distante reste ouverte jusqu'à une commande closed explicite.
         # Le badge RFID conserve son ouverture temporaire de cinq secondes.
@@ -85,6 +85,9 @@ class Device:
                 self.open_door(persistent=True)
             else:
                 self.close_door()
+        elif a == "pump" and v in ("on", "off"):
+            self.manual = True; self.status()
+            self.pump = v == "on"
         elif a in ("led", "fan", "buzzer") and v in ("on", "off"):
             if self.gas_alarm and v == "off" and a != "led":
                 return ack("rejected", "alerte gaz : regle locale prioritaire")
@@ -118,6 +121,11 @@ class Device:
             s, now = self.values, time.time()
             if s["presence"]: self.last_motion = now
             recent = self.last_motion is not None and now - self.last_motion < 30
+            if not self.air_alarm and s["pm25"] >= 35:
+                self.air_alarm = True
+                self.event("alerts", type="air_quality", detail="particules PM2.5 elevees")
+            elif self.air_alarm and s["pm25"] < 25:
+                self.air_alarm = False
             if not self.gas_alarm and s["gas"] >= GAS_ALERT:
                 self.gas_alarm = True
                 self.event("alerts", type="gas", detail="indice relatif eleve (simule)")
@@ -128,8 +136,11 @@ class Device:
             if not self.manual:
                 self.led = bool(recent and s["light"] < LUX_DARK)
                 if t is not None and t >= TEMP_FAN_ON: self.fan = True
-            if self.gas_alarm: self.fan = True
+            if self.gas_alarm or self.air_alarm: self.fan = True
             elif not self.manual and t is not None and t <= TEMP_FAN_OFF: self.fan = False
+            if not self.manual:
+                if s["soil_moisture"] < 35: self.pump = True
+                elif s["soil_moisture"] > 60: self.pump = False
             if s["door_open"] and not self.was_open and now - self.last_authorized > 15:
                 self.event("alerts", type="intrusion", detail="ouverture sans badge autorise")
             self.was_open = bool(s["door_open"])
@@ -141,7 +152,7 @@ class Device:
             values["door_open"] = int(door_active)
             d = {"msg_id": msg_id or self.msg_id(), "device_id": self.id, "ts": int(time.time()), "values": values,
                  "actuators": {"led": self.led, "fan": self.fan, "door": door_active,
-                               "buzzer": self.gas_alarm or self.buzzer},
+                               "buzzer": self.gas_alarm or self.buzzer, "pump": self.pump},
                  "mode": "manual" if self.manual else "auto"}
             return self.publish("telemetry", d)
 
@@ -160,7 +171,7 @@ if __name__ == "__main__":
                  os.getenv("MQTT_CA") or None, os.environ["MQTT_DEVICE_PASSWORD"])
     dev.start()
     if a.interactive:
-        keys = {"light": "light", "temp": "temperature", "gas": "gas", "pir": "presence", "door": "door_open", "dist": "distance"}
+        keys = {"light": "light", "temp": "temperature", "gas": "gas", "pir": "presence", "door": "door_open", "dist": "distance", "soil": "soil_moisture", "pm25": "pm25"}
         for line in sys.stdin:
             p = line.split()
             if not p: continue

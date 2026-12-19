@@ -42,6 +42,7 @@ import {
 import FloorPlan from "./FloorPlan";
 import HistoryCard from "./HistoryCard";
 import BadgesCard from "./BadgesCard";
+import ModulesPanel from "./ModulesPanel";
 import { apiRequest } from "./api";
 import { getConsumptionPeriod } from "./energy.js";
 import { primeDemoAlarmAudio, setDemoAlarmActive, stopDemoAlarmAudio } from "./demoAlarm.js";
@@ -114,7 +115,7 @@ const MODEL_NAMES = {
   gradient_boosting: "Gradient Boosting",
 };
 
-const NAV_SECTION_IDS = ["overview", "climate", "history", "devices", "energy", "activity", "badges", ...AREA_NAV.map((area) => area.id)];
+const NAV_SECTION_IDS = ["overview", "climate", "history", "devices", "energy", "activity", "modules", "badges", ...AREA_NAV.map((area) => area.id)];
 const MOBILE_NAV = [
   { id: "overview", label: "Maison", Icon: House },
   { id: "climate", label: "Climat", Icon: Thermometer },
@@ -122,6 +123,7 @@ const MOBILE_NAV = [
   { id: "devices", label: "Appareils", Icon: LayoutDashboard },
   { id: "energy", label: "Énergie", Icon: Zap },
   { id: "activity", label: "Activité", Icon: Activity },
+  { id: "modules", label: "Modules", Icon: Sparkles },
 ];
 const PREVIEW_MEASUREMENTS = {
   temperature: { value: 23.4, unit: "°C" },
@@ -397,6 +399,18 @@ function App() {
     setHelpOpen(false);
   }, []);
 
+  const applyProfile = useCallback((profile) => {
+    if (!profile || sessionRef.current?.demo) return;
+    setSession((current) => {
+      if (!current || current.demo || !current.token) return current;
+      const next = { ...current, username: profile.username, role: profile.role, features: profile.features || {} };
+      if (next.username === current.username && next.role === current.role
+        && JSON.stringify(next.features) === JSON.stringify(current.features || {})) return current;
+      try { localStorage.setItem("smart-home-session", JSON.stringify(next)); } catch { /* session remains in memory */ }
+      return next;
+    });
+  }, []);
+
   const refresh = useCallback(async (token, initial = false) => {
     if (!sessionRef.current) {
       if (initial) setBusy(false);
@@ -581,12 +595,16 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [sceneActuatorOverrides, modePreview]);
 
-  const allowedActuators = useMemo(
-    () => session?.role === "admin" || session?.role === "resident"
+  const allowedActuators = useMemo(() => {
+    const allowed = session?.role === "admin" || session?.role === "resident"
       ? new Set(DEVICES.map((item) => item.id))
-      : new Set(["led"]),
-    [session?.role],
-  );
+      : new Set(["led"]);
+    if ((session?.role === "admin" || session?.role === "resident")
+      && (session.demo || session.features?.garden)) allowed.add("pump");
+    // Les droits serveur restent la source de vérité ; cette vérification
+    // évite seulement d’afficher un bouton impossible pour le compte courant.
+    return allowed;
+  }, [session?.role, session?.demo, session?.features?.garden]);
   const temperature = measurements.temperature?.value;
   const parsedTemperature = temperature == null ? null : Number(temperature);
   const temperatureValue = parsedTemperature != null && Number.isFinite(parsedTemperature) ? parsedTemperature : null;
@@ -628,7 +646,7 @@ function App() {
         method: "POST",
         body: JSON.stringify({ username, password }),
       });
-      const nextSession = { token: data.token, role: data.role, username };
+      const nextSession = { token: data.token, role: data.role, username: data.username || username, id: data.id, features: data.features || {} };
       localStorage.setItem("smart-home-session", JSON.stringify(nextSession));
       setSession(nextSession);
       setPassword("");
@@ -658,7 +676,7 @@ function App() {
       setSceneActuatorOverrides({});
       setModePreview(null);
       setActiveScene("");
-      setSession({ role: "resident", username: "Alex", demo: true });
+      setSession({ role: "resident", username: "Alex", demo: true, features: { garden: true, air_quality: true, voice_assistant: true } });
     } catch (error) {
       setLoginError(error.message);
     } finally {
@@ -708,6 +726,10 @@ function App() {
 
   async function sendCommand(actuator, value) {
     if (commandBusy) return false;
+    if (actuator === "pump" && !session.demo && !session.features?.garden) {
+      setNotice({ type: "error", text: "Le module jardin est désactivé pour ce compte." });
+      return false;
+    }
     // Web Audio must be unlocked by the user gesture before the simulated
     // command is committed. Connected mode never plays browser audio.
     if (session.demo && actuator === "buzzer" && value === "on") primeDemoAlarmAudio();
@@ -950,6 +972,7 @@ function App() {
           <DockLink href="#devices" label="Appareils" active={activeSection === "devices"} onClick={(event) => { event.preventDefault(); navigateTo("devices"); }}><LayoutDashboard /></DockLink>
           <DockLink href="#energy" label="Énergie" active={activeSection === "energy"} onClick={(event) => { event.preventDefault(); navigateTo("energy"); }}><ChartNoAxesColumnIncreasing /></DockLink>
           <DockLink href="#activity" label="Activité" active={activeSection === "activity"} onClick={(event) => { event.preventDefault(); navigateTo("activity"); }}><Activity /></DockLink>
+          <DockLink href="#modules" label="Modules intelligents" active={activeSection === "modules"} onClick={(event) => { event.preventDefault(); navigateTo("modules"); }}><Sparkles /></DockLink>
           {session.role === "admin" && !session.demo && <DockLink href="#badges" label="Badges RFID" active={activeSection === "badges"} onClick={(event) => { event.preventDefault(); navigateTo("badges"); }}><ShieldCheck /></DockLink>}
         </nav>
         <div className="dock-bottom">
@@ -1271,6 +1294,16 @@ function App() {
             <BadgesCard session={session} token={session.token} refreshKey={updatedAt?.getTime() || 0} />
           </aside>
         </div>
+
+        <ModulesPanel
+          session={session}
+          token={session.token}
+          measurements={measurements}
+          actuators={actuators}
+          onCommand={sendCommand}
+          onProfile={applyProfile}
+          refreshKey={updatedAt?.getTime() || 0}
+        />
 
         <footer className="dashboard-footer"><span>maison. <b>·</b> {session.demo ? "Données simulées localement" : "Données issues de votre installation"}</span><span>Actualisation automatique toutes les {session.demo ? "5" : "10"} secondes</span></footer>
       </main>

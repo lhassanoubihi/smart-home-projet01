@@ -10,6 +10,7 @@ import {
   Group,
   HemisphereLight,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
   PointLight,
@@ -1113,6 +1114,68 @@ function addVillaExtensions(scene, colliders, materials, cutawayFront, walkthrou
   ].forEach(([x, z]) => addPendant(scene, materials, lights, x, z));
 }
 
+function makeMarkerLabel(title, subtitle, accent = "#f5b34d") {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 256;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Impossible de créer le libellé 3D.");
+  context.fillStyle = "#f8faf7";
+  context.fillRect(0, 0, 512, 256);
+  context.fillStyle = accent;
+  context.fillRect(0, 0, 18, 256);
+  context.fillStyle = "#26332d";
+  context.font = "700 48px sans-serif";
+  context.fillText(title, 48, 105);
+  context.fillStyle = "#66736c";
+  context.font = "500 27px sans-serif";
+  context.fillText(subtitle, 48, 158);
+  context.fillStyle = accent;
+  context.beginPath();
+  context.arc(448, 64, 24, 0, Math.PI * 2);
+  context.fill();
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+function createAccessoryMarkers(materials) {
+  const badgeMarker = new Group();
+  badgeMarker.name = "rfid-badge-marker";
+  badgeMarker.position.set(planX(535) + 0.92, 1.22, planZ(488) + 0.16);
+  badgeMarker.rotation.y = -0.18;
+  addBox(badgeMarker, [], {
+    x: 0, y: -0.19, z: 0, width: 0.62, height: 0.38, depth: 0.055,
+    material: materials.black, radius: 0.045,
+  });
+  const badgeFace = new Mesh(
+    new PlaneGeometry(0.53, 0.29),
+    new MeshBasicMaterial({ map: makeMarkerLabel("RFID", "Badge d’accès", "#e8a23c") }),
+  );
+  badgeFace.position.set(0, 0, 0.031);
+  badgeMarker.add(badgeFace);
+
+  const informationCardMarker = new Group();
+  informationCardMarker.name = "information-card-marker";
+  informationCardMarker.position.set(planX(700), 1.52, planZ(488) + 0.18);
+  informationCardMarker.rotation.y = 0.12;
+  addBox(informationCardMarker, [], {
+    x: 0, y: -0.34, z: 0, width: 1.22, height: 0.68, depth: 0.055,
+    material: materials.paleOak, radius: 0.04,
+  });
+  const informationFace = new Mesh(
+    new PlaneGeometry(1.12, 0.58),
+    new MeshBasicMaterial({ map: makeMarkerLabel("MAISON", "Vue connectée · modules", "#4b9b72") }),
+  );
+  informationFace.position.set(0, 0, 0.031);
+  informationCardMarker.add(informationFace);
+  addBox(informationCardMarker, [], {
+    x: -0.43, y: -1.18, z: -0.02, width: 0.055, height: 0.86, depth: 0.055,
+    material: materials.warmMetal, radius: 0.015,
+  });
+  return { badgeMarker, informationCardMarker };
+}
+
 export function createHouseScene() {
   const scene = new Scene();
   const materials = createMaterials();
@@ -1341,8 +1404,13 @@ export function createHouseScene() {
   });
   scene.add(roof);
 
+  const { badgeMarker, informationCardMarker } = createAccessoryMarkers(materials);
+  scene.add(badgeMarker, informationCardMarker);
+
   return {
     scene,
+    badgeMarker,
+    informationCardMarker,
     environment,
     roof,
     solarPanels,
