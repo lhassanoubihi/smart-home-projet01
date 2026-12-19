@@ -4,8 +4,8 @@
 
 La section **Énergie** ne doit jamais présenter une estimation comme une mesure du compteur ou de la maison. Le web et l’application Flutter ont deux modes distincts :
 
-- **Démo locale** : les capteurs, les commandes, les alertes, les prédictions et la production solaire sont explicitement marqués `simulé` / `simulated`. La production solaire est une estimation pédagogique, pas une mesure.
-- **Mode connecté** : les capteurs, les événements, les prédictions et les états des actionneurs viennent de l’API. Le backend actuel ne fournit aucune mesure de production solaire ou de consommation électrique. La section solaire reste donc **indisponible** tant qu’une source réelle n’est pas fournie. Le capteur LDR mesure de la luminosité et ne permet pas, à lui seul, de calculer une énergie produite.
+- **Démo locale** : les capteurs, les commandes, les alertes, les prédictions, la production solaire et la consommation électrique du web sont explicitement marqués `simulé` / `simulated`. La production solaire et la consommation sont des estimations pédagogiques, pas des mesures.
+- **Mode connecté** : les capteurs, les événements, les prédictions et les états des actionneurs viennent de l’API. Le backend actuel ne fournit aucune mesure de production solaire ou de consommation électrique. Les sections correspondantes restent donc **indisponibles** tant qu’une source réelle n’est pas fournie. Le capteur LDR mesure la luminosité et ne permet pas, à lui seul, de calculer une énergie produite ou consommée.
 
 Pour une intégration réelle future, le web et le Flutter lisent un objet `energy` optionnel dans la réponse de `GET /api/measurements/latest`. S’il est absent ou `null`, l’interface reste indisponible. S’il est présent, il doit indiquer `available`, `simulated`, les valeurs et leurs unités (`daily`/`today` en kWh, `currentPowerKw` en kW, et éventuellement `weekly` ou `weeklyEnergyKwh`). Une mesure réelle doit avoir `simulated: false` et une provenance explicite ; une estimation renvoyée par l’API doit rester marquée comme telle.
 
@@ -53,6 +53,12 @@ puissance moyenne (kW) = énergie de la tranche (kWh) ÷ 1 h
 - `hourlyEnergyKwh` en kWh par tranche d’une heure ;
 - `weekly[].energyKwh` en kWh par jour ;
 - `assumptions`, `formula` et `powerFormula` pour rendre le calcul transparent.
+
+### Consommation simulée du web
+
+La démo Web ajoute un objet `consumption` distinct de `energy`. `createConsumptionProfile()` fournit `profiles.day` (24 tranches horaires), `profiles.month` (les jours du mois) et `profiles.year` (12 mois), ainsi que `totals.day`, `totals.month` et `totals.year` en kWh. Les totaux sont réconciliés avec les profils : les 24 heures font le jour courant, les jours font le mois courant et les 12 mois font l’année. Ces valeurs sont locales et simulées ; elles ne modifient pas le calcul solaire.
+
+En mode connecté, le web ne lit que `energy.consumption` ou `consumption` si l’API le fournit explicitement. L’objet doit indiquer `available` et `simulated`, avec des profils et/ou totaux en kWh. Une mesure réelle doit avoir `simulated: false`. Si le compteur ou le profil demandé est absent, l’interface affiche `indisponible` au lieu de reprendre le profil de démo.
 
 La démo Flutter utilise les mêmes hypothèses et les mêmes unités. Elle ne fabrique pas de métriques d’évaluation pour les modèles IA : la démo simule seulement la sélection du modèle et la prédiction. En mode connecté, les métriques affichées proviennent de `/api/predictions/models` et restent des scores sur le jeu de test fourni par l’API, pas une garantie pour une maison réelle.
 

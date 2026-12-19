@@ -1,19 +1,19 @@
 <!doctype html>
-<html lang="fr" data-theme="dark">
+<html lang="fr" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#111513" />
+    <meta name="theme-color" content="#f5f5f7" />
     <script>
-      // Apply a saved preference before paint; dark is the fallback.
+      // Apply a saved preference before paint; light is the first-visit fallback.
       (() => {
         const root = document.documentElement;
-        let theme = "dark";
+        let theme = "light";
         try {
           const saved = localStorage.getItem("smart-home-theme");
           if (saved === "light" || saved === "dark") theme = saved;
         } catch {
-          // Keep the dark default when storage is unavailable.
+          // Keep the light default when storage is unavailable.
         }
         root.dataset.theme = theme;
         root.style.colorScheme = theme;

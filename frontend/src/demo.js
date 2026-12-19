@@ -1,4 +1,5 @@
 import { createSolarEstimate } from "./solar.js";
+import { createConsumptionProfile } from "./energy.js";
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const round = (value, digits = 1) => Number(value.toFixed(digits));
@@ -145,6 +146,8 @@ function materialize(internal, now) {
     // Seule la démo locale expose une estimation solaire. Le mode API reste
     // volontairement vide tant qu'aucun compteur ne fournit de mesure.
     energy: createSolarEstimate(now),
+    // Consumption is a separate local simulation, never a meter reading.
+    consumption: createConsumptionProfile(now),
     events: internal.events,
     simulation: internal,
   };

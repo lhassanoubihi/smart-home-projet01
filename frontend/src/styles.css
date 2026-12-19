@@ -1659,7 +1659,7 @@ a {
   width: 139px;
   height: 139px;
   border-radius: 50%;
-  background: conic-gradient(from 220deg, #ffb34e 0deg, #ff9500 var(--dial-fill), #e9e9ed var(--dial-fill), #e9e9ed 300deg, transparent 300deg);
+  background: none;
   transform: rotate(0);
 }
 

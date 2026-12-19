@@ -82,6 +82,7 @@ export default function HouseScene3D({
   focusArea = "overview",
   onCameraChange,
   presentation = false,
+  theme = "light",
 }) {
   const mountRef = useRef(null);
   const sceneRef = useRef(null);
@@ -92,7 +93,7 @@ export default function HouseScene3D({
   const lookPositionRef = useRef({ x: 0, y: 0 });
   const cameraGoalRef = useRef(null);
   const propsRef = useRef({});
-  propsRef.current = { deviceState, optimisticActuators, measurements };
+  propsRef.current = { deviceState, optimisticActuators, measurements, theme };
 
   const [experience, setExperience] = useState("model");
   const [isLocked, setIsLocked] = useState(false);
@@ -316,12 +317,33 @@ export default function HouseScene3D({
         const lux = Number(state.measurements?.light?.value);
         const daylight = Number.isFinite(lux) ? Math.max(0, Math.min(1, (lux - 60) / 1500)) : 0.72;
         if (house.environment) {
-          house.scene.background?.copy(house.environment.nightBackground).lerp(house.environment.dayBackground, daylight);
+          const lightMode = state.theme === "light";
+          if (lightMode) {
+            // The reference light theme keeps a dark olive viewport while the
+            // villa itself remains brightly lit. Dark mode is deeper still.
+            house.scene.background?.copy(house.environment.lightBackground);
+            house.environment.sun.intensity = 1.65 + daylight * 1.1;
+            house.environment.hemisphere.intensity = 1.15 + daylight * 0.85;
+            house.environment.fill.intensity = 0.85 + daylight * 0.55;
+            renderer.toneMappingExposure = 1.18 + daylight * 0.1;
+            house.environment.sun.color.set("#fff8e9");
+            house.environment.hemisphere.color.set("#fffdf7");
+            house.environment.hemisphere.groundColor.set("#66765a");
+            house.environment.fill.color.set("#e6f0f2");
+            house.materials.grass.color.set("#71805a");
+          } else {
+            house.scene.background?.copy(house.environment.darkNightBackground).lerp(house.environment.darkDayBackground, daylight);
+            house.environment.sun.intensity = 0.32 + daylight * 0.85;
+            house.environment.hemisphere.intensity = 0.42 + daylight * 0.5;
+            house.environment.fill.intensity = 0.22 + daylight * 0.35;
+            renderer.toneMappingExposure = 0.88 + daylight * 0.1;
+            house.environment.sun.color.set("#fff0d7");
+            house.environment.hemisphere.color.set("#fff6e9");
+            house.environment.hemisphere.groundColor.set("#263526");
+            house.environment.fill.color.set("#dce9f0");
+            house.materials.grass.color.set("#3f5038");
+          }
           house.scene.fog?.color.copy(house.scene.background);
-          house.environment.sun.intensity = 0.24 + daylight * 1.65;
-          house.environment.hemisphere.intensity = 0.35 + daylight * 0.75;
-          house.environment.fill.intensity = 0.2 + daylight * 0.5;
-          renderer.toneMappingExposure = 0.92 + daylight * 0.12;
         }
         const lampTarget = lightOn ? (daylight < 0.35 ? 3.4 : 2.1) : 0;
 

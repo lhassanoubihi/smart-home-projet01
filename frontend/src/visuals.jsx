@@ -45,27 +45,56 @@ export function Sparkline({ points = [], unit = "", color = "#e7b86a", id = "spa
   );
 }
 
-export function EnergyChart({ energy }) {
+export function EnergyChart({
+  energy,
+  points,
+  period = "week",
+  currentIndex,
+  kind = "solar",
+  simulated = energy?.simulated,
+  demo = false,
+}) {
+  const chartId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const labels = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"];
-  const values = energy?.weekly?.length
-    ? energy.weekly
-    : (energy?.weeklyEnergyKwh || []).map((value, index) => ({ label: labels[index] || `${index + 1}`, energyKwh: value }));
+  const values = (points !== undefined
+    ? points
+    : energy?.weekly?.length
+      ? energy.weekly
+      : (energy?.weeklyEnergyKwh || []).map((value, index) => ({ label: labels[index] || `${index + 1}`, energyKwh: value }))) || [];
   if (!values.length) return null;
+
+  const isConsumption = kind === "consumption";
+  const periodLabel = { day: "horaire", month: "quotidien", year: "mensuel", week: "hebdomadaire" }[period] || period;
+  const sourceLabel = isConsumption
+    ? simulated ? demo ? "Consommation électrique simulée" : "Estimation de consommation API" : "Consommation électrique API"
+    : simulated ? "Estimation de production solaire simulée" : "Production solaire API";
+  const chartValues = values.map((item) => {
+    const value = Number(item?.energyKwh ?? item?.value ?? item);
+    return Number.isFinite(value) && value >= 0 ? value : 0;
+  });
   const width = 620;
   const height = 190;
   const baseline = 148;
-  const max = Math.max(...values.map((item) => Number(item.energyKwh ?? item.value) || 0)) * 1.18 || 1;
+  const max = Math.max(...chartValues) * 1.18 || 1;
   const slot = width / values.length;
-  const barWidth = Math.min(48, slot * 0.48);
+  const barWidth = Math.max(4, Math.min(values.length > 20 ? 14 : values.length > 12 ? 18 : 48, slot * 0.58));
+  const labelEvery = values.length > 20 ? 3 : values.length > 12 ? Math.ceil(values.length / 6) : 1;
+  const activeIndex = currentIndex === undefined || currentIndex === null
+    ? isConsumption ? -1 : values.length - 1
+    : currentIndex;
+  const digits = isConsumption ? 2 : 1;
+  const gradientId = `energy-bar-${chartId}`;
+  const mutedGradientId = `energy-bar-muted-${chartId}`;
+
   return (
-    <div className="energy-chart" aria-label={energy?.simulated ? "Estimation de production solaire simulée sur sept jours" : "Production solaire fournie par l’API sur sept jours"}>
-      <svg viewBox={`0 0 ${width} ${height}`} role="img">
+    <div className={`energy-chart ${isConsumption ? "consumption-chart" : "solar-chart"}`} data-period={period} aria-label={`${sourceLabel} — profil ${periodLabel}`}>
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${sourceLabel} — profil ${periodLabel}`}>
         <defs>
-          <linearGradient id="energy-bar" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#f2c477" />
             <stop offset="1" stopColor="#b78743" />
           </linearGradient>
-          <linearGradient id="energy-bar-muted" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={mutedGradientId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#75968a" stopOpacity=".72" />
             <stop offset="1" stopColor="#405e55" stopOpacity=".35" />
           </linearGradient>
@@ -74,20 +103,21 @@ export function EnergyChart({ energy }) {
           <line key={line} x1="0" x2={width} y1={28 + line * 36} y2={28 + line * 36} className="energy-grid-line" />
         ))}
         {values.map((item, index) => {
-          const value = Number(item.energyKwh ?? item.value) || 0;
-          const barHeight = Math.max(5, (value / max) * 112);
+          const value = chartValues[index];
+          const barHeight = value > 0 ? Math.max(5, (value / max) * 112) : 0;
           const x = index * slot + (slot - barWidth) / 2;
           const y = baseline - barHeight;
-          const current = index === values.length - 1;
+          const current = index === activeIndex;
+          const showLabel = index % labelEvery === 0 || current;
           return (
-            <g key={`${item.label}-${index}`}>
-              <rect x={x} y={y} width={barWidth} height={barHeight} rx="7" fill={current ? "url(#energy-bar)" : "url(#energy-bar-muted)"}>
-                <title>{`${item.label} · ${value.toFixed(1)} kWh`}</title>
+            <g key={`${item?.label || index}-${index}`}>
+              <rect x={x} y={y} width={barWidth} height={barHeight} rx={Math.min(7, barWidth / 2)} fill={current ? `url(#${gradientId})` : `url(#${mutedGradientId})`}>
+                <title>{`${item?.label || index + 1} · ${value.toFixed(digits)} kWh`}</title>
               </rect>
-              <text x={x + barWidth / 2} y={baseline + 25} textAnchor="middle" className={current ? "energy-day current" : "energy-day"}>
-                {item.label}
-              </text>
-              {current && <text x={x + barWidth / 2} y={y - 10} textAnchor="middle" className="energy-value-label">{value.toFixed(1)}</text>}
+              {showLabel && <text x={x + barWidth / 2} y={baseline + 25} textAnchor="middle" className={current ? "energy-day current" : "energy-day"}>
+                {item?.label || index + 1}
+              </text>}
+              {current && <text x={x + barWidth / 2} y={Math.max(14, y - 10)} textAnchor="middle" className="energy-value-label">{value.toFixed(digits)}</text>}
             </g>
           );
         })}
