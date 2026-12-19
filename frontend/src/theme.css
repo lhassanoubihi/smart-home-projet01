@@ -4,8 +4,11 @@
  * translucent white surfaces, hairline borders and a restrained amber accent.
  */
 
-:root {
+:root,
+:root[data-theme="dark"] {
   color-scheme: dark;
+  background: var(--bg);
+  color: var(--ink);
   --page: #111513;
   --bg: #111513;
   --bg-raised: #171c19;
@@ -839,21 +842,40 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .scene-3d-vignette { background: transparent; }
 .login-art { background: #eef1ed; }
 .login-art-shade { background: linear-gradient(180deg, transparent 45%, rgba(255, 255, 255, 0.12)); }
-.login-art-copy { color: var(--scene-ink); text-shadow: 0 1px 1px rgba(255, 255, 255, 0.9); }
-.login-art-copy h2 { color: var(--scene-ink); }
-.login-art-copy p { color: var(--scene-muted); }
+/* A local glass panel keeps the copy readable over the bright villa canvas. */
+.login-art-copy {
+  padding: 16px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+  background: rgba(17, 21, 19, 0.72);
+  color: #f5f7f1;
+  text-shadow: none;
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+}
+.login-art-copy h2 { color: #fff; }
+.login-art-copy p { color: #d1d8d2; }
+.login-art-kicker, .login-art-kicker > span { color: #F5C542; }
+.login-art-kicker > span { background: #F5C542; }
+.login-art-badges span {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(20, 31, 24, 0.68);
+  color: #e1e9e1;
+  text-shadow: none;
+}
+.login-art-badges svg { color: #F5C542; }
 
-/* Keep the mobile login copy legible without a dark overlay or overflow. */
+/* Keep the mobile login copy inside its glass panel without overflow. */
 @media (max-width: 860px) {
   .login-art-copy {
     right: 20px;
     padding: 12px;
-    border: 1px solid var(--scene-line);
+    border-color: rgba(255, 255, 255, 0.22);
     border-radius: 10px;
-    background: var(--scene-glass);
-    box-shadow: inset 0 1px 0 var(--frosted-highlight);
-    backdrop-filter: var(--scene-filter);
-    -webkit-backdrop-filter: var(--scene-filter);
+    background: rgba(17, 21, 19, 0.72);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(22px) saturate(150%);
+    -webkit-backdrop-filter: blur(22px) saturate(150%);
   }
 }
 
@@ -1010,4 +1032,20 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* Theme switch: one compact action shared by desktop, mobile and login. */
+.login-page { position: relative; }
+.theme-toggle { flex: 0 0 auto; width: 36px; height: 36px; }
+.theme-toggle svg { transition: transform 180ms ease; }
+.theme-toggle:hover svg { transform: rotate(20deg); }
+.login-theme-toggle { position: absolute; z-index: 20; top: 20px; right: 20px; }
+
+@media (max-width: 700px) {
+  .desktop-theme-toggle { display: grid; }
+  .login-theme-toggle { top: 20px; right: 20px; }
+}
+
+@media (max-width: 420px) {
+  .login-theme-toggle { top: 18px; right: 18px; }
 }
