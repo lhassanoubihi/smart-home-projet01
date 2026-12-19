@@ -488,7 +488,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .climate-status { display: inline-flex; align-items: center; gap: 6px; color: var(--faint); font-size: 9px; }
 .climate-status > span { background: var(--green); }
 .climate-body { display: flex; align-items: center; justify-content: space-around; gap: 12px; padding: 17px 2px 11px; }
-.climate-dial { display: grid; flex: 0 0 auto; width: 124px; height: 124px; place-items: center; border-radius: 50%; background: conic-gradient(from 220deg, var(--amber) 0deg, rgba(232, 185, 111, 0.35) var(--dial-fill), rgba(255, 255, 255, 0.08) var(--dial-fill), rgba(255, 255, 255, 0.08) 300deg, transparent 300deg); }
+.climate-dial { display: grid; flex: 0 0 auto; position: relative; width: 124px; height: 124px; place-items: center; border-radius: 50%; background: none; }
 .dial-inner { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 106px; height: 106px; border: 1px solid var(--line); border-radius: 50%; background: rgba(23, 28, 25, 0.82); color: var(--amber); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07); backdrop-filter: blur(20px) saturate(160%); }
 .dial-inner strong { margin-top: 3px; color: var(--ink); font-size: 29px; font-weight: 500; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
 .dial-inner strong small { margin-left: 1px; font-size: 15px; }
@@ -696,7 +696,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .room-segments button,
 .plan-control > b,
 .walk-touch-pad button {
-  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.95), 0 0 3px rgba(255, 255, 255, 0.55);
+  text-shadow: none;
 }
 .scene-experience-toggle button,
 .scene-camera-bar button,
@@ -730,7 +730,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
   border-color: rgba(245, 197, 66, 0.55);
   background: var(--scene-active);
   color: var(--scene-active-ink);
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  text-shadow: none;
 }
 .plan-control.active > svg, .plan-control.active > b { color: var(--scene-active-ink); }
 .plan-control.selected { border-color: rgba(245, 197, 66, 0.45); }
@@ -803,7 +803,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .api-warning { border-color: var(--frosted-line); background: rgba(255, 255, 255, 0.08); }
 .api-warning button { color: var(--ink); }
 .climate-dial {
-  background: conic-gradient(from 220deg, rgba(255, 255, 255, 0.65) 0deg, rgba(255, 255, 255, 0.28) var(--dial-fill), rgba(255, 255, 255, 0.08) var(--dial-fill), rgba(255, 255, 255, 0.08) 300deg, transparent 300deg);
+  background: none;
 }
 .dial-inner {
   border-color: var(--frosted-line);
@@ -838,7 +838,8 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .login-art-badges svg { color: var(--scene-muted); }
 
 /* Remove dark veils above the villas; no geometry is changed. */
-.scene-viewport, .scene-3d-panel { background: #eef1ed; }
+:root[data-theme="light"] .scene-viewport,
+:root[data-theme="light"] .scene-3d-panel { background: #eef1ed; }
 .scene-3d-vignette { background: transparent; }
 .login-art { background: #eef1ed; }
 .login-art-shade { background: linear-gradient(180deg, transparent 45%, rgba(255, 255, 255, 0.12)); }
@@ -1048,4 +1049,67 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 
 @media (max-width: 420px) {
   .login-theme-toggle { top: 18px; right: 18px; }
+}
+
+/* Energy profiles and the SVG temperature gauge. */
+.energy-subheading, .consumption-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.energy-subheading { margin: 3px 0 0; }
+.energy-subheading h3, .consumption-heading h3 { margin: 0; color: var(--ink); font-size: 13px; font-weight: 550; letter-spacing: -0.2px; }
+.energy-source-pill { display: inline-flex; flex: 0 0 auto; align-items: center; min-height: 22px; padding: 4px 7px; border: 1px solid var(--line); border-radius: 999px; font-size: 8px; font-weight: 600; letter-spacing: 0.35px; white-space: nowrap; }
+.energy-source-pill.estimated { border-color: rgba(232, 185, 111, 0.28); background: rgba(232, 185, 111, 0.10); color: var(--amber); }
+.energy-source-pill.measured { border-color: rgba(155, 189, 168, 0.28); background: rgba(155, 189, 168, 0.08); color: var(--green); }
+.energy-source-pill.unavailable { color: var(--faint); background: rgba(255, 255, 255, 0.04); }
+.energy-period-control { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 15px 0 0; }
+.energy-period-label { color: var(--muted); font-size: 10px; }
+.energy-period-selector { display: inline-flex; flex: 0 0 auto; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: rgba(255, 255, 255, 0.06); }
+.energy-period-selector button { min-width: 50px; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 10px; font-weight: 500; cursor: pointer; }
+.energy-period-selector button:hover { color: var(--ink); background: rgba(255, 255, 255, 0.08); }
+.energy-period-selector button.selected { background: var(--frosted-accent); color: var(--amber-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24); }
+.consumption-estimate { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.consumption-heading { margin-bottom: 12px; }
+.consumption-hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, 0.04); }
+.consumption-hero > div { display: grid; gap: 5px; }
+.consumption-hero span { color: var(--muted); font-size: 10px; }
+.consumption-hero strong { color: var(--ink); font-size: 28px; font-weight: 500; letter-spacing: -0.8px; font-variant-numeric: tabular-nums; }
+.consumption-hero strong small, .energy-stats strong small { font-size: 11px; font-weight: 400; letter-spacing: 0; }
+.consumption-hero-icon { display: grid; flex: 0 0 auto; width: 42px; height: 42px; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: rgba(232, 185, 111, 0.1); color: var(--amber); }
+.consumption-stats { margin: 12px 0; }
+.consumption-stats .energy-source-value { font-size: 11px; letter-spacing: 0.25px; }
+.energy-profile-unavailable { margin: 8px 0; padding: 12px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.consumption-chart .energy-day { font-size: 9px; }
+
+/* A real SVG ring avoids conic-gradient seams and transparent cone artifacts. */
+.dial-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.dial-track, .dial-progress { fill: none; stroke-width: 7; }
+.dial-track { stroke: rgba(255, 255, 255, 0.12); }
+.dial-progress { stroke: var(--amber); stroke-linecap: round; }
+.dial-inner { position: relative; z-index: 1; width: 100px; height: 100px; background: rgba(23, 28, 25, 0.96); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07); }
+.dial-inner > span { color: var(--ink); font-weight: 600; }
+.climate-meta span { color: var(--muted); font-weight: 600; }
+
+/* One crisp text layer and a restrained glass surface for the camera bar. */
+.scene-camera-bar { gap: 3px; background: var(--scene-glass); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08), inset 0 1px 0 var(--frosted-highlight); backdrop-filter: blur(14px) saturate(135%); -webkit-backdrop-filter: blur(14px) saturate(135%); }
+.scene-camera-bar, .scene-camera-bar *, .scene-camera-bar button.selected { text-shadow: none; }
+.scene-camera-bar button { font-weight: 500; }
+.scene-camera-bar button.selected { border-color: rgba(245, 197, 66, 0.48); background: var(--scene-active); color: var(--scene-active-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20); }
+
+/* Dark mode gets a quiet dark glass bar rather than low-contrast light text. */
+:root[data-theme="dark"] .scene-camera-bar {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(17, 23, 20, 0.80);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+:root[data-theme="dark"] .scene-camera-bar button { color: #c3ccc5; }
+:root[data-theme="dark"] .scene-camera-bar button:hover { color: #fff; background: rgba(255, 255, 255, 0.10); }
+:root[data-theme="dark"] .scene-camera-bar button.selected { border-color: #f5c542; background: var(--amber); color: #21180c; }
+
+@media (max-width: 700px) {
+  .scene-camera-bar button { padding: 7px 7px; font-size: 9px; }
+  .energy-period-control { align-items: flex-start; flex-direction: column; gap: 7px; }
+  .energy-period-selector { width: 100%; }
+  .energy-period-selector button { flex: 1 1 0; min-width: 0; }
+  .energy-subheading, .consumption-heading { align-items: flex-start; }
+  .energy-source-pill { font-size: 7px; }
+  .consumption-hero { padding: 13px; }
+  .consumption-hero strong { font-size: 25px; }
 }

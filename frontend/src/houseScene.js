@@ -1142,6 +1142,9 @@ export function createHouseScene() {
     fill,
     dayBackground: new Color("#dce7e1"),
     nightBackground: new Color("#14232d"),
+    lightBackground: new Color("#4e5236"),
+    darkDayBackground: new Color("#26331f"),
+    darkNightBackground: new Color("#111a18"),
   };
   scene.background = environment.dayBackground.clone();
   scene.fog = new Fog(environment.dayBackground, 38, 95);

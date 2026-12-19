@@ -2,7 +2,7 @@
  * Light mode — architectural sage/ivory palette recovered from commit a3eea3d
  * (the stylesheet used before the dark glass rewrite). Only visual declarations
  * are recovered here; the current responsive layout and interactions stay intact.
- * Dark mode remains the default in theme.css.
+ * Light is the first-visit fallback; a saved dark preference still wins.
  */
 
 :root[data-theme="light"] {
@@ -933,7 +933,7 @@
 
 :root[data-theme="light"] .climate-dial {
   border-radius: 50%;
-  background: conic-gradient(from 220deg, #ffb34e 0deg, #ff9500 var(--dial-fill), #e9e9ed var(--dial-fill), #e9e9ed 300deg, transparent 300deg);
+  background: none;
 }
 
 :root[data-theme="light"] .dial-inner {
@@ -1538,4 +1538,309 @@
   background: rgba(31, 33, 38, 0.05);
   color: var(--muted);
   box-shadow: none;
+}
+
+/* Final light-mode contrast and profile refinements. */
+:root[data-theme="light"] .energy-period-selector {
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.66);
+}
+
+:root[data-theme="light"] .energy-period-selector button {
+  color: var(--muted);
+}
+
+:root[data-theme="light"] .energy-period-selector button:hover {
+  color: var(--ink);
+  background: rgba(31, 33, 38, 0.06);
+}
+
+:root[data-theme="light"] .energy-period-selector button.selected {
+  background: var(--frosted-accent);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+:root[data-theme="light"] .energy-source-pill.estimated {
+  border-color: #ead4ae;
+  background: #fff7e9;
+  color: #8b5500;
+}
+
+:root[data-theme="light"] .energy-source-pill.measured {
+  border-color: #c9e2d2;
+  background: #f0f8f2;
+  color: #247148;
+}
+
+:root[data-theme="light"] .energy-source-pill.unavailable {
+  border-color: var(--line);
+  background: #f1f1f3;
+  color: #74767c;
+}
+
+:root[data-theme="light"] .consumption-hero {
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.66);
+}
+
+:root[data-theme="light"] .consumption-hero strong,
+:root[data-theme="light"] .energy-subheading h3,
+:root[data-theme="light"] .consumption-heading h3 {
+  color: var(--ink);
+}
+
+:root[data-theme="light"] .consumption-hero-icon {
+  border-color: #f0dfc2;
+  background: #fff3dc;
+  color: #a86100;
+}
+
+:root[data-theme="light"] .energy-profile-unavailable {
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+:root[data-theme="light"] .dial-track {
+  stroke: #e4e5e8;
+}
+
+:root[data-theme="light"] .dial-progress {
+  stroke: #d98100;
+}
+
+:root[data-theme="light"] .dial-inner {
+  border-color: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.03);
+}
+
+:root[data-theme="light"] .dial-inner > span,
+:root[data-theme="light"] .climate-meta span {
+  color: #4f5257;
+}
+
+:root[data-theme="light"] .scene-camera-bar,
+:root[data-theme="light"] .scene-experience-toggle,
+:root[data-theme="light"] .scene-quick-controls,
+:root[data-theme="light"] .scene-roof-control {
+  border-color: rgba(31, 33, 38, 0.16);
+  background: rgba(255, 255, 255, 0.84);
+  box-shadow: 0 2px 8px rgba(31, 33, 38, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.90);
+  text-shadow: none;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+:root[data-theme="light"] .scene-camera-bar,
+:root[data-theme="light"] .scene-camera-bar *,
+:root[data-theme="light"] .scene-camera-bar button.selected,
+:root[data-theme="light"] .scene-roof-control,
+:root[data-theme="light"] .scene-quick-controls button {
+  text-shadow: none;
+}
+
+:root[data-theme="light"] .scene-camera-bar button,
+:root[data-theme="light"] .scene-roof-control,
+:root[data-theme="light"] .scene-quick-controls button {
+  color: #465054;
+}
+
+:root[data-theme="light"] .scene-camera-bar button:hover,
+:root[data-theme="light"] .scene-roof-control:hover,
+:root[data-theme="light"] .scene-quick-controls button:hover {
+  color: #252b2e;
+  background: rgba(31, 33, 38, 0.07);
+}
+
+:root[data-theme="light"] .scene-camera-bar button.selected,
+:root[data-theme="light"] .scene-roof-control.removed,
+:root[data-theme="light"] .scene-quick-controls button.active {
+  border-color: #d99a22;
+  background: #f5c542;
+  color: #21180c;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  text-shadow: none;
+}
+
+/* Reference hybrid theme: light cards, dark dock and olive 3D viewport. */
+:root[data-theme="light"] {
+  --scene-glass: rgba(27, 34, 28, 0.88);
+  --scene-line: rgba(255, 255, 255, 0.18);
+  --scene-ink: #f1f4ed;
+  --scene-muted: #c3cdc3;
+  --scene-accent: #f5c542;
+  --scene-active: #f5c542;
+  --scene-active-ink: #21180c;
+  --scene-filter: blur(14px) saturate(135%);
+  --viewport-bg: #4e5236;
+  --dock-bg: rgba(55, 62, 57, 0.96);
+  --dock-ink: #d5ddd5;
+}
+
+:root[data-theme="dark"] {
+  --scene-glass: rgba(20, 28, 23, 0.90);
+  --scene-line: rgba(255, 255, 255, 0.16);
+  --scene-ink: #f1f4ed;
+  --scene-muted: #bdc8bd;
+  --scene-accent: #f5c542;
+  --scene-active: #f5c542;
+  --scene-active-ink: #21180c;
+  --scene-filter: blur(14px) saturate(135%);
+  --viewport-bg: #111a18;
+  --dock-bg: rgba(38, 45, 40, 0.96);
+  --dock-ink: #d5ddd5;
+}
+
+:root[data-theme] .scene-viewport,
+:root[data-theme] .scene-3d-panel {
+  background: var(--viewport-bg);
+}
+
+:root[data-theme] .scene-3d-vignette {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.08), transparent 35%, rgba(0, 0, 0, 0.18));
+}
+
+:root[data-theme] .dock {
+  border-color: rgba(255, 255, 255, 0.12);
+  border-radius: 24px;
+  background: var(--dock-bg);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+:root[data-theme] .dock-link,
+:root[data-theme] .dock-icon,
+:root[data-theme] .dock-profile,
+:root[data-theme] .profile-button {
+  color: var(--dock-ink);
+}
+
+:root[data-theme] .dock-brand .brand-mark {
+  background: rgba(255, 255, 255, 0.10);
+  color: var(--dock-ink);
+  box-shadow: none;
+}
+
+:root[data-theme] .dock-link:hover,
+:root[data-theme] .dock-icon:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.10);
+}
+
+:root[data-theme] .dock-link.active,
+:root[data-theme] .dock-icon.active {
+  border-color: rgba(245, 197, 66, 0.55);
+  background: #f5c542;
+  color: #21180c;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30);
+}
+
+:root[data-theme] .dock-profile,
+:root[data-theme] .profile-button {
+  background: rgba(255, 255, 255, 0.12);
+  color: #f1f4ed;
+}
+
+:root[data-theme] .scene-3d-sensors > span,
+:root[data-theme] .scene-experience-toggle,
+:root[data-theme] .scene-camera-bar,
+:root[data-theme] .scene-quick-controls,
+:root[data-theme] .scene-roof-control,
+:root[data-theme] .scene-3d-loading,
+:root[data-theme] .scene-3d-error,
+:root[data-theme] .walk-start-card,
+:root[data-theme] .walk-instructions,
+:root[data-theme] .walk-touch-pad,
+:root[data-theme] .scene-3d-hint,
+:root[data-theme] .room-segments,
+:root[data-theme] .plan-control {
+  border-color: var(--scene-line);
+  background: var(--scene-glass);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  color: var(--scene-ink);
+  text-shadow: none;
+  backdrop-filter: var(--scene-filter);
+  -webkit-backdrop-filter: var(--scene-filter);
+}
+
+:root[data-theme] .scene-3d-sensors > span,
+:root[data-theme] .scene-3d-sensors strong,
+:root[data-theme] .scene-experience-toggle button,
+:root[data-theme] .scene-camera-bar button,
+:root[data-theme] .scene-quick-controls button,
+:root[data-theme] .scene-roof-control,
+:root[data-theme] .walk-start-card > span,
+:root[data-theme] .walk-start-card > strong,
+:root[data-theme] .walk-start-card p,
+:root[data-theme] .walk-instructions,
+:root[data-theme] .scene-3d-hint strong,
+:root[data-theme] .scene-3d-hint > div > span,
+:root[data-theme] .room-segments button,
+:root[data-theme] .plan-control > b,
+:root[data-theme] .walk-touch-pad button {
+  color: var(--scene-muted);
+  text-shadow: none;
+}
+
+:root[data-theme] .scene-3d-sensors strong,
+:root[data-theme] .scene-roof-control,
+:root[data-theme] .scene-3d-hint strong,
+:root[data-theme] .walk-start-card > strong,
+:root[data-theme] .plan-control > span {
+  color: var(--scene-ink);
+}
+
+:root[data-theme] .scene-3d-sensors > span:first-child svg {
+  color: #f5c542;
+}
+
+:root[data-theme] .scene-3d-sensors > span:nth-child(2) svg {
+  color: #8bb8d8;
+}
+
+:root[data-theme] .scene-3d-sensors > span:last-child svg,
+:root[data-theme] .scene-3d-sensors > span.air-sensor svg {
+  color: #8fc7a5;
+}
+
+:root[data-theme] .scene-experience-toggle button:hover,
+:root[data-theme] .scene-camera-bar button:hover,
+:root[data-theme] .scene-quick-controls button:hover,
+:root[data-theme] .scene-roof-control:hover,
+:root[data-theme] .room-segments button:hover,
+:root[data-theme] .plan-control:hover {
+  color: var(--scene-ink);
+  background: rgba(255, 255, 255, 0.10);
+  text-shadow: none;
+}
+
+:root[data-theme] .scene-experience-toggle button.selected,
+:root[data-theme] .scene-camera-bar button.selected,
+:root[data-theme] .scene-quick-controls button.active,
+:root[data-theme] .scene-roof-control.removed,
+:root[data-theme] .room-segments button.selected,
+:root[data-theme] .plan-control.active {
+  border-color: rgba(245, 197, 66, 0.60);
+  background: var(--scene-active);
+  color: var(--scene-active-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  text-shadow: none;
+}
+
+:root[data-theme] .plan-control.active > svg,
+:root[data-theme] .plan-control.active > b {
+  color: var(--scene-active-ink);
+}
+
+@media (min-width: 861px) {
+  :root[data-theme] .scene-camera-bar {
+    top: 14px;
+    right: 166px;
+    bottom: auto;
+    left: 170px;
+  }
+
+  :root[data-theme] .scene-3d-hint {
+    display: flex;
+  }
 }

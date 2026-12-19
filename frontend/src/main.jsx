@@ -41,6 +41,7 @@ import FloorPlan from "./FloorPlan";
 import HistoryCard from "./HistoryCard";
 import BadgesCard from "./BadgesCard";
 import { apiRequest } from "./api";
+import { getConsumptionPeriod } from "./energy.js";
 import {
   advanceDemoSnapshot,
   applyDemoCommand,
@@ -133,9 +134,9 @@ function getInitialTheme() {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
     if (saved === "light" || saved === "dark") return saved;
   } catch {
-    // Storage can be unavailable in private browsing; dark remains the fallback.
+    // Storage can be unavailable in private browsing; light remains the fallback.
   }
-  return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  return "light";
 }
 
 function syncTheme(theme) {
@@ -165,6 +166,98 @@ function energyNumber(value, digits = 2) {
   if (value === null || value === undefined || value === "") return "—";
   const number = Number(value);
   return Number.isFinite(number) ? number.toFixed(digits) : "—";
+}
+
+const ENERGY_PERIODS = [
+  { id: "day", label: "Jour", profileLabel: "horaire", averageLabel: "Moyenne horaire" },
+  { id: "month", label: "Mois", profileLabel: "quotidien", averageLabel: "Moyenne quotidienne" },
+  { id: "year", label: "Année", profileLabel: "mensuel", averageLabel: "Moyenne mensuelle" },
+];
+
+function ConsumptionPanel({ consumption, period, onPeriodChange, demo }) {
+  const view = getConsumptionPeriod(consumption, period);
+  const periodInfo = ENERGY_PERIODS.find((item) => item.id === period) || ENERGY_PERIODS[0];
+  const hasProfile = view.points.length > 0;
+  const average = hasProfile && view.totalKwh !== null ? view.totalKwh / view.points.length : null;
+  const status = !view.available
+    ? "INDISPONIBLE"
+    : view.simulated ? demo ? "SIMULÉE · DÉMO" : "ESTIMATION API" : "MESURE API";
+  const sourceCaption = view.simulated
+    ? demo
+      ? "Consommation simulée localement · non mesurée."
+      : "Estimation de consommation renvoyée par l’API · non mesurée."
+    : "Consommation réelle fournie par l’API.";
+  const currentLabel = period === "day" ? "Puissance de l’heure" : period === "month" ? "Jours du profil" : "Mois du profil";
+  const unavailableTitle = consumption?.available
+    ? `Profil ${periodInfo.profileLabel} indisponible`
+    : "Consommation électrique indisponible";
+  const unavailableText = consumption?.available
+    ? "L’API ne fournit pas de profil ou de total exploitable pour cette période. Aucune valeur n’est déduite des capteurs."
+    : demo
+      ? "Le profil de consommation simulé n’est pas disponible."
+      : "Aucun compteur de consommation n’est fourni par l’API. Les valeurs restent indisponibles.";
+
+  return (
+    <div className="consumption-estimate">
+      <div className="energy-period-control">
+        <span className="energy-period-label">Période de consommation</span>
+        <div className="energy-period-selector" role="group" aria-label="Période de consommation">
+          {ENERGY_PERIODS.map((item) => (
+            <button
+              type="button"
+              key={item.id}
+              data-period={item.id}
+              className={period === item.id ? "selected" : ""}
+              aria-pressed={period === item.id}
+              onClick={() => onPeriodChange(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="consumption-heading">
+        <div><p className="eyebrow">CONSOMMATION ÉLECTRIQUE</p><h3>Usage de la maison</h3></div>
+        <span className={`energy-source-pill ${view.available ? view.simulated ? "estimated" : "measured" : "unavailable"}`}>{status}</span>
+      </div>
+
+      {view.available ? (
+        <div className="consumption-data">
+          <div className="consumption-hero">
+            <div><span>Total {periodInfo.label.toLowerCase()} · {view.simulated ? "simulé" : "mesuré"}</span><strong>{energyNumber(view.totalKwh)} <small>kWh</small></strong></div>
+            <span className="consumption-hero-icon"><Zap size={23} /></span>
+          </div>
+          <div className="energy-stats consumption-stats">
+            <div><span>{periodInfo.averageLabel}</span><strong>{average === null ? "—" : energyNumber(average)} <small>kWh</small></strong></div>
+            <div>
+              <span>{currentLabel}</span>
+              <strong>{period === "day"
+                ? view.currentPowerKw === null ? "—" : <>{energyNumber(view.currentPowerKw)} <small>kW</small></>
+                : hasProfile ? `${view.points.length} ${period === "month" ? "jours" : "mois"}` : "—"}</strong>
+            </div>
+            <div><span>Source</span><strong className="energy-source-value">{view.simulated ? demo ? "DÉMO" : "API ESTIMÉE" : "API"}</strong></div>
+          </div>
+          {hasProfile ? (
+            <EnergyChart
+              points={view.points}
+              period={period}
+              currentIndex={view.currentIndex}
+              kind="consumption"
+              simulated={view.simulated}
+              demo={demo}
+            />
+          ) : <p className="energy-profile-unavailable">Profil {periodInfo.profileLabel} indisponible · total API uniquement.</p>}
+          <p className="energy-caption">{sourceCaption}{!hasProfile ? " Le total est la seule valeur fournie." : ""}</p>
+        </div>
+      ) : (
+        <div className="energy-empty consumption-empty">
+          <span className="energy-empty-icon"><Zap size={25} /></span>
+          <div><strong>{unavailableTitle}</strong><p>{unavailableText}</p><span className="energy-honesty"><ShieldCheck size={13} /> Aucune consommation inventée.</span></div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function formatTime(value) {
@@ -216,6 +309,7 @@ function App() {
   const [history, setHistory] = useState([]);
   const [events, setEvents] = useState([]);
   const [energy, setEnergy] = useState(null);
+  const [energyPeriod, setEnergyPeriod] = useState("day");
   const [selected, setSelected] = useState("led");
   const [selectedRoom, setSelectedRoom] = useState("salon");
   const [sceneView, setSceneView] = useState("3d");
@@ -407,6 +501,16 @@ function App() {
   }, []);
 
   const measurements = latest?.measurements || {};
+  // Only the demo snapshot creates a local consumption profile. In connected
+  // mode this is exclusively an optional value returned by the API.
+  const consumptionSource = session?.demo
+    ? latest?.consumption || energy?.consumption || null
+    : energy?.consumption || latest?.consumption || null;
+  const hasEnergyData = Boolean(energy?.available || consumptionSource?.available);
+  const energyIsSimulated = session?.demo || energy?.simulated === true || consumptionSource?.simulated === true;
+  const energyBadge = session?.demo
+    ? energy?.available ? "ESTIMÉ · DÉMO" : consumptionSource?.available ? "CONSOMMATION · DÉMO" : "INDISPONIBLE"
+    : hasEnergyData ? energyIsSimulated ? "ESTIMATION API" : "MESURE API" : "INDISPONIBLE";
   const device = latest?.device || {};
   const deviceState = device.state || {};
   const actualActuators = deviceState.actuators || {};
@@ -473,6 +577,9 @@ function App() {
   const comfortLabel = temperatureValue == null
     ? "En attente"
     : temperatureValue >= 28 ? "Plutôt chaud" : temperatureValue <= 18 ? "Plutôt frais" : "Confortable";
+  const dialProgress = temperatureValue == null
+    ? 0
+    : Math.max(0, Math.min(1, (temperatureValue - 10) / 30)) * 300;
 
   function focusRoom(roomId) {
     setSelectedRoom(roomId);
@@ -703,6 +810,7 @@ function App() {
             <HouseScene3D
               deviceState={DEMO_PREVIEW_STATE}
               measurements={PREVIEW_MEASUREMENTS}
+              theme={theme}
               presentation
               onShowPlan={enterDemo}
             />
@@ -873,6 +981,7 @@ function App() {
                       <HouseScene3D
                         deviceState={sceneDeviceState}
                         optimisticActuators={sceneActuatorOverrides}
+                        theme={theme}
                         measurements={measurements}
                         allowedActuators={allowedActuators}
                         commandBusy={commandBusy}
@@ -963,13 +1072,17 @@ function App() {
 
             <section className="energy-card glass-card" id="energy">
               <div className="energy-heading">
-                <div className="energy-title"><span className="energy-icon"><Sun size={17} /></span><div><p className="eyebrow">PRODUCTION SOLAIRE</p><h2>Énergie du toit</h2></div></div>
-                <span className={energy?.available ? "live-pill" : "unavailable-pill"}>{energy?.available ? energy.simulated ? "ESTIMÉ · DÉMO" : "MESURE API" : "INDISPONIBLE"}</span>
+                <div className="energy-title"><span className="energy-icon"><Sun size={17} /></span><div><p className="eyebrow">PRODUCTION & CONSOMMATION</p><h2>Énergie de la maison</h2></div></div>
+                <span className={hasEnergyData ? "live-pill" : "unavailable-pill"}>{energyBadge}</span>
               </div>
               {energy?.available ? (
                 <div className="solar-estimate">
+                  <div className="energy-subheading">
+                    <div><p className="eyebrow">PRODUCTION SOLAIRE</p><h3>{energy.simulated ? "Estimation du toit" : "Production du toit"}</h3></div>
+                    <span className={`energy-source-pill ${energy.simulated ? "estimated" : "measured"}`}>{energy.simulated ? "ESTIMATION SIMULÉE" : "MESURE API"}</span>
+                  </div>
                   <div className="solar-hero">
-                    <div><span>Estimation journalière</span><strong>{energyNumber(energy.daily ?? energy.today)} <small>kWh</small></strong></div>
+                    <div><span>{energy.simulated ? "Estimation journalière" : "Production journalière"}</span><strong>{energyNumber(energy.daily ?? energy.today)} <small>kWh</small></strong></div>
                     <span className="solar-hero-icon"><Sun size={25} /></span>
                   </div>
                   <div className="energy-stats">
@@ -1003,6 +1116,12 @@ function App() {
                   <div><strong>Production solaire indisponible</strong><p>En mode connecté, seule une mesure de production fournie par l’API serait affichée. Le capteur LDR ne suffit pas à calculer une énergie.</p><span className="energy-honesty"><ShieldCheck size={13} /> Aucune estimation inventée.</span></div>
                 </div>
               )}
+              <ConsumptionPanel
+                consumption={consumptionSource}
+                period={energyPeriod}
+                onPeriodChange={setEnergyPeriod}
+                demo={session.demo}
+              />
             </section>
 
           </div>
@@ -1011,7 +1130,11 @@ function App() {
             <section className="climate-card glass-card">
               <div className="widget-heading"><div><p className="eyebrow">CONFORT</p><h2>Température</h2></div><span className="climate-status"><span /> {session.demo ? "Simulation" : device.online ? "En direct" : "Hors ligne"}</span></div>
               <div className="climate-body">
-                <div className="climate-dial" style={{ "--dial-fill": temperatureValue == null ? "0deg" : `${Math.max(0, Math.min(1, (temperatureValue - 10) / 30)) * 300}deg` }}>
+                <div className="climate-dial" data-dial-progress={dialProgress.toFixed(2)}>
+                  <svg className="dial-ring" viewBox="0 0 124 124" aria-hidden="true">
+                    <circle className="dial-track" cx="62" cy="62" r="55" pathLength="300" transform="rotate(135 62 62)" />
+                    {dialProgress > 0 && <circle className="dial-progress" cx="62" cy="62" r="55" pathLength="300" strokeDasharray={`${dialProgress} 300`} transform="rotate(135 62 62)" />}
+                  </svg>
                   <div className="dial-inner"><Thermometer size={18} strokeWidth={1.5} /><strong>{temperatureValue == null ? "—" : temperatureValue.toFixed(1)}<small>{temperatureValue == null ? "" : "°"}</small></strong><span>{comfortLabel}</span></div>
                 </div>
                 <div className="climate-meta"><span>Humidité</span><strong>{formatValue(measurements.humidity?.value, measurements.humidity?.unit || "%")}</strong><span>Luminosité</span><strong>{formatValue(measurements.light?.value, measurements.light?.unit || "lux")}</strong></div>
