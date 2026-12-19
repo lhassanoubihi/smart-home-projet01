@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useStat
 import { createRoot } from "react-dom/client";
 import {
   Activity,
+  Bath,
   BellRing,
   Box,
   ChartNoAxesColumnIncreasing,
@@ -19,12 +20,15 @@ import {
   Lightbulb,
   RefreshCw,
   ShieldCheck,
+  Sofa,
   Sparkles,
   Sun,
   Thermometer,
+  Utensils,
   UserRound,
   Wifi,
   WifiOff,
+  Waves,
   Wind,
   X,
   Zap,
@@ -48,10 +52,15 @@ import "./theme.css";
 const HouseScene3D = lazy(() => import("./HouseScene3D"));
 
 const ROOMS = [
-  { id: "salon", label: "Salon" },
-  { id: "cuisine", label: "Cuisine" },
-  { id: "salleDeBain", label: "Salle de bain" },
-  { id: "entree", label: "Entrée" },
+  { id: "salon", label: "Salon", Icon: Sofa },
+  { id: "cuisine", label: "Cuisine", Icon: Utensils },
+  { id: "salleDeBain", label: "Salle de bain", Icon: Bath },
+  { id: "entree", label: "Entrée", Icon: DoorOpen },
+];
+
+const AREA_NAV = [
+  ...ROOMS,
+  { id: "piscine", label: "Piscine", Icon: Waves },
 ];
 
 const SENSORS = [
@@ -79,7 +88,7 @@ const MODEL_NAMES = {
   gradient_boosting: "Gradient Boosting",
 };
 
-const NAV_SECTION_IDS = ["overview", "climate", "devices", "energy", "activity"];
+const NAV_SECTION_IDS = ["overview", "climate", "devices", "energy", "activity", ...AREA_NAV.map((area) => area.id)];
 const PREVIEW_MEASUREMENTS = {
   temperature: { value: 23.4, unit: "°C" },
   humidity: { value: 47, unit: "%" },
@@ -154,6 +163,8 @@ function App() {
   const [selectedRoom, setSelectedRoom] = useState("salon");
   const [sceneView, setSceneView] = useState("3d");
   const [roomFocusSignal, setRoomFocusSignal] = useState(0);
+  const [sceneFocusSignal, setSceneFocusSignal] = useState(0);
+  const [sceneFocusArea, setSceneFocusArea] = useState("overview");
   const [commandBusy, setCommandBusy] = useState("");
   const [sceneActuatorOverrides, setSceneActuatorOverrides] = useState({});
   const [modePreview, setModePreview] = useState(null);
@@ -265,15 +276,36 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  useEffect(() => {
-    const updateActiveSection = () => {
-      const section = window.location.hash.slice(1);
-      setActiveSection(NAV_SECTION_IDS.includes(section) ? section : "overview");
-    };
-    updateActiveSection();
-    window.addEventListener("hashchange", updateActiveSection);
-    return () => window.removeEventListener("hashchange", updateActiveSection);
+  const navigateTo = useCallback((destination, updateHash = true) => {
+    const requested = destination || window.location.hash.slice(1) || "overview";
+    const id = NAV_SECTION_IDS.includes(requested) ? requested : "overview";
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setActiveSection(id);
+    if (id === "overview" || AREA_NAV.some((area) => area.id === id)) {
+      setSceneView("3d");
+      setSelectedRoom(id === "piscine" ? "overview" : id === "overview" ? "salon" : id);
+      setRoomFocusSignal((value) => value + 1);
+      setSceneFocusArea(id);
+      setSceneFocusSignal((value) => value + 1);
+      document.getElementById("house-view")?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    } else {
+      document.getElementById(id)?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    }
+    if (updateHash && window.location.hash !== `#${id}`) {
+      window.history.pushState(null, "", `#${id}`);
+    }
   }, []);
+
+  useEffect(() => {
+    const onLocation = () => navigateTo(window.location.hash.slice(1) || "overview", false);
+    onLocation();
+    window.addEventListener("hashchange", onLocation);
+    window.addEventListener("popstate", onLocation);
+    return () => {
+      window.removeEventListener("hashchange", onLocation);
+      window.removeEventListener("popstate", onLocation);
+    };
+  }, [navigateTo, session]);
 
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches
@@ -675,12 +707,17 @@ function App() {
     <div className="app-shell">
       <aside className="dock" aria-label="Navigation principale">
         <a className="dock-brand" href="#overview" aria-label="maison."><BrandMark /></a>
-        <nav className="dock-nav">
-          <DockLink href="#overview" label="Maison" active={activeSection === "overview"} onClick={() => setActiveSection("overview")}><House /></DockLink>
-          <DockLink href="#climate" label="Climat" active={activeSection === "climate"} onClick={() => setActiveSection("climate")}><Thermometer /></DockLink>
-          <DockLink href="#devices" label="Appareils" active={activeSection === "devices"} onClick={() => setActiveSection("devices")}><LayoutDashboard /></DockLink>
-          <DockLink href="#energy" label="Énergie" active={activeSection === "energy"} onClick={() => setActiveSection("energy")}><ChartNoAxesColumnIncreasing /></DockLink>
-          <DockLink href="#activity" label="Activité" active={activeSection === "activity"} onClick={() => setActiveSection("activity")}><Activity /></DockLink>
+        <nav className="dock-nav" aria-label="Maison, pièces et fonctions">
+          <DockLink href="#overview" label="Vue globale" active={activeSection === "overview"} onClick={(event) => { event.preventDefault(); navigateTo("overview"); }}><House /></DockLink>
+          <div className="dock-nav-divider" aria-hidden="true" />
+          {AREA_NAV.map(({ id, label, Icon }) => (
+            <DockLink key={id} href={`#${id}`} label={label} active={activeSection === id} onClick={(event) => { event.preventDefault(); navigateTo(id); }}><Icon /></DockLink>
+          ))}
+          <div className="dock-nav-divider" aria-hidden="true" />
+          <DockLink href="#climate" label="Climat" active={activeSection === "climate"} onClick={(event) => { event.preventDefault(); navigateTo("climate"); }}><Thermometer /></DockLink>
+          <DockLink href="#devices" label="Appareils" active={activeSection === "devices"} onClick={(event) => { event.preventDefault(); navigateTo("devices"); }}><LayoutDashboard /></DockLink>
+          <DockLink href="#energy" label="Énergie" active={activeSection === "energy"} onClick={(event) => { event.preventDefault(); navigateTo("energy"); }}><ChartNoAxesColumnIncreasing /></DockLink>
+          <DockLink href="#activity" label="Activité" active={activeSection === "activity"} onClick={(event) => { event.preventDefault(); navigateTo("activity"); }}><Activity /></DockLink>
         </nav>
         <div className="dock-bottom">
           <button className="dock-icon" title="Aide" aria-label="Aide" onClick={() => setHelpOpen(true)}><CircleHelp /></button>
@@ -725,7 +762,7 @@ function App() {
 
         <div className="dashboard-grid">
           <div className="main-column">
-            <section className="house-card glass-card">
+            <section className="house-card glass-card" id="house-view">
               <div className="house-card-header">
                 <div className="house-heading">
                   <span className="house-heading-icon"><House size={18} /></span>
@@ -750,6 +787,19 @@ function App() {
                         allowedActuators={allowedActuators}
                         commandBusy={commandBusy}
                         onCommand={sendCommand}
+                        focusRequest={sceneFocusSignal}
+                        focusArea={sceneFocusArea}
+                        onCameraChange={(id) => {
+                          setActiveSection(id);
+                          if (AREA_NAV.some((area) => area.id === id)) {
+                            setSelectedRoom(id === "piscine" ? "overview" : id);
+                          } else if (id === "overview") {
+                            setSelectedRoom("salon");
+                          }
+                          if (NAV_SECTION_IDS.includes(id) && window.location.hash !== `#${id}`) {
+                            window.history.pushState(null, "", `#${id}`);
+                          }
+                        }}
                         onShowPlan={() => setSceneView("plan")}
                       />
                     </Suspense>
@@ -860,7 +910,6 @@ function App() {
                   const active = item.id === "mode" ? state === "auto" : isOn(state);
                   const allowed = allowedActuators.has(item.id);
                   const waiting = Boolean(commandBusy);
-                  const doorAlreadyOpen = item.id === "door" && active;
                   const Icon = item.Icon;
                   const status = item.id === "mode"
                     ? state === "manual" ? "Manuel" : "Automatique"
@@ -880,10 +929,9 @@ function App() {
                           role="switch"
                           aria-checked={active}
                           className={`ios-toggle ${active ? "on" : ""}`}
-                          disabled={!allowed || waiting || doorAlreadyOpen}
-                          aria-label={item.kind === "door" ? doorAlreadyOpen ? "Porte déjà ouverte" : "Ouvrir la porte" : `${active ? "Désactiver" : "Activer"} ${item.label}`}
-                          title={doorAlreadyOpen ? "L’API actuelle ne permet pas de fermer la porte" : undefined}
-                          onClick={() => sendCommand(item.id, item.kind === "door" ? "open" : active ? "off" : "on")}
+                          disabled={!allowed || waiting}
+                          aria-label={item.kind === "door" ? active ? "Fermer la porte" : "Ouvrir la porte" : `${active ? "Désactiver" : "Activer"} ${item.label}`}
+                          onClick={() => sendCommand(item.id, item.kind === "door" ? active ? "closed" : "open" : active ? "off" : "on")}
                         ><span /></button>
                       )}
                     </div>

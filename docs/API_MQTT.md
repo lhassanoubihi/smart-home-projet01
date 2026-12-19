@@ -15,7 +15,7 @@
 | GET /api/events?limit= | tous (invité : alertes seules) | journal |
 | GET /api/cards · PATCH /api/cards/{id} `{active}` | admin | badges et révocation |
 
-Actionneurs : led, fan, buzzer (on/off), door (open), mode (auto/manual). L'invité ne peut commander que `led`.
+Actionneurs : led, fan, buzzer (on/off), door (open/closed), mode (auto/manual). La commande `door=open` reste ouverte jusqu'à `door=closed`; l'ouverture temporaire du badge RFID est distincte. L'invité ne peut commander que `led`.
 La documentation OpenAPI interactive est disponible sur `/docs`.
 
 L'API autorise les origines localhost pour Flutter Web en développement ; configurer une liste d'origines explicite avant tout déploiement Web public.

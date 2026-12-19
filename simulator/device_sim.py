@@ -15,6 +15,9 @@ class Device:
         self.values = dict(temperature=23.0, humidity=50.0, light=300.0, presence=0, distance=150.0, gas=15.0, door_open=0)
         self.led = self.fan = self.buzzer = self.gas_alarm = self.manual = False
         self.door_until = self.last_authorized = 0.0
+        # La commande distante reste ouverte jusqu'à une commande closed explicite.
+        # Le badge RFID conserve son ouverture temporaire de cinq secondes.
+        self.door_command_open = False
         self.last_motion = None
         self.was_open = False
         self.cards = {"01:02:03:04": ("resident", True), "11:22:33:44": ("invite", True), "55:66:77:88": ("invite", False)}
@@ -77,8 +80,11 @@ class Device:
             self.manual = v == "manual"
             if v == "auto": self.buzzer = False
             self.status()
-        elif a == "door" and v == "open":
-            self.open_door()
+        elif a == "door" and v in ("open", "closed"):
+            if v == "open":
+                self.open_door(persistent=True)
+            else:
+                self.close_door()
         elif a in ("led", "fan", "buzzer") and v in ("on", "off"):
             if self.gas_alarm and v == "off" and a != "led":
                 return ack("rejected", "alerte gaz : regle locale prioritaire")
@@ -89,8 +95,15 @@ class Device:
         ack("done")
         self.telemetry()
 
-    def open_door(self):
-        self.door_until = time.time() + 5
+    def open_door(self, persistent=False):
+        self.door_until = 0.0 if persistent else time.time() + 5
+        if persistent:
+            self.door_command_open = True
+        self.last_authorized = time.time()
+
+    def close_door(self):
+        self.door_command_open = False
+        self.door_until = 0.0
         self.last_authorized = time.time()
 
     def badge(self, uid):
@@ -123,8 +136,11 @@ class Device:
 
     def telemetry(self, msg_id=None):
         with self.lock:
-            d = {"msg_id": msg_id or self.msg_id(), "device_id": self.id, "ts": int(time.time()), "values": dict(self.values),
-                 "actuators": {"led": self.led, "fan": self.fan, "door": time.time() < self.door_until,
+            door_active = bool(self.values["door_open"] or self.door_command_open or time.time() < self.door_until)
+            values = dict(self.values)
+            values["door_open"] = int(door_active)
+            d = {"msg_id": msg_id or self.msg_id(), "device_id": self.id, "ts": int(time.time()), "values": values,
+                 "actuators": {"led": self.led, "fan": self.fan, "door": door_active,
                                "buzzer": self.gas_alarm or self.buzzer},
                  "mode": "manual" if self.manual else "auto"}
             return self.publish("telemetry", d)

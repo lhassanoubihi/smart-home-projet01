@@ -41,6 +41,18 @@ def test_T04_commande_et_accuse(stack, dev, auth):
         assert send(c, auth["resident"], "led", "on")["status"] == "done" and dev.led
         assert send(c, auth["resident"], "mode", "auto")["status"] == "done" and not dev.manual
 
+def test_T04b_porte_ouverte_puis_fermee_sans_alarme(stack, dev, auth):
+    dev.buzzer = False
+    with stack.http() as c:
+        assert send(c, auth["resident"], "door", "open")["status"] == "done"
+        assert dev.door_command_open
+        wait(lambda: meas(c, auth["admin"], "door_open") == 1)
+        assert dev.buzzer is False
+        assert send(c, auth["resident"], "door", "closed")["status"] == "done"
+        assert not dev.door_command_open
+        wait(lambda: meas(c, auth["admin"], "door_open") == 0)
+        assert dev.buzzer is False
+
 def test_T05_roles(stack, dev, auth):
     with stack.http() as c:
         assert c.post("/api/commands", headers=auth["invite"], json={"actuator": "door", "value": "open"}).status_code == 403

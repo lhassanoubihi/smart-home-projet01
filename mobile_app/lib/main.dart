@@ -630,14 +630,14 @@ class _HomePageState extends State<HomePage> {
   }) {
     final isOn = _actuatorOn(actuator);
     final action = actuator == 'door'
-        ? 'open'
+        ? (isOn ? 'closed' : 'open')
         : actuator == 'mode'
             ? (isOn ? 'manual' : 'auto')
             : (isOn ? 'off' : 'on');
     final state = actuator == 'mode'
         ? (isOn ? 'automatique' : 'manuel')
         : actuator == 'door'
-            ? 'ouvrir'
+            ? (isOn ? 'fermer' : 'ouvrir')
             : (isOn ? 'activé' : 'désactivé');
     return Positioned(
       left: left,
@@ -886,12 +886,12 @@ class _HomePageState extends State<HomePage> {
         final (actuator, label, icon) = control;
         final isOn = _actuatorOn(actuator);
         final value = actuator == 'door'
-            ? 'open'
+            ? (isOn ? 'closed' : 'open')
             : actuator == 'mode'
                 ? (isOn ? 'manual' : 'auto')
                 : (isOn ? 'off' : 'on');
         final status = actuator == 'door'
-            ? 'Ouvrir'
+            ? (isOn ? 'Fermer' : 'Ouvrir')
             : actuator == 'mode'
                 ? (isOn ? 'Automatique' : 'Manuel')
                 : (isOn ? 'Activé' : 'Désactivé');
@@ -942,7 +942,7 @@ class _HomePageState extends State<HomePage> {
       return (_device['state']?['mode'] ?? 'auto') == 'auto';
     }
     final value = _device['state']?['actuators']?[actuator];
-    return value == true || value == 'on';
+    return value == true || value == 'on' || value == 'open';
   }
 
   String _value(String key, String unit) {

@@ -25,6 +25,7 @@ const PLAN_CENTER_X = 481.5;
 const PLAN_CENTER_Y = 278;
 const FLOOR_HEIGHT = 0.16;
 const WALL_HEIGHT = 2.65;
+export const POOL_POSITION = { x: -3.7, z: 5.8, width: 4.4, depth: 1.8 };
 
 const planX = (value) => (value - PLAN_CENTER_X) * PLAN_SCALE;
 const planZ = (value) => (value - PLAN_CENTER_Y) * PLAN_SCALE;
@@ -117,6 +118,37 @@ function makeGrassTexture() {
   return texture;
 }
 
+function makeWaterTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Impossible de préparer la texture de la piscine.");
+  const gradient = context.createLinearGradient(0, 0, 256, 256);
+  gradient.addColorStop(0, "#77c6d2");
+  gradient.addColorStop(0.5, "#3d9fb5");
+  gradient.addColorStop(1, "#79c9d2");
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 256, 256);
+  for (let index = 0; index < 28; index += 1) {
+    const y = index * 10 + 4;
+    context.strokeStyle = index % 2 ? "rgb(230 255 255 / 24%)" : "rgb(19 99 125 / 18%)";
+    context.lineWidth = 1.2;
+    context.beginPath();
+    context.moveTo(0, y);
+    context.bezierCurveTo(55, y - 5, 105, y + 5, 160, y);
+    context.bezierCurveTo(205, y - 4, 230, y + 3, 256, y);
+    context.stroke();
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
+  texture.repeat.set(2, 1);
+  texture.anisotropy = 4;
+  return texture;
+}
+
 function createMaterials() {
   const woodTexture = makeWoodTexture();
   const tileTexture = makeTileTexture();
@@ -124,6 +156,9 @@ function createMaterials() {
   return {
     slab: new MeshStandardMaterial({ color: "#aaa69d", roughness: 0.92 }),
     grass: new MeshStandardMaterial({ map: makeGrassTexture(), color: "#b2bda4", roughness: 1 }),
+    poolWater: new MeshStandardMaterial({ map: makeWaterTexture(), color: "#a5e1e5", roughness: 0.18, metalness: 0.12, transparent: true, opacity: 0.9 }),
+    poolTile: new MeshStandardMaterial({ color: "#c5e1df", roughness: 0.48 }),
+    deck: new MeshStandardMaterial({ color: "#c5ae91", roughness: 0.88 }),
     ceiling: new MeshStandardMaterial({ color: "#f3f0e8", roughness: 0.94, side: DoubleSide }),
     curtain: new MeshStandardMaterial({ color: "#d8d2c5", roughness: 0.96 }),
     screen: new MeshStandardMaterial({ color: "#26332f", emissive: "#14231e", emissiveIntensity: 0.35, roughness: 0.28 }),
@@ -679,7 +714,98 @@ function addTree(scene, materials, x, z, scale = 1) {
   });
 }
 
+function addLounger(scene, materials, x, z, rotation = 0) {
+  const group = new Group();
+  group.position.set(x, -0.04, z);
+  group.rotation.y = rotation;
+  const frame = new Mesh(new RoundedBoxGeometry(0.62, 0.09, 1.34, 2, 0.04), materials.paleOak);
+  frame.position.y = 0.1;
+  frame.castShadow = true;
+  group.add(frame);
+  const pad = new Mesh(new RoundedBoxGeometry(0.54, 0.08, 1.18, 3, 0.035), materials.fabric);
+  pad.position.y = 0.17;
+  pad.castShadow = true;
+  group.add(pad);
+  const back = new Mesh(new RoundedBoxGeometry(0.54, 0.08, 0.58, 3, 0.035), materials.cushion);
+  back.position.set(0, 0.34, -0.47);
+  back.rotation.x = -0.42;
+  back.castShadow = true;
+  group.add(back);
+  scene.add(group);
+}
+
+function addPoolAndGarden(scene, materials) {
+  const { x, z, width, depth } = POOL_POSITION;
+  addBox(scene, [], { x, y: -0.18, z, width: width + 2.4, height: 0.12, depth: depth + 1.5, material: materials.deck, radius: 0.08, castShadow: false });
+  addBox(scene, [], { x, y: -0.17, z, width, height: 0.02, depth, material: materials.poolTile, castShadow: false });
+  const water = new Mesh(new PlaneGeometry(width, depth), materials.poolWater);
+  water.rotation.x = -Math.PI / 2;
+  water.position.set(x, -0.025, z);
+  water.receiveShadow = true;
+  scene.add(water);
+
+  // Margelles en pierre claire, avec une bordure légèrement surélevée.
+  [-1, 1].forEach((side) => {
+    addBox(scene, [], { x: x + side * (width / 2 + 0.09), y: -0.1, z, width: 0.18, height: 0.14, depth: depth + 0.36, material: materials.stone, radius: 0.025 });
+    addBox(scene, [], { x, y: -0.1, z: z + side * (depth / 2 + 0.09), width: width + 0.36, height: 0.14, depth: 0.18, material: materials.stone, radius: 0.025 });
+  });
+  [0, 1, 2].forEach((step) => {
+    addBox(scene, [], { x: x - width / 2 + 0.48, y: -0.145 + step * 0.035, z: z - depth / 2 + 0.3 + step * 0.28, width: 0.72, height: 0.035, depth: 0.32, material: materials.poolTile, radius: 0.02, castShadow: false });
+  });
+
+  addLounger(scene, materials, x + width / 2 + 0.72, z - 0.55);
+  addLounger(scene, materials, x + width / 2 + 0.72, z + 0.72);
+  const table = new Mesh(new CylinderGeometry(0.28, 0.28, 0.06, 20), materials.stone);
+  table.position.set(x + width / 2 + 0.72, 0.42, z + 0.08);
+  table.castShadow = true;
+  scene.add(table);
+  const tableLeg = new Mesh(new CylinderGeometry(0.045, 0.06, 0.42, 12), materials.metal);
+  tableLeg.position.set(x + width / 2 + 0.72, 0.18, z + 0.08);
+  scene.add(tableLeg);
+
+  const umbrellaX = x - width / 2 - 0.65;
+  const umbrellaZ = z + depth / 2 + 0.55;
+  const pole = new Mesh(new CylinderGeometry(0.025, 0.025, 2.05, 10), materials.metal);
+  pole.position.set(umbrellaX, 0.96, umbrellaZ);
+  pole.castShadow = true;
+  scene.add(pole);
+  const canopy = new Mesh(new ConeGeometry(0.95, 0.28, 12), materials.ivory);
+  canopy.position.set(umbrellaX, 2.02, umbrellaZ);
+  canopy.castShadow = true;
+  scene.add(canopy);
+
+  // Une basse clôture et des haies donnent un vrai extérieur au lieu d'un sol infini.
+  addBox(scene, [], { x: 0, y: -0.18, z: -4.15, width: 14.2, height: 0.42, depth: 0.18, material: materials.stone, radius: 0.025 });
+  [-7.1, 7.1].forEach((fenceX) => addBox(scene, [], { x: fenceX, y: -0.18, z: -0.15, width: 0.18, height: 0.42, depth: 7.85, material: materials.stone, radius: 0.025 }));
+  [-5.8, -4.35, -2.9, 2.8, 4.25, 5.7].forEach((hedgeX, index) => {
+    const hedge = new Mesh(new SphereGeometry(0.48 + (index % 2) * 0.08, 12, 8), index % 2 ? materials.green : materials.darkGreen);
+    hedge.position.set(hedgeX, 0.12, 8.15);
+    hedge.scale.set(1.25, 0.7, 0.72);
+    hedge.castShadow = true;
+    scene.add(hedge);
+  });
+  [-5.7, -4.9, 4.9, 5.7].forEach((flowerX, index) => {
+    const flower = new Mesh(new SphereGeometry(0.09, 10, 8), index % 2 ? materials.pink : materials.ivory);
+    flower.position.set(flowerX, 0.02, 7.82);
+    scene.add(flower);
+  });
+  [1.4, 3.1, 4.8].forEach((offset, index) => {
+    [-0.82, 0.82].forEach((side) => {
+      const lightX = planX(575) + side;
+      const lightZ = planZ(488) + offset;
+      const post = new Mesh(new CylinderGeometry(0.035, 0.045, 0.38, 10), materials.darkTrim);
+      post.position.set(lightX, 0.02, lightZ);
+      scene.add(post);
+      const globe = new Mesh(new SphereGeometry(0.075, 12, 8), materials.lamp);
+      globe.position.set(lightX, 0.25, lightZ);
+      scene.add(globe);
+      if (index === 2) globe.scale.setScalar(0.85);
+    });
+  });
+}
+
 function addLandscape(scene, materials) {
+  addPoolAndGarden(scene, materials);
   const pathX = planX(575);
   for (let index = 0; index < 7; index += 1) {
     const stone = new Mesh(new RoundedBoxGeometry(1.12, 0.055, 0.48, 2, 0.06), materials.stone);
@@ -782,9 +908,27 @@ export function createHouseScene() {
     material: materials.outerWall,
     openings: [
       { center: planX(285), width: 1.72, kind: "window", sill: 0.82 },
+      { center: planX(410), width: 1.35, kind: "window", sill: 0.82 },
       { center: planX(575), width: 1.2, kind: "door" },
     ],
   });
+  // Lames de bois et appliques donnent une façade de villa lisible.
+  for (let index = 0; index < 6; index += 1) {
+    addBox(walkthroughFront, [], {
+      x: planX(635) + index * 0.09, y: FLOOR_HEIGHT, z: planZ(488) + 0.1,
+      width: 0.045, height: 2.08, depth: 0.06, material: materials.oak,
+    });
+  }
+  [planX(525), planX(625)].forEach((lightX) => {
+    addBox(walkthroughFront, [], {
+      x: lightX, y: FLOOR_HEIGHT + 1.72, z: planZ(488) + 0.1,
+      width: 0.12, height: 0.28, depth: 0.08, material: materials.darkTrim,
+    });
+    const globe = new Mesh(new SphereGeometry(0.065, 12, 8), materials.lamp);
+    globe.position.set(lightX, FLOOR_HEIGHT + 1.86, planZ(488) + 0.16);
+    walkthroughFront.add(globe);
+  });
+
   addWall(scene, colliders, materials, {
     axis: "z", fixed: planX(125), start: planZ(68), end: planZ(488),
     material: materials.outerWall,
@@ -793,7 +937,10 @@ export function createHouseScene() {
   addWall(scene, colliders, materials, {
     axis: "z", fixed: planX(838), start: planZ(68), end: planZ(488),
     material: materials.outerWall,
-    openings: [{ center: planZ(180), width: 0.86, kind: "window", sill: 0.95 }],
+    openings: [
+      { center: planZ(180), width: 0.86, kind: "window", sill: 0.95 },
+      { center: planZ(380), width: 0.9, kind: "window", sill: 0.95 },
+    ],
   });
 
   addWall(scene, colliders, materials, {
@@ -843,6 +990,24 @@ export function createHouseScene() {
   ceiling.position.set(houseCenterX, FLOOR_HEIGHT + WALL_HEIGHT, houseCenterZ);
   ceiling.receiveShadow = true;
   roof.add(ceiling);
+  const roofWidth = (838 - 125) * PLAN_SCALE + 0.58;
+  const roofDepth = (488 - 68) * PLAN_SCALE + 0.58;
+  addBox(roof, [], {
+    x: houseCenterX, y: FLOOR_HEIGHT + WALL_HEIGHT + 0.02, z: houseCenterZ,
+    width: roofWidth, height: 0.16, depth: roofDepth,
+    material: materials.outerWall, radius: 0.035,
+  });
+  addBox(roof, [], {
+    x: houseCenterX - 2.1, y: FLOOR_HEIGHT + WALL_HEIGHT + 0.19, z: houseCenterZ - 0.8,
+    width: 1.25, height: 0.035, depth: 0.82, material: materials.glass, radius: 0.02,
+  });
+  // Toit-terrasse avec faible parapet : la villa reste lisible de l'extérieur.
+  addBox(roof, [], { x: houseCenterX, y: FLOOR_HEIGHT + WALL_HEIGHT + 0.18, z: houseCenterZ - roofDepth / 2 + 0.06, width: roofWidth, height: 0.28, depth: 0.12, material: materials.trim });
+  addBox(roof, [], { x: houseCenterX, y: FLOOR_HEIGHT + WALL_HEIGHT + 0.18, z: houseCenterZ + roofDepth / 2 - 0.06, width: roofWidth, height: 0.28, depth: 0.12, material: materials.trim });
+  [-1, 1].forEach((side) => addBox(roof, [], {
+    x: houseCenterX + side * (roofWidth / 2 - 0.06), y: FLOOR_HEIGHT + WALL_HEIGHT + 0.18, z: houseCenterZ,
+    width: 0.12, height: 0.28, depth: roofDepth, material: materials.trim,
+  }));
   [-2.2, 0, 2.2].forEach((offset) => {
     addBox(roof, [], {
       x: houseCenterX,

@@ -37,6 +37,7 @@ Preferences prefs;
 
 struct Sensors { float temp, hum, lux, gas, distance; bool presence, doorOpen; } s;
 bool ledOn = false, fanOn = false, buzzerOn = false, manualMode = false, gasAlarm = false;
+bool doorCommandOpen = false;  // commande distante persistante, independante du buzzer
 unsigned long lastMotion = 0, doorUntil = 0, beepUntil = 0, doorOpenSince = 0;
 unsigned long lastTelemetry = 0, lastRetry = 0, lastAuthorized = 0;
 bool everMotion = false, leftOpenSent = false, contactWasOpen = false;
@@ -85,7 +86,21 @@ void publishStatus() {
 
 void beep(unsigned long ms) { beepUntil = millis() + ms; }
 
-void openDoor() { door.write(90); doorUntil = millis() + DOOR_OPEN_MS; lastAuthorized = millis(); }
+void openDoor(bool persistent = false) {
+  door.write(90);
+  if (persistent) doorCommandOpen = true;
+  doorUntil = persistent ? 0 : millis() + DOOR_OPEN_MS;
+  lastAuthorized = millis();
+  lastTelemetry = 0;
+}
+
+void closeDoor() {
+  doorCommandOpen = false;
+  doorUntil = 0;
+  door.write(0);
+  lastAuthorized = millis();
+  lastTelemetry = 0;
+}
 
 void setMode(bool manual) { manualMode = manual; publishStatus(); }
 
@@ -156,7 +171,7 @@ void applyRules() {
 void driveOutputs() {
   unsigned long now = millis();
   if (doorUntil && now > doorUntil) doorUntil = 0;
-  bool openServo = s.doorOpen || (doorUntil != 0);
+  bool openServo = s.doorOpen || doorCommandOpen || (doorUntil != 0);
   static bool lastServoOpen = false;
   if (openServo != lastServoOpen) {
     lastServoOpen = openServo;
@@ -208,7 +223,10 @@ void handleCommand(const String &payload) {
 
   bool on = value == "on";
   if (actuator == "mode" && (value == "auto" || value == "manual")) { setMode(value == "manual"); if (value == "auto") buzzerOn = false; }
-  else if (actuator == "door" && value == "open") openDoor();
+  else if (actuator == "door" && (value == "open" || value == "closed")) {
+    if (value == "open") openDoor(true);
+    else closeDoor();
+  }
   else if ((actuator == "led" || actuator == "fan" || actuator == "buzzer") && (on || value == "off")) {
     if (gasAlarm && !on && actuator != "led") { sendAck(id, "rejected", "alerte gaz : regle locale prioritaire"); return; }
     setMode(true);
@@ -271,9 +289,10 @@ void publishTelemetry() {
   v["presence"] = motionSinceLast ? 1 : 0;
   if (!isnan(s.distance)) v["distance"] = s.distance; else v["distance"] = nullptr;
   v["gas"] = s.gas;
-  v["door_open"] = (s.doorOpen || doorUntil != 0) ? 1 : 0;
+  bool doorActive = s.doorOpen || doorCommandOpen || doorUntil != 0;
+  v["door_open"] = doorActive ? 1 : 0;
   JsonObject a = d["actuators"].to<JsonObject>();
-  a["led"] = ledOn; a["fan"] = fanOn; a["door"] = doorUntil != 0; a["buzzer"] = gasAlarm || buzzerOn;
+  a["led"] = ledOn; a["fan"] = fanOn; a["door"] = doorActive; a["buzzer"] = gasAlarm || buzzerOn;
   d["mode"] = manualMode ? "manual" : "auto";
   publishJson("telemetry", d);
   motionSinceLast = false;
