@@ -28,6 +28,14 @@ function offlineServiceWorker() {
 
 export default defineConfig({
   base,
+  server: {
+    host: "0.0.0.0",
+    allowedHosts: true,
+  },
+  preview: {
+    host: "0.0.0.0",
+    allowedHosts: true,
+  },
   plugins: [react(), offlineServiceWorker()],
   build: {
     rollupOptions: {

@@ -7,6 +7,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { DoorOpen, Fan, Lightbulb, Maximize2 } from "lucide-react";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
 import { createHouseScene } from "./houseScene";
@@ -53,7 +54,12 @@ function disposeScene(root) {
 export default function HouseScene3D({
   deviceState = {},
   optimisticActuators = {},
+  measurements = {},
+  allowedActuators,
+  commandBusy = "",
+  onCommand,
   onShowPlan,
+  presentation = false,
 }) {
   const mountRef = useRef(null);
   const sceneRef = useRef(null);
@@ -62,8 +68,9 @@ export default function HouseScene3D({
   const touchWalkRef = useRef(false);
   const lookPointerRef = useRef(null);
   const lookPositionRef = useRef({ x: 0, y: 0 });
+  const cameraGoalRef = useRef(null);
   const propsRef = useRef({});
-  propsRef.current = { deviceState, optimisticActuators };
+  propsRef.current = { deviceState, optimisticActuators, measurements };
 
   const [experience, setExperience] = useState("model");
   const [isLocked, setIsLocked] = useState(false);
@@ -74,6 +81,7 @@ export default function HouseScene3D({
     typeof window !== "undefined"
       && (navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches),
   );
+  const [activeCamera, setActiveCamera] = useState("overview");
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -92,8 +100,12 @@ export default function HouseScene3D({
     try {
       const house = createHouseScene();
       const scene = house.scene;
-      const camera = new PerspectiveCamera(38, 1, 0.08, 100);
-      camera.position.set(10, 8.8, 12);
+      const camera = new PerspectiveCamera(presentation ? 42 : 38, 1, 0.08, 100);
+      camera.position.set(
+        presentation ? 13.5 : 10,
+        presentation ? 10.5 : 8.8,
+        presentation ? 16.5 : 12,
+      );
       const walkCamera = new PerspectiveCamera(74, 1, 0.06, 45);
       walkCamera.position.set(
         house.startPosition.x,
@@ -124,11 +136,16 @@ export default function HouseScene3D({
       orbitControls.dampingFactor = 0.065;
       orbitControls.enablePan = false;
       orbitControls.minDistance = 8.2;
-      orbitControls.maxDistance = 21;
+      orbitControls.maxDistance = presentation ? 36 : 21;
       orbitControls.maxPolarAngle = Math.PI * 0.47;
       orbitControls.target.set(0, 0.92, 0);
       orbitControls.autoRotate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      orbitControls.autoRotateSpeed = 0.34;
+      orbitControls.autoRotateSpeed = presentation ? 0.22 : 0.34;
+      orbitControls.addEventListener("start", () => {
+        orbitControls.autoRotate = false;
+        cameraGoalRef.current = null;
+        setActiveCamera("overview");
+      });
       camera.lookAt(orbitControls.target);
 
       const walkControls = new PointerLockControls(walkCamera, renderer.domElement);
@@ -140,8 +157,10 @@ export default function HouseScene3D({
         const { width, height } = mount.getBoundingClientRect();
         if (!width || !height) return;
         renderer.setSize(width, height, false);
-        camera.aspect = width / height;
-        walkCamera.aspect = width / height;
+        const aspect = width / height;
+        camera.aspect = aspect;
+        camera.fov = presentation ? 46 : aspect < 1 ? 52 : aspect < 1.35 ? 42 : 38;
+        walkCamera.aspect = aspect;
         camera.updateProjectionMatrix();
         walkCamera.updateProjectionMatrix();
       };
@@ -258,7 +277,17 @@ export default function HouseScene3D({
         const fanOn = state.optimisticActuators?.fan ?? isOn(actuators.fan);
         const doorOpen = state.optimisticActuators?.door ?? isOn(actuators.door);
         const alarmOn = state.optimisticActuators?.buzzer ?? isOn(actuators.buzzer);
-        const lampTarget = lightOn ? 2.1 : 0;
+        const lux = Number(state.measurements?.light?.value);
+        const daylight = Number.isFinite(lux) ? Math.max(0, Math.min(1, (lux - 60) / 1500)) : 0.72;
+        if (house.environment) {
+          house.scene.background?.copy(house.environment.nightBackground).lerp(house.environment.dayBackground, daylight);
+          house.scene.fog?.color.copy(house.scene.background);
+          house.environment.sun.intensity = 0.24 + daylight * 1.65;
+          house.environment.hemisphere.intensity = 0.35 + daylight * 0.75;
+          house.environment.fill.intensity = 0.2 + daylight * 0.5;
+          renderer.toneMappingExposure = 0.92 + daylight * 0.12;
+        }
+        const lampTarget = lightOn ? (daylight < 0.35 ? 3.4 : 2.1) : 0;
 
         house.lights.forEach(({ light, bulb }) => {
           light.intensity += (lampTarget - light.intensity) * (1 - Math.exp(-delta * 3.2));
@@ -276,6 +305,14 @@ export default function HouseScene3D({
         house.alarm.material.emissiveIntensity = alarmOn ? 0.8 : 0;
 
         if (experienceRef.current === "model") {
+          const goal = cameraGoalRef.current;
+          if (goal) {
+            const progress = Math.min(1, (time - goal.startedAt) / 950);
+            const eased = progress * progress * (3 - 2 * progress);
+            camera.position.lerpVectors(goal.fromPosition, goal.toPosition, eased);
+            orbitControls.target.lerpVectors(goal.fromTarget, goal.toTarget, eased);
+            if (progress >= 1) cameraGoalRef.current = null;
+          }
           orbitControls.update();
           renderer.render(scene, camera);
         } else {
@@ -306,6 +343,7 @@ export default function HouseScene3D({
         disposeScene(scene);
         renderer.dispose();
         renderer.domElement.remove();
+        cameraGoalRef.current = null;
         sceneRef.current = null;
       };
     } catch (error) {
@@ -319,10 +357,32 @@ export default function HouseScene3D({
         renderer?.domElement.remove();
       };
     }
-  }, [isTouchDevice]);
+  }, [isTouchDevice, presentation]);
 
   function setMove(direction, active) {
     movementRef.current[direction] = active;
+  }
+
+  function moveCamera(id) {
+    const resources = sceneRef.current;
+    if (!resources) return;
+    if (experienceRef.current === "walk") showModel();
+    const presets = {
+      overview: { position: [10, 8.8, 12], target: [0, 0.92, 0] },
+      salon: { position: [4.8, 5.4, 7.2], target: [-2.25, 0.85, 0] },
+      cuisine: { position: [7.8, 5.5, 4.8], target: [3.25, 0.85, -1.8] },
+      entree: { position: [5.8, 4.8, 8.2], target: [1.75, 0.85, 1.8] },
+    };
+    const preset = presets[id] || presets.overview;
+    cameraGoalRef.current = {
+      startedAt: performance.now(),
+      fromPosition: resources.camera.position.clone(),
+      toPosition: new Vector3(...preset.position),
+      fromTarget: resources.orbitControls.target.clone(),
+      toTarget: new Vector3(...preset.target),
+    };
+    resources.orbitControls.autoRotate = false;
+    setActiveCamera(id);
   }
 
   function startWalkthrough() {
@@ -335,6 +395,8 @@ export default function HouseScene3D({
     setExperience("walk");
     house.cutawayFront.visible = false;
     house.walkthroughFront.visible = true;
+    if (house.roof) house.roof.visible = true;
+    cameraGoalRef.current = null;
     sceneRef.current.orbitControls.enabled = false;
     controls.enabled = true;
     camera.position.set(house.startPosition.x, 1.72, house.startPosition.z);
@@ -362,33 +424,59 @@ export default function HouseScene3D({
     movementRef.current = { forward: false, backward: false, left: false, right: false };
     resources.house.cutawayFront.visible = true;
     resources.house.walkthroughFront.visible = false;
+    if (resources.house.roof) resources.house.roof.visible = false;
     resources.orbitControls.enabled = true;
     resources.walkControls.enabled = false;
     if (resources.walkControls.isLocked) resources.walkControls.unlock();
   }
 
+  const actuators = deviceState.actuators || {};
+  const lightOn = optimisticActuators.led ?? isOn(actuators.led);
+  const fanOn = optimisticActuators.fan ?? isOn(actuators.fan);
+  const doorOpen = optimisticActuators.door ?? isOn(actuators.door);
+  const canControl = (actuator) => allowedActuators ? allowedActuators.has(actuator) : true;
+
   return (
-    <div className={`house-scene-3d ${experience === "walk" ? "walking" : ""}`} ref={mountRef}>
-      <div className="scene-experience-toggle" role="tablist" aria-label="Mode de visite 3D">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={experience === "model"}
-          className={experience === "model" ? "selected" : ""}
-          onClick={showModel}
-        >
-          Maquette
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={experience === "walk"}
-          className={experience === "walk" ? "selected" : ""}
-          onClick={startWalkthrough}
-        >
-          Visite
-        </button>
-      </div>
+    <div className={`house-scene-3d ${experience === "walk" ? "walking" : ""} ${presentation ? "presentation" : ""}`} ref={mountRef}>
+      {!presentation && (
+        <div className="scene-experience-toggle" role="tablist" aria-label="Mode de visite 3D">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={experience === "model"}
+            className={experience === "model" ? "selected" : ""}
+            onClick={showModel}
+          >
+            Maquette
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={experience === "walk"}
+            className={experience === "walk" ? "selected" : ""}
+            onClick={startWalkthrough}
+          >
+            Visite
+          </button>
+        </div>
+      )}
+
+      {!presentation && experience === "model" && (
+        <div className="scene-camera-bar" aria-label="Points de vue de la maison">
+          <button type="button" className={activeCamera === "overview" ? "selected" : ""} onClick={() => moveCamera("overview")} title="Vue d’ensemble"><Maximize2 size={13} /><span>Vue globale</span></button>
+          <button type="button" className={activeCamera === "salon" ? "selected" : ""} onClick={() => moveCamera("salon")}>Salon</button>
+          <button type="button" className={activeCamera === "cuisine" ? "selected" : ""} onClick={() => moveCamera("cuisine")}>Cuisine</button>
+          <button type="button" className={activeCamera === "entree" ? "selected" : ""} onClick={() => moveCamera("entree")}>Entrée</button>
+        </div>
+      )}
+
+      {!presentation && experience === "model" && (
+        <div className="scene-quick-controls" aria-label="Commandes rapides">
+          <button type="button" className={lightOn ? "active" : ""} disabled={!canControl("led") || Boolean(commandBusy)} onClick={() => onCommand?.("led", lightOn ? "off" : "on")} aria-pressed={lightOn}><Lightbulb size={15} /><span>Lumière</span><i /></button>
+          <button type="button" className={fanOn ? "active" : ""} disabled={!canControl("fan") || Boolean(commandBusy)} onClick={() => onCommand?.("fan", fanOn ? "off" : "on")} aria-pressed={fanOn}><Fan size={15} /><span>Air</span><i /></button>
+          <button type="button" className={doorOpen ? "active" : ""} disabled={!canControl("door") || doorOpen || Boolean(commandBusy)} onClick={() => onCommand?.("door", "open")} aria-pressed={doorOpen}><DoorOpen size={15} /><span>Porte</span><i /></button>
+        </div>
+      )}
 
       {!loaded && !loadError && (
         <div className="scene-3d-loading" role="status">Construction de la maison en 3D…</div>
@@ -397,7 +485,7 @@ export default function HouseScene3D({
         <div className="scene-3d-error" role="alert">
           <strong>Vue 3D indisponible</strong>
           <span>{loadError}</span>
-          <button type="button" onClick={onShowPlan}>Afficher le plan interactif</button>
+          {onShowPlan && <button type="button" onClick={onShowPlan}>Afficher le plan interactif</button>}
         </div>
       )}
 
@@ -457,13 +545,15 @@ export default function HouseScene3D({
         </div>
       )}
 
-      <div className="scene-3d-hint">
-        <span className="scene-live-dot" />
-        <div>
-          <strong>{experience === "walk" ? "Visite immersive" : "Maquette 3D"}</strong>
-          <span>{experience === "walk" ? "Explorez les pièces à hauteur d’homme" : "Glissez pour tourner · molette pour zoomer"}</span>
+      {!presentation && (
+        <div className="scene-3d-hint">
+          <span className="scene-live-dot" />
+          <div>
+            <strong>{experience === "walk" ? "Visite immersive" : "Maquette 3D"}</strong>
+            <span>{experience === "walk" ? "Explorez les pièces à hauteur d’homme" : "Glissez pour tourner · molette pour zoomer"}</span>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

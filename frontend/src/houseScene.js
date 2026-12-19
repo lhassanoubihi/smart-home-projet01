@@ -3,8 +3,10 @@ import {
   CanvasTexture,
   ConeGeometry,
   CylinderGeometry,
+  Color,
   DirectionalLight,
   DoubleSide,
+  Fog,
   Group,
   HemisphereLight,
   Mesh,
@@ -12,6 +14,7 @@ import {
   PlaneGeometry,
   PointLight,
   RepeatWrapping,
+  Scene,
   SRGBColorSpace,
   SphereGeometry,
 } from "three";
@@ -91,12 +94,39 @@ function makeTileTexture() {
   return texture;
 }
 
+function makeGrassTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Impossible de préparer la texture du jardin.");
+  context.fillStyle = "#73846c";
+  context.fillRect(0, 0, 256, 256);
+  for (let index = 0; index < 1400; index += 1) {
+    const x = (index * 47) % 256;
+    const y = (index * 83) % 256;
+    const light = index % 3 === 0;
+    context.fillStyle = light ? "rgb(164 177 132 / 18%)" : "rgb(38 70 48 / 14%)";
+    context.fillRect(x, y, 1.5, 3 + (index % 4));
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
+  texture.anisotropy = 4;
+  return texture;
+}
+
 function createMaterials() {
   const woodTexture = makeWoodTexture();
   const tileTexture = makeTileTexture();
 
   return {
     slab: new MeshStandardMaterial({ color: "#aaa69d", roughness: 0.92 }),
+    grass: new MeshStandardMaterial({ map: makeGrassTexture(), color: "#b2bda4", roughness: 1 }),
+    ceiling: new MeshStandardMaterial({ color: "#f3f0e8", roughness: 0.94, side: DoubleSide }),
+    curtain: new MeshStandardMaterial({ color: "#d8d2c5", roughness: 0.96 }),
+    screen: new MeshStandardMaterial({ color: "#26332f", emissive: "#14231e", emissiveIntensity: 0.35, roughness: 0.28 }),
     woodFloor: new MeshStandardMaterial({ map: woodTexture, roughness: 0.76 }),
     tileFloor: new MeshStandardMaterial({ map: tileTexture, roughness: 0.62 }),
     entryFloor: new MeshStandardMaterial({ color: "#b79b7c", roughness: 0.82 }),
@@ -261,6 +291,19 @@ function addWall(scene, colliders, materials, options) {
       );
       glass.receiveShadow = true;
       scene.add(glass);
+      [openingStart + 0.13, openingEnd - 0.13].forEach((along) => {
+        addBox(scene, colliders, {
+          x: direction === "x" ? along : fixed,
+          y: FLOOR_HEIGHT + sill,
+          z: direction === "z" ? along : fixed,
+          width: direction === "x" ? 0.18 : thickness * 0.72,
+          height: top - sill,
+          depth: direction === "z" ? 0.18 : thickness * 0.72,
+          material: materials.curtain,
+          radius: 0.025,
+          collides: false,
+        });
+      });
       framePosition(openingStart + frame / 2, sill, frame, top - sill);
       framePosition(openingEnd - frame / 2, sill, frame, top - sill);
       framePosition((openingStart + openingEnd) / 2, sill, openingEnd - openingStart, frame);
@@ -419,8 +462,21 @@ function addHouseFurniture(scene, colliders, materials) {
   addBox(scene, colliders, {
     x: planX(157) + 0.28, z: planZ(333), y: FLOOR_HEIGHT + 0.58,
     width: 0.07, height: 0.72, depth: 1.14,
-    material: materials.black, radius: 0.035,
+    material: materials.screen, radius: 0.035,
   });
+  addBox(scene, colliders, {
+    x: planX(322), z: planZ(330), y: FLOOR_HEIGHT + 0.44,
+    width: 0.42, height: 0.035, depth: 0.3,
+    material: materials.rug, radius: 0.012, collides: false,
+  });
+  const vase = new Mesh(new CylinderGeometry(0.075, 0.11, 0.22, 16), materials.ceramic);
+  vase.position.set(planX(365), FLOOR_HEIGHT + 0.55, planZ(330));
+  vase.castShadow = true;
+  scene.add(vase);
+  const vaseStem = new Mesh(new ConeGeometry(0.12, 0.28, 8), materials.green);
+  vaseStem.position.set(planX(365), FLOOR_HEIGHT + 0.78, planZ(330));
+  vaseStem.castShadow = true;
+  scene.add(vaseStem);
   addPlant(scene, materials, planX(460), planZ(445), 0.84);
 
   const counterX = planX(671);
@@ -602,13 +658,57 @@ function addAlarm(scene, materials) {
   return light;
 }
 
+function addTree(scene, materials, x, z, scale = 1) {
+  const trunk = new Mesh(new CylinderGeometry(0.11 * scale, 0.16 * scale, 1.25 * scale, 10), materials.walnut);
+  trunk.position.set(x, 0.42 * scale, z);
+  trunk.castShadow = true;
+  scene.add(trunk);
+  const crowns = [
+    [0, 1.35, 0, 0.72],
+    [-0.32, 1.18, 0.08, 0.52],
+    [0.3, 1.22, -0.08, 0.56],
+    [0.02, 1.72, 0.03, 0.48],
+  ];
+  crowns.forEach(([offsetX, y, offsetZ, radius], index) => {
+    const crown = new Mesh(new SphereGeometry(radius * scale, 14, 10), index % 2 ? materials.green : materials.darkGreen);
+    crown.position.set(x + offsetX * scale, y * scale, z + offsetZ * scale);
+    crown.scale.y = 0.88;
+    crown.castShadow = true;
+    crown.receiveShadow = true;
+    scene.add(crown);
+  });
+}
+
+function addLandscape(scene, materials) {
+  const pathX = planX(575);
+  for (let index = 0; index < 7; index += 1) {
+    const stone = new Mesh(new RoundedBoxGeometry(1.12, 0.055, 0.48, 2, 0.06), materials.stone);
+    stone.position.set(pathX + Math.sin(index * 1.7) * 0.08, -0.135, planZ(488) + 0.48 + index * 0.62);
+    stone.rotation.y = Math.sin(index) * 0.05;
+    stone.receiveShadow = true;
+    scene.add(stone);
+  }
+  addTree(scene, materials, -6.85, 5.0, 0.92);
+  addTree(scene, materials, 6.9, 5.15, 1.05);
+  addTree(scene, materials, -6.7, -4.9, 0.82);
+  addTree(scene, materials, 6.5, -5.1, 0.76);
+  [-4.7, -3.25, 3.55, 5.05].forEach((x, index) => {
+    const shrub = new Mesh(new SphereGeometry(0.34 + (index % 2) * 0.08, 12, 8), index % 2 ? materials.green : materials.darkGreen);
+    shrub.position.set(x, 0.12, planZ(488) + 0.32);
+    shrub.scale.set(1.25, 0.72, 0.9);
+    shrub.castShadow = true;
+    scene.add(shrub);
+  });
+}
+
 export function createHouseScene() {
-  const scene = new Group();
+  const scene = new Scene();
   const materials = createMaterials();
   const colliders = [];
   const lights = [];
 
-  scene.add(new HemisphereLight(0xfff6e9, 0x829084, 1.55));
+  const hemisphere = new HemisphereLight(0xfff6e9, 0x829084, 1.55);
+  scene.add(hemisphere);
   const sun = new DirectionalLight(0xfff0d7, 2.4);
   sun.position.set(-5.5, 10, 7);
   sun.castShadow = true;
@@ -618,19 +718,29 @@ export function createHouseScene() {
   sun.shadow.camera.top = 10;
   sun.shadow.camera.bottom = -10;
   sun.shadow.bias = -0.00015;
+  sun.shadow.radius = 4;
   scene.add(sun);
   const fill = new DirectionalLight(0xdce9f0, 1.15);
   fill.position.set(7, 5, -6);
   scene.add(fill);
 
-  const ground = new Mesh(
-    new PlaneGeometry(80, 80),
-    new MeshStandardMaterial({ color: "#8b9985", roughness: 1 }),
-  );
+  const environment = {
+    sun,
+    hemisphere,
+    fill,
+    dayBackground: new Color("#dce7e1"),
+    nightBackground: new Color("#14232d"),
+  };
+  scene.background = environment.dayBackground.clone();
+  scene.fog = new Fog(environment.dayBackground, 18, 48);
+
+  materials.grass.map.repeat.set(18, 18);
+  const ground = new Mesh(new PlaneGeometry(80, 80), materials.grass);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.18;
   ground.receiveShadow = true;
   scene.add(ground);
+  addLandscape(scene, materials);
 
   const houseCenterX = planX((125 + 838) / 2);
   const houseCenterZ = planZ((68 + 488) / 2);
@@ -723,8 +833,34 @@ export function createHouseScene() {
   const door = addFrontDoor(scene, materials);
   const alarm = addAlarm(scene, materials);
 
+  const roof = new Group();
+  roof.visible = false;
+  const ceiling = new Mesh(
+    new PlaneGeometry((838 - 125) * PLAN_SCALE + 0.3, (488 - 68) * PLAN_SCALE + 0.3),
+    materials.ceiling,
+  );
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.set(houseCenterX, FLOOR_HEIGHT + WALL_HEIGHT, houseCenterZ);
+  ceiling.receiveShadow = true;
+  roof.add(ceiling);
+  [-2.2, 0, 2.2].forEach((offset) => {
+    addBox(roof, [], {
+      x: houseCenterX,
+      y: FLOOR_HEIGHT + WALL_HEIGHT - 0.09,
+      z: houseCenterZ + offset,
+      width: (838 - 125) * PLAN_SCALE,
+      height: 0.08,
+      depth: 0.08,
+      material: materials.trim,
+      collides: false,
+    });
+  });
+  scene.add(roof);
+
   return {
     scene,
+    environment,
+    roof,
     materials,
     colliders,
     lights,
