@@ -1181,3 +1181,148 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* Reference-inspired floating controls: soft grey glass, light line icons,
+   and a single warm yellow accent for the current state. These deliberately
+   come last so the older theme rules cannot undo the visual language. */
+.dock, .mobile-nav {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(40, 45, 43, 0.76);
+  box-shadow: 0 16px 42px rgba(20, 25, 23, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(24px) saturate(125%);
+  -webkit-backdrop-filter: blur(24px) saturate(125%);
+}
+.dock-link, .dock-icon, .mobile-nav button {
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.82);
+}
+.dock-link:hover, .dock-icon:hover, .mobile-nav button:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+}
+.dock-link.active, .mobile-nav button.active {
+  color: #25271f;
+  background: #f2c14e;
+  box-shadow: 0 5px 16px rgba(242, 193, 78, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.dock-brand .brand-mark {
+  color: #f4f5f0;
+  background: rgba(255, 255, 255, 0.12);
+}
+.mobile-nav button { border-radius: 15px; }
+.mobile-nav button.active { border-radius: 15px; }
+
+.scene-view-toggle,
+.scene-experience-toggle,
+.scene-camera-bar,
+.scene-quick-controls,
+.scene-roof-control,
+.scene-3d-sensors > span,
+.scene-3d-hint,
+.walk-start-card,
+.walk-instructions,
+.walk-touch-pad {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(40, 45, 43, 0.76);
+  box-shadow: 0 7px 20px rgba(20, 25, 23, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(20px) saturate(125%);
+  -webkit-backdrop-filter: blur(20px) saturate(125%);
+}
+.scene-view-toggle button,
+.scene-experience-toggle button,
+.scene-camera-bar button,
+.scene-quick-controls button,
+.scene-roof-control,
+.scene-3d-hint strong,
+.scene-3d-hint > div > span,
+.walk-start-card > strong,
+.walk-start-card p,
+.walk-instructions {
+  color: rgba(255, 255, 255, 0.84);
+}
+.scene-view-toggle button:hover,
+.scene-experience-toggle button:hover,
+.scene-camera-bar button:hover,
+.scene-quick-controls button:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+}
+.scene-view-toggle button.selected,
+.scene-experience-toggle button.selected,
+.scene-camera-bar button.selected,
+.scene-quick-controls button.active,
+.scene-roof-control.removed {
+  color: #25271f;
+  background: #f2c14e;
+  box-shadow: 0 4px 12px rgba(242, 193, 78, 0.24);
+}
+.scene-camera-bar button:hover.selected,
+.scene-camera-bar button.selected:hover { color: #25271f; background: #f2c14e; }
+.scene-quick-controls button.active i { background: #25271f; box-shadow: 0 0 0 3px rgba(37, 39, 31, 0.12); }
+.scene-3d-sensors > span,
+.scene-3d-sensors strong,
+.scene-3d-sensors svg { color: #f4f5f0; }
+.scene-3d-sensors > span:first-child svg { color: #f2c14e; }
+.scene-3d-hint strong { color: #fff; }
+
+.icon-button {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(40, 45, 43, 0.72);
+  color: #f4f5f0;
+}
+.icon-button:hover { color: #25271f; background: #f2c14e; }
+.profile-button { color: #f4f5f0; background: rgba(40, 45, 43, 0.72); }
+
+.plan-control {
+  border-color: rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(40, 45, 43, 0.8);
+  color: #f4f5f0;
+  box-shadow: 0 3px 11px rgba(20, 25, 23, 0.16);
+}
+.plan-control > svg { color: #f4f5f0; }
+.plan-control > b { color: rgba(255, 255, 255, 0.72); }
+.plan-control:hover { background: rgba(55, 62, 58, 0.9); }
+.plan-control.active {
+  border-color: #f2c14e;
+  background: #f2c14e;
+  color: #25271f;
+}
+.plan-control.active > svg,
+.plan-control.active > b { color: #25271f; }
+.plan-control.selected { border-color: #f2c14e; box-shadow: 0 0 0 2px rgba(242, 193, 78, 0.28); }
+
+.room-segments {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(40, 45, 43, 0.76);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+.room-segments button { color: rgba(255, 255, 255, 0.84); }
+.room-segments button:hover { color: #fff; background: rgba(255, 255, 255, 0.14); }
+.room-segments button.selected { color: #25271f; background: #f2c14e; }
+
+.device-symbol,
+.sensor-icon,
+.energy-icon,
+.history-icon,
+.prediction-orb {
+  border-radius: 50%;
+  background: rgba(40, 45, 43, 0.8);
+  color: #f4f5f0;
+}
+.device-symbol.active,
+.prediction-orb.ready {
+  background: #f2c14e;
+  color: #25271f;
+}
+.device-row.selected { border-color: rgba(242, 193, 78, 0.55); background: rgba(242, 193, 78, 0.1); }
+.ios-toggle { background: rgba(80, 88, 83, 0.55); }
+.ios-toggle.on { background: #f2c14e; box-shadow: 0 0 0 3px rgba(242, 193, 78, 0.16); }
+.ios-toggle.on > span { background: #fff; }
+
+.walk-start-card > span { color: #f2c14e; }
+.walk-start-card button { color: #25271f; background: #f2c14e; }
+.walk-start-card button:hover { background: #ffd76f; }
+.walk-touch-pad button { color: #f4f5f0; background: rgba(255, 255, 255, 0.12); }
+.walk-touch-pad button:active { color: #25271f; background: #f2c14e; }

@@ -17,7 +17,7 @@ Commencer par `docs/GUIDE.md`.
 
 ## Plan interactif (React + SVG)
 
-L'interface recommandée se trouve dans `frontend/`. Elle affiche un plan interactif et une villa 3D avec salon, cuisine, salle de bain, entrée, piscine et jardin. Le dock latéral ouvre chaque zone précisément. Les lampes, le ventilateur, la porte (`open`/`closed`) et l'alarme sont reliés aux commandes de l'API.
+L'interface recommandée se trouve dans `frontend/`. Elle affiche un plan interactif et une villa 3D agrandie avec deux ailes : salon, cuisine, salle de bain, entrée, chambre, bureau, gîte, garage, piscine et jardin. Le dock latéral et les points de vue 3D ouvrent chaque zone précisément. Les lampes, le ventilateur, la porte (`open`/`closed`) et l'alarme sont reliés aux commandes de l'API.
 
 1. Démarrer l'API et PostgreSQL en suivant `docs/GUIDE.md`.
 2. Dans `frontend/`, lancer `npm install` puis `npm run dev`.

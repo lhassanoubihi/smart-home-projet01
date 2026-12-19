@@ -25,10 +25,39 @@ const PLAN_CENTER_X = 481.5;
 const PLAN_CENTER_Y = 278;
 const FLOOR_HEIGHT = 0.16;
 const WALL_HEIGHT = 2.65;
+const VILLA_LEFT_PLAN = -175;
+const VILLA_RIGHT_PLAN = 1138;
 export const POOL_POSITION = { x: -3.7, z: 5.8, width: 4.4, depth: 1.8 };
 
 const planX = (value) => (value - PLAN_CENTER_X) * PLAN_SCALE;
 const planZ = (value) => (value - PLAN_CENTER_Y) * PLAN_SCALE;
+
+// Camera presets live beside the geometry so the larger villa keeps its room
+// navigation aligned with the actual cutaway and walkthrough coordinates.
+export const CAMERA_PRESETS = {
+  overview: { position: [20, 14, 26], target: [0, 0.55, 0] },
+  salon: { position: [4.8, 5.4, 7.2], target: [-2.25, 0.85, 0] },
+  cuisine: { position: [7.8, 5.5, 4.8], target: [3.25, 0.85, -1.8] },
+  salleDeBain: { position: [9.2, 5.8, 7.8], target: [4.5, 0.85, 1.8] },
+  entree: { position: [5.8, 4.8, 8.2], target: [1.75, 0.85, 1.8] },
+  piscine: { position: [2, 7, 17], target: [POOL_POSITION.x, 0, POOL_POSITION.z] },
+  chambre: {
+    position: [planX(-25) - 1.8, 3.4, planZ(68) + 0.45],
+    target: [planX(-25), 0.85, planZ(174)],
+  },
+  bureau: {
+    position: [planX(-25) + 2.4, 5.8, planZ(488) + 3.8],
+    target: [planX(-25), 0.85, planZ(386)],
+  },
+  gite: {
+    position: [planX(988) + 1.8, 3.4, planZ(68) + 0.45],
+    target: [planX(988) + 0.9, 0.85, planZ(174)],
+  },
+  garage: {
+    position: [planX(988) - 2.4, 5.8, planZ(488) + 3.8],
+    target: [planX(988), 0.85, planZ(386)],
+  },
+};
 
 function makeWoodTexture() {
   const canvas = document.createElement("canvas");
@@ -522,19 +551,19 @@ function addHouseFurniture(scene, colliders, materials) {
   const counterZ = planZ(131);
   addBox(scene, colliders, {
     x: counterX, z: counterZ, y: FLOOR_HEIGHT,
-    width: 4.72, height: 0.81, depth: 0.74,
+    width: 3.4, height: 0.81, depth: 0.74,
     material: materials.ivory, collides: true,
   });
   addBox(scene, colliders, {
     x: counterX, z: counterZ - 0.02, y: FLOOR_HEIGHT + 0.81,
-    width: 4.82, height: 0.09, depth: 0.82,
+    width: 3.5, height: 0.09, depth: 0.82,
     material: materials.stone, radius: 0.035,
   });
-  for (let index = 0; index < 5; index += 1) {
-    const doorX = counterX - 1.84 + index * 0.92;
+  for (let index = 0; index < 4; index += 1) {
+    const doorX = counterX - 1.23 + index * 0.82;
     addBox(scene, colliders, {
       x: doorX, z: counterZ + 0.38, y: FLOOR_HEIGHT + 0.1,
-      width: 0.82, height: 0.62, depth: 0.035,
+      width: 0.72, height: 0.62, depth: 0.035,
       material: index % 2 ? materials.trim : materials.ivory,
     });
     addBox(scene, colliders, {
@@ -544,24 +573,24 @@ function addHouseFurniture(scene, colliders, materials) {
     });
   }
   addBox(scene, colliders, {
-    x: planX(572), z: planZ(130), y: FLOOR_HEIGHT + 0.91,
+    x: planX(630), z: planZ(130), y: FLOOR_HEIGHT + 0.91,
     width: 0.68, height: 0.1, depth: 0.38,
     material: materials.darkTrim, radius: 0.05,
   });
   addBox(scene, colliders, {
-    x: planX(572), z: planZ(130), y: FLOOR_HEIGHT + 0.94,
+    x: planX(630), z: planZ(130), y: FLOOR_HEIGHT + 0.94,
     width: 0.54, height: 0.07, depth: 0.27,
     material: materials.ceramic, radius: 0.06,
   });
   addBox(scene, colliders, {
-    x: planX(782), z: planZ(132), y: FLOOR_HEIGHT + 0.93,
+    x: planX(740), z: planZ(132), y: FLOOR_HEIGHT + 0.93,
     width: 0.65, height: 0.045, depth: 0.48,
     material: materials.black, radius: 0.035,
   });
   [0, 1, 2, 3].forEach((index) => {
     const burner = new Mesh(new CylinderGeometry(0.085, 0.085, 0.018, 20), materials.darkTrim);
     burner.position.set(
-      planX(768 + (index % 2) * 24),
+      planX(728 + (index % 2) * 24),
       FLOOR_HEIGHT + 0.97,
       planZ(124 + Math.floor(index / 2) * 18),
     );
@@ -569,10 +598,10 @@ function addHouseFurniture(scene, colliders, materials) {
   });
 
   const tableX = planX(655);
-  const tableZ = planZ(212);
+  const tableZ = planZ(230);
   addBox(scene, colliders, {
     x: tableX, z: tableZ, y: FLOOR_HEIGHT + 0.72,
-    width: 1.9, height: 0.12, depth: 0.96,
+    width: 1.5, height: 0.12, depth: 0.8,
     material: materials.paleOak, radius: 0.07, collides: true,
   });
   [-1, 1].forEach((sideX) => [-1, 1].forEach((sideZ) => {
@@ -584,29 +613,29 @@ function addHouseFurniture(scene, colliders, materials) {
       material: materials.walnut,
     });
   }));
-  [-1, 1].forEach((sideX) => [-1, 1].forEach((sideZ) => {
-    const chairX = tableX + sideX * 0.68;
-    const chairZ = tableZ + sideZ * 0.83;
+  [-1, 1].forEach((sideX) => {
+    const chairX = tableX + sideX * 1.0;
+    const chairZ = tableZ;
     addBox(scene, colliders, {
       x: chairX, z: chairZ, y: FLOOR_HEIGHT + 0.45,
-      width: 0.62, height: 0.12, depth: 0.58,
+      width: 0.5, height: 0.12, depth: 0.5,
       material: materials.fabric, radius: 0.05, collides: true,
     });
     addBox(scene, colliders, {
-      x: chairX, z: chairZ + sideZ * 0.24, y: FLOOR_HEIGHT + 0.65,
-      width: 0.62, height: 0.48, depth: 0.1,
+      x: chairX + sideX * 0.22, z: chairZ, y: FLOOR_HEIGHT + 0.65,
+      width: 0.1, height: 0.48, depth: 0.5,
       material: materials.paleOak, radius: 0.04,
     });
-  }));
+  });
   addPlant(scene, materials, planX(795), planZ(231), 0.64);
 
   addBox(scene, colliders, {
-    x: planX(584), z: planZ(365), y: FLOOR_HEIGHT + 0.25,
+    x: planX(584), z: planZ(450), y: FLOOR_HEIGHT + 0.25,
     width: 1.92, height: 0.5, depth: 0.48,
     material: materials.walnut, radius: 0.04, collides: true,
   });
   addBox(scene, colliders, {
-    x: planX(584), z: planZ(351), y: FLOOR_HEIGHT + 0.52,
+    x: planX(584), z: planZ(436), y: FLOOR_HEIGHT + 0.52,
     width: 2.02, height: 0.08, depth: 0.55,
     material: materials.paleOak, radius: 0.04,
   });
@@ -616,45 +645,45 @@ function addHouseFurniture(scene, colliders, materials) {
   entryMat.receiveShadow = true;
   scene.add(entryMat);
 
-  const tubX = planX(751);
-  const tubZ = planZ(354);
+  const tubX = planX(772);
+  const tubZ = planZ(450);
   addBox(scene, colliders, {
     x: tubX, z: tubZ, y: FLOOR_HEIGHT + 0.23,
-    width: 2.23, height: 0.46, depth: 0.9,
+    width: 2.0, height: 0.46, depth: 0.9,
     material: materials.ceramic, radius: 0.19, collides: true,
   });
   addBox(scene, colliders, {
     x: tubX, z: tubZ, y: FLOOR_HEIGHT + 0.38,
-    width: 1.94, height: 0.045, depth: 0.62,
+    width: 1.72, height: 0.045, depth: 0.62,
     material: materials.glass, radius: 0.14,
   });
   addBox(scene, colliders, {
-    x: planX(713), z: planZ(429), y: FLOOR_HEIGHT + 0.4,
-    width: 1.1, height: 0.8, depth: 0.72,
+    x: planX(810), z: planZ(320), y: FLOOR_HEIGHT + 0.4,
+    width: 0.72, height: 0.8, depth: 1.1,
     material: materials.paleOak, radius: 0.05, collides: true,
   });
   addBox(scene, colliders, {
-    x: planX(713), z: planZ(429), y: FLOOR_HEIGHT + 0.81,
-    width: 1.16, height: 0.075, depth: 0.78,
+    x: planX(810), z: planZ(320), y: FLOOR_HEIGHT + 0.81,
+    width: 0.78, height: 0.075, depth: 1.16,
     material: materials.stone, radius: 0.04,
   });
   const bathBasin = new Mesh(new SphereGeometry(0.25, 24, 16), materials.ceramic);
-  bathBasin.scale.set(1.25, 0.3, 0.72);
-  bathBasin.position.set(planX(713), FLOOR_HEIGHT + 0.87, planZ(429));
+  bathBasin.scale.set(0.72, 0.3, 1.25);
+  bathBasin.position.set(planX(810), FLOOR_HEIGHT + 0.87, planZ(320));
   bathBasin.castShadow = true;
   scene.add(bathBasin);
   addBox(scene, colliders, {
-    x: planX(786), z: planZ(421), y: FLOOR_HEIGHT + 0.2,
+    x: planX(690), z: planZ(465), y: FLOOR_HEIGHT + 0.2,
     width: 0.48, height: 0.4, depth: 0.63,
     material: materials.ceramic, radius: 0.19, collides: true,
   });
   addBox(scene, colliders, {
-    x: planX(786), z: planZ(397), y: FLOOR_HEIGHT + 0.2,
+    x: planX(690), z: planZ(441), y: FLOOR_HEIGHT + 0.2,
     width: 0.47, height: 0.38, depth: 0.34,
     material: materials.ceramic, radius: 0.04,
   });
 
-  addPlant(scene, materials, planX(809), planZ(465), 0.78);
+  addPlant(scene, materials, planX(680), planZ(300), 0.78);
 }
 
 function addFrontDoor(scene, materials) {
@@ -823,16 +852,16 @@ function addPoolAndGarden(scene, materials) {
   scene.add(canopy);
 
   // Une basse clôture et des haies donnent un vrai extérieur au lieu d'un sol infini.
-  addBox(scene, [], { x: 0, y: -0.18, z: -4.15, width: 14.2, height: 0.42, depth: 0.18, material: materials.stone, radius: 0.025 });
-  [-7.1, 7.1].forEach((fenceX) => addBox(scene, [], { x: fenceX, y: -0.18, z: -0.15, width: 0.18, height: 0.42, depth: 7.85, material: materials.stone, radius: 0.025 }));
-  [-5.8, -4.35, -2.9, 2.8, 4.25, 5.7].forEach((hedgeX, index) => {
+  addBox(scene, [], { x: 0, y: -0.18, z: -4.15, width: 24.2, height: 0.42, depth: 0.18, material: materials.stone, radius: 0.025 });
+  [-11.7, 11.7].forEach((fenceX) => addBox(scene, [], { x: fenceX, y: -0.18, z: -0.15, width: 0.18, height: 0.42, depth: 7.85, material: materials.stone, radius: 0.025 }));
+  [-10.4, -8.7, -7, -5.3, -3.6, 3.6, 5.3, 7, 8.7, 10.4].forEach((hedgeX, index) => {
     const hedge = new Mesh(new SphereGeometry(0.48 + (index % 2) * 0.08, 12, 8), index % 2 ? materials.green : materials.darkGreen);
     hedge.position.set(hedgeX, 0.12, 8.15);
     hedge.scale.set(1.25, 0.7, 0.72);
     hedge.castShadow = true;
     scene.add(hedge);
   });
-  [-5.7, -4.9, 4.9, 5.7].forEach((flowerX, index) => {
+  [-10.2, -8.5, -6.8, -5.1, 5.1, 6.8, 8.5, 10.2].forEach((flowerX, index) => {
     const flower = new Mesh(new SphereGeometry(0.09, 10, 8), index % 2 ? materials.pink : materials.ivory);
     flower.position.set(flowerX, 0.02, 7.82);
     scene.add(flower);
@@ -862,17 +891,226 @@ function addLandscape(scene, materials) {
     stone.receiveShadow = true;
     scene.add(stone);
   }
-  addTree(scene, materials, -6.85, 5.0, 0.92);
-  addTree(scene, materials, 6.9, 5.15, 1.05);
-  addTree(scene, materials, -6.7, -4.9, 0.82);
-  addTree(scene, materials, 6.5, -5.1, 0.76);
-  [-4.7, -3.25, 3.55, 5.05].forEach((x, index) => {
+  addTree(scene, materials, -10.35, 5.0, 0.92);
+  addTree(scene, materials, 10.4, 5.15, 1.05);
+  addTree(scene, materials, -10.3, -4.9, 0.82);
+  addTree(scene, materials, 10.35, -5.1, 0.76);
+  [-10.1, -8.3, -6.5, 6.5, 8.3, 10.1].forEach((x, index) => {
     const shrub = new Mesh(new SphereGeometry(0.34 + (index % 2) * 0.08, 12, 8), index % 2 ? materials.green : materials.darkGreen);
     shrub.position.set(x, 0.12, planZ(488) + 0.32);
     shrub.scale.set(1.25, 0.72, 0.9);
     shrub.castShadow = true;
     scene.add(shrub);
   });
+}
+
+function addVillaExtensions(scene, colliders, materials, cutawayFront, walkthroughFront, lights) {
+  const back = planZ(68);
+  const middle = planZ(280);
+  const front = planZ(488);
+  const leftStart = planX(VILLA_LEFT_PLAN);
+  const leftEnd = planX(125);
+  const rightStart = planX(838);
+  const rightEnd = planX(VILLA_RIGHT_PLAN);
+  const leftCenter = planX(-25);
+  const rightCenter = planX(988);
+
+  // Two furnished wings make the villa approximately 22.3 m wide while
+  // retaining the original living core and its direct connections.
+  addFloor(scene, leftCenter, (back + middle) / 2, leftEnd - leftStart, middle - back, materials.woodFloor);
+  addFloor(scene, leftCenter, (middle + front) / 2, leftEnd - leftStart, front - middle, materials.woodFloor);
+  addFloor(scene, rightCenter, (back + middle) / 2, rightEnd - rightStart, middle - back, materials.tileFloor);
+  addFloor(scene, rightCenter, (middle + front) / 2, rightEnd - rightStart, front - middle, materials.slab);
+
+  // Exterior shell: large windows on the bedroom wings and a real garage
+  // opening on the right wing.
+  [leftStart, rightEnd].forEach((wallX) => {
+    addWall(scene, colliders, materials, {
+      axis: "z", fixed: wallX, start: back, end: middle,
+      material: materials.outerWall,
+      openings: [{ center: planZ(174), width: 1.55, kind: "window", sill: 0.78 }],
+    });
+  });
+  addWall(scene, colliders, materials, {
+    axis: "z", fixed: leftStart, start: middle, end: front,
+    material: materials.outerWall,
+    openings: [{ center: planZ(386), width: 1.55, kind: "window", sill: 0.78 }],
+  });
+  addWall(scene, colliders, materials, {
+    axis: "z", fixed: rightEnd, start: middle, end: front,
+    material: materials.outerWall,
+    openings: [{ center: planZ(386), width: 2.85, kind: "door", top: 2.35 }],
+  });
+  [
+    { start: leftStart, end: leftEnd, center: leftCenter },
+    { start: rightStart, end: rightEnd, center: rightCenter },
+  ].forEach(({ start, end, center }) => {
+    addWall(scene, colliders, materials, {
+      axis: "x", fixed: back, start, end,
+      material: materials.outerWall,
+      openings: [{ center, width: 1.8, kind: "window", sill: 0.78 }],
+    });
+    addWall(scene, colliders, materials, {
+      axis: "x", fixed: middle, start, end,
+      thickness: 0.12, material: materials.wall,
+    });
+  });
+
+  // The cutaway keeps a low front wall; the immersive mode restores the full
+  // facade with windows, just like the original living core.
+  [
+    { start: leftStart, end: leftEnd, center: leftCenter },
+    { start: rightStart, end: rightEnd, center: rightCenter },
+  ].forEach(({ start, end, center }) => {
+    addWall(cutawayFront, [], materials, {
+      axis: "x", fixed: front, start, end,
+      height: 0.94, material: materials.outerWall,
+    });
+    addWall(walkthroughFront, colliders, materials, {
+      axis: "x", fixed: front, start, end,
+      material: materials.outerWall,
+      openings: [{ center, width: 1.8, kind: "window", sill: 0.78 }],
+    });
+    for (let index = 0; index < 7; index += 1) {
+      addBox(walkthroughFront, [], {
+        x: center + (index - 3) * 0.16,
+        y: FLOOR_HEIGHT,
+        z: front + 0.1,
+        width: 0.045,
+        height: 2.08,
+        depth: 0.06,
+        material: materials.oak,
+      });
+    }
+  });
+
+  const addBed = (x, z, width = 1.75) => {
+    addBox(scene, colliders, {
+      x, z, y: FLOOR_HEIGHT + 0.06, width, height: 0.22, depth: 2.0,
+      material: materials.walnut, radius: 0.06, collides: true,
+    });
+    addBox(scene, [], {
+      x, z, y: FLOOR_HEIGHT + 0.28, width: width - 0.08, height: 0.22, depth: 1.92,
+      material: materials.ivory, radius: 0.08,
+    });
+    addBox(scene, [], {
+      x, z: z + 0.35, y: FLOOR_HEIGHT + 0.5, width: width - 0.06, height: 0.07, depth: 1.18,
+      material: materials.fabric, radius: 0.035,
+    });
+    [-0.36, 0.36].forEach((offset) => addBox(scene, [], {
+      x: x + offset * width, z: z - 0.65, y: FLOOR_HEIGHT + 0.52,
+      width: width * 0.36, height: 0.12, depth: 0.38,
+      material: materials.cushion, radius: 0.07,
+    }));
+    [-1, 1].forEach((side) => addBox(scene, colliders, {
+      x: x + side * (width / 2 + 0.3), z: z - 0.65, y: FLOOR_HEIGHT,
+      width: 0.42, height: 0.45, depth: 0.42,
+      material: materials.paleOak, radius: 0.04, collides: true,
+    }));
+    addBox(scene, [], {
+      x, z, y: FLOOR_HEIGHT + 0.005, width: width + 1.0, height: 0.018, depth: 2.45,
+      material: materials.rug, radius: 0.02,
+    });
+  };
+
+  // Chambre · lit, rangements et lumière chaude.
+  addBed(leftCenter, back + 1.45);
+  addBox(scene, colliders, {
+    x: leftStart + 0.42, z: back + 1.5, y: FLOOR_HEIGHT,
+    width: 0.55, height: 2.05, depth: 1.65,
+    material: materials.paleOak, radius: 0.035, collides: true,
+  });
+  addPlant(scene, materials, leftStart + 0.55, front - 0.55, 0.85);
+
+  // Bureau · table de travail, chaise, bibliothèque et coin lecture.
+  addBox(scene, colliders, {
+    x: leftCenter, z: middle + 0.72, y: FLOOR_HEIGHT + 0.7,
+    width: 1.8, height: 0.09, depth: 0.65,
+    material: materials.walnut, radius: 0.035, collides: true,
+  });
+  [-0.72, 0.72].forEach((offset) => addBox(scene, [], {
+    x: leftCenter + offset, z: middle + 0.72, y: FLOOR_HEIGHT,
+    width: 0.07, height: 0.7, depth: 0.5, material: materials.darkTrim,
+  }));
+  addBox(scene, [], {
+    x: leftCenter, z: middle + 0.7, y: FLOOR_HEIGHT + 0.82,
+    width: 0.62, height: 0.38, depth: 0.05,
+    material: materials.screen, radius: 0.025,
+  });
+  addBox(scene, colliders, {
+    x: leftCenter, z: middle + 1.55, y: FLOOR_HEIGHT,
+    width: 0.58, height: 0.45, depth: 0.58,
+    material: materials.fabric, radius: 0.09, collides: true,
+  });
+  addBox(scene, colliders, {
+    x: leftStart + 0.42, z: front - 0.65, y: FLOOR_HEIGHT,
+    width: 0.5, height: 1.8, depth: 1.0,
+    material: materials.paleOak, radius: 0.03, collides: true,
+  });
+  addBox(scene, colliders, {
+    x: leftCenter + 1.35, z: front - 0.8, y: FLOOR_HEIGHT,
+    width: 0.85, height: 0.48, depth: 0.85,
+    material: materials.cushion, radius: 0.12, collides: true,
+  });
+  addPlant(scene, materials, leftEnd - 0.55, middle + 0.5, 0.8);
+
+  // Gîte · une chambre d'amis compacte avec coin kitchenette.
+  addBed(rightCenter + 0.9, back + 1.45, 1.45);
+  addBox(scene, colliders, {
+    x: rightCenter - 1.65, z: back + 0.35, y: FLOOR_HEIGHT,
+    width: 1.4, height: 0.85, depth: 0.5,
+    material: materials.counter, radius: 0.035, collides: true,
+  });
+  addBox(scene, colliders, {
+    x: rightCenter + 1.75, z: middle - 0.45, y: FLOOR_HEIGHT,
+    width: 0.65, height: 1.8, depth: 0.65,
+    material: materials.ivory, radius: 0.04, collides: true,
+  });
+  addBox(scene, colliders, {
+    x: rightCenter - 1.3, z: middle - 0.65, y: FLOOR_HEIGHT + 0.62,
+    width: 1.0, height: 0.08, depth: 0.7,
+    material: materials.walnut, radius: 0.04, collides: true,
+  });
+  [-0.32, 0.32].forEach((offset) => addBox(scene, [], {
+    x: rightCenter - 1.3 + offset, z: middle - 0.65, y: FLOOR_HEIGHT,
+    width: 0.06, height: 0.62, depth: 0.5, material: materials.darkTrim,
+  }));
+
+  // Garage · une voiture stylisée et des rangements, avec passage latéral.
+  const garageZ = (middle + front) / 2;
+  const carX = rightCenter + 0.5;
+  addBox(scene, colliders, {
+    x: carX, z: garageZ, y: FLOOR_HEIGHT + 0.28,
+    width: 3.5, height: 0.42, depth: 1.55,
+    material: materials.darkTrim, radius: 0.16, collides: true,
+  });
+  addBox(scene, [], {
+    x: carX - 0.25, z: garageZ, y: FLOOR_HEIGHT + 0.7,
+    width: 2.0, height: 0.55, depth: 1.42,
+    material: materials.glass, radius: 0.18,
+  });
+  addBox(scene, [], {
+    x: carX - 0.25, z: garageZ, y: FLOOR_HEIGHT + 1.23,
+    width: 1.75, height: 0.08, depth: 1.35,
+    material: materials.darkTrim, radius: 0.04,
+  });
+  [-1.25, 1.25].forEach((offset) => [-0.82, 0.82].forEach((side) => {
+    const wheel = new Mesh(new CylinderGeometry(0.31, 0.31, 0.18, 20), materials.black);
+    wheel.rotation.x = Math.PI / 2;
+    wheel.position.set(carX + offset, FLOOR_HEIGHT + 0.31, garageZ + side);
+    wheel.castShadow = true;
+    scene.add(wheel);
+  }));
+  [-1.75, 1.75].forEach((offset) => addBox(scene, colliders, {
+    x: rightCenter + offset, z: front - 0.38, y: FLOOR_HEIGHT,
+    width: 0.7, height: 0.7, depth: 0.45,
+    material: materials.paleOak, radius: 0.04, collides: true,
+  }));
+
+  [
+    [leftCenter, back + 1.5], [leftCenter, front - 1.0],
+    [rightCenter, back + 1.5], [rightCenter, front - 1.0],
+  ].forEach(([x, z]) => addPendant(scene, materials, lights, x, z));
 }
 
 export function createHouseScene() {
@@ -884,13 +1122,13 @@ export function createHouseScene() {
   const hemisphere = new HemisphereLight(0xfff6e9, 0x829084, 1.55);
   scene.add(hemisphere);
   const sun = new DirectionalLight(0xfff0d7, 2.4);
-  sun.position.set(-5.5, 10, 7);
+  sun.position.set(-12, 18, 14);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1536, 1536);
-  sun.shadow.camera.left = -11;
-  sun.shadow.camera.right = 11;
-  sun.shadow.camera.top = 10;
-  sun.shadow.camera.bottom = -10;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -16;
+  sun.shadow.camera.right = 16;
+  sun.shadow.camera.top = 14;
+  sun.shadow.camera.bottom = -14;
   sun.shadow.bias = -0.00015;
   sun.shadow.radius = 4;
   scene.add(sun);
@@ -906,7 +1144,7 @@ export function createHouseScene() {
     nightBackground: new Color("#14232d"),
   };
   scene.background = environment.dayBackground.clone();
-  scene.fog = new Fog(environment.dayBackground, 18, 48);
+  scene.fog = new Fog(environment.dayBackground, 38, 95);
 
   materials.grass.map.repeat.set(18, 18);
   const ground = new Mesh(new PlaneGeometry(80, 80), materials.grass);
@@ -916,15 +1154,19 @@ export function createHouseScene() {
   scene.add(ground);
   addLandscape(scene, materials);
 
-  const houseCenterX = planX((125 + 838) / 2);
+  const villaMinX = planX(VILLA_LEFT_PLAN);
+  const villaMaxX = planX(VILLA_RIGHT_PLAN);
+  const houseCenterX = (villaMinX + villaMaxX) / 2;
   const houseCenterZ = planZ((68 + 488) / 2);
+  const villaWidth = villaMaxX - villaMinX;
+  const villaDepth = (488 - 68) * PLAN_SCALE;
   addBox(scene, colliders, {
     x: houseCenterX,
     y: -0.16,
     z: houseCenterZ,
-    width: (838 - 125) * PLAN_SCALE + 0.3,
+    width: villaWidth + 0.3,
     height: 0.32,
-    depth: (488 - 68) * PLAN_SCALE + 0.3,
+    depth: villaDepth + 0.3,
     material: materials.slab,
   });
 
@@ -980,14 +1222,17 @@ export function createHouseScene() {
   addWall(scene, colliders, materials, {
     axis: "z", fixed: planX(125), start: planZ(68), end: planZ(488),
     material: materials.outerWall,
-    openings: [{ center: planZ(236), width: 1.1, kind: "window", sill: 0.86 }],
+    openings: [
+      { center: planZ(174), width: 1.0, kind: "door" },
+      { center: planZ(430), width: 1.0, kind: "door" },
+    ],
   });
   addWall(scene, colliders, materials, {
     axis: "z", fixed: planX(838), start: planZ(68), end: planZ(488),
     material: materials.outerWall,
     openings: [
-      { center: planZ(180), width: 0.86, kind: "window", sill: 0.95 },
-      { center: planZ(380), width: 0.9, kind: "window", sill: 0.95 },
+      { center: planZ(174), width: 1.0, kind: "door" },
+      { center: planZ(386), width: 1.0, kind: "door" },
     ],
   });
 
@@ -1015,6 +1260,7 @@ export function createHouseScene() {
     openings: [{ center: planZ(366), width: 0.82, kind: "door" }],
   });
 
+  addVillaExtensions(scene, colliders, materials, cutawayFront, walkthroughFront, lights);
   addHouseFurniture(scene, colliders, materials);
 
   const fans = addFan(scene, materials, planX(220), planZ(332));
@@ -1032,15 +1278,15 @@ export function createHouseScene() {
   roof.name = "toit-et-panneaux-solaires";
   roof.visible = false;
   const ceiling = new Mesh(
-    new PlaneGeometry((838 - 125) * PLAN_SCALE + 0.3, (488 - 68) * PLAN_SCALE + 0.3),
+    new PlaneGeometry(villaWidth + 0.3, villaDepth + 0.3),
     materials.ceiling,
   );
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.set(houseCenterX, FLOOR_HEIGHT + WALL_HEIGHT, houseCenterZ);
   ceiling.receiveShadow = true;
   roof.add(ceiling);
-  const roofWidth = (838 - 125) * PLAN_SCALE + 0.58;
-  const roofDepth = (488 - 68) * PLAN_SCALE + 0.58;
+  const roofWidth = villaWidth + 0.58;
+  const roofDepth = villaDepth + 0.58;
   addBox(roof, [], {
     x: houseCenterX, y: FLOOR_HEIGHT + WALL_HEIGHT + 0.02, z: houseCenterZ,
     width: roofWidth, height: 0.16, depth: roofDepth,
@@ -1062,7 +1308,7 @@ export function createHouseScene() {
       x: houseCenterX,
       y: FLOOR_HEIGHT + WALL_HEIGHT - 0.09,
       z: houseCenterZ + offset,
-      width: (838 - 125) * PLAN_SCALE,
+      width: villaWidth,
       height: 0.08,
       depth: 0.08,
       material: materials.trim,
@@ -1076,6 +1322,20 @@ export function createHouseScene() {
     houseCenterZ,
     FLOOR_HEIGHT + WALL_HEIGHT + 0.23,
   );
+  // Deux verrières éclairent les ailes sans modifier la puissance solaire
+  // affichée dans le tableau de bord.
+  [planX(-25), planX(988)].forEach((x) => {
+    addBox(roof, [], {
+      x, y: FLOOR_HEIGHT + WALL_HEIGHT + 0.12, z: houseCenterZ - 1.25,
+      width: 1.35, height: 0.045, depth: 0.9,
+      material: materials.glass, radius: 0.025,
+    });
+    addBox(roof, [], {
+      x, y: FLOOR_HEIGHT + WALL_HEIGHT + 0.17, z: houseCenterZ - 1.25,
+      width: 1.5, height: 0.035, depth: 0.06,
+      material: materials.trim,
+    });
+  });
   scene.add(roof);
 
   return {
@@ -1092,8 +1352,8 @@ export function createHouseScene() {
     cutawayFront,
     walkthroughFront,
     bounds: {
-      minX: planX(125) + 0.22,
-      maxX: planX(838) - 0.22,
+      minX: villaMinX + 0.22,
+      maxX: villaMaxX - 0.22,
       minZ: planZ(68) + 0.22,
       maxZ: planZ(488) - 0.22,
     },

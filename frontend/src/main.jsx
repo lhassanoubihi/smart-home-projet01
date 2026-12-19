@@ -3,8 +3,11 @@ import { createRoot } from "react-dom/client";
 import {
   Activity,
   Bath,
+  Bed,
   BellRing,
   Box,
+  Briefcase,
+  Car,
   ChartNoAxesColumnIncreasing,
   ChevronDown,
   CircleHelp,
@@ -62,10 +65,23 @@ const ROOMS = [
   { id: "entree", label: "Entrée", Icon: DoorOpen },
 ];
 
+const VILLA_ROOMS = [
+  { id: "chambre", label: "Chambre", Icon: Bed },
+  { id: "bureau", label: "Bureau", Icon: Briefcase },
+  { id: "gite", label: "Gîte", Icon: House },
+  { id: "garage", label: "Garage", Icon: Car },
+];
+
 const AREA_NAV = [
   ...ROOMS,
+  ...VILLA_ROOMS,
   { id: "piscine", label: "Piscine", Icon: Waves },
 ];
+
+const planRoomForArea = (id) => {
+  if (id === "piscine") return "overview";
+  return ROOMS.some((room) => room.id === id) ? id : "salon";
+};
 
 const SENSORS = [
   { id: "temperature", label: "Température", unit: "°C", Icon: Thermometer, tint: "amber" },
@@ -301,7 +317,7 @@ function App() {
     setActiveSection(id);
     if (id === "overview" || AREA_NAV.some((area) => area.id === id)) {
       setSceneView("3d");
-      setSelectedRoom(id === "piscine" ? "overview" : id === "overview" ? "salon" : id);
+      setSelectedRoom(planRoomForArea(id));
       setRoomFocusSignal((value) => value + 1);
       setSceneFocusArea(id);
       setSceneFocusSignal((value) => value + 1);
@@ -827,7 +843,7 @@ function App() {
                         onCameraChange={(id) => {
                           setActiveSection(id);
                           if (AREA_NAV.some((area) => area.id === id)) {
-                            setSelectedRoom(id === "piscine" ? "overview" : id);
+                            setSelectedRoom(planRoomForArea(id));
                           } else if (id === "overview") {
                             setSelectedRoom("salon");
                           }
