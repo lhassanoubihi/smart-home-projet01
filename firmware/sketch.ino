@@ -1,7 +1,9 @@
 /* Smart Home - Projet 01 - ESP32 (Wokwi)
- * 6 capteurs : DHT22, LDR, PIR, HC-SR04, MQ-2 (indice relatif), contact magnetique
- * Actionneurs : LED, ventilateur (LED de substitution), servo (porte), buzzer
+ * 8 capteurs : DHT22, LDR, PIR, HC-SR04, MQ-2, contact magnetique,
+ * humidite du sol (analogique) et PM2.5 (entree analogique simulee dans Wokwi).
+ * Actionneurs : LED, ventilateur, servo, buzzer et pompe via relais.
  * RFID MFRC522, MQTT bidirectionnel avec TLS, regles locales prioritaires.
+ * Broches supplementaires : sol D36, PM2.5 D39, pompe D16.
  */
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -20,6 +22,7 @@ const int PIN_DHT = 4, PIN_LDR = 34, PIN_GAS = 35, PIN_PIR = 27;
 const int PIN_TRIG = 26, PIN_ECHO = 33, PIN_CONTACT = 32, PIN_BTN_MODE = 21;
 const int PIN_LED = 2, PIN_FAN = 25, PIN_SERVO = 13, PIN_BUZZER = 14;
 const int PIN_RFID_SS = 5, PIN_RFID_RST = 22;
+const int PIN_SOIL = 36, PIN_PM25 = 39, PIN_PUMP = 16;
 
 // ---------- Seuils (identiques a simulator/device_sim.py) ----------
 const float LUX_DARK = 100.0;
@@ -27,6 +30,8 @@ const float TEMP_FAN_ON = 28.0, TEMP_FAN_OFF = 26.0;
 const float GAS_ALERT = 60.0, GAS_CLEAR = 50.0;
 const unsigned long PRESENCE_HOLD_MS = 30000, DOOR_OPEN_MS = 5000;
 const unsigned long DOOR_LEFT_OPEN_MS = 30000, TELEMETRY_MS = 5000;
+const float SOIL_DRY = 35.0, SOIL_WET = 60.0;
+const float PM25_ALERT = 35.0, PM25_CLEAR = 25.0;
 
 DHT dht(PIN_DHT, DHT22);
 MFRC522 rfid(PIN_RFID_SS, PIN_RFID_RST);
@@ -35,8 +40,8 @@ WiFiClientSecure net;
 MQTTClient mqtt(1024);
 Preferences prefs;
 
-struct Sensors { float temp, hum, lux, gas, distance; bool presence, doorOpen; } s;
-bool ledOn = false, fanOn = false, buzzerOn = false, manualMode = false, gasAlarm = false;
+struct Sensors { float temp, hum, lux, gas, distance, soilMoisture, pm25; bool presence, doorOpen; } s;
+bool ledOn = false, fanOn = false, buzzerOn = false, pumpOn = false, manualMode = false, gasAlarm = false, airAlarm = false;
 bool doorCommandOpen = false;  // commande distante persistante, independante du buzzer
 unsigned long lastMotion = 0, doorUntil = 0, beepUntil = 0, doorOpenSince = 0;
 unsigned long lastTelemetry = 0, lastRetry = 0, lastAuthorized = 0;
@@ -122,6 +127,17 @@ float readDistance() {
   return us == 0 ? NAN : us / 58.0;
 }
 
+float readSoilMoisture() {
+  // Capteur capacitif analogique : valeur croissante quand le sol seche.
+  return constrain(100.0 - analogRead(PIN_SOIL) * 100.0 / 4095.0, 0.0, 100.0);
+}
+
+float readPm25() {
+  // Proxy analogique Wokwi ; remplacer cette lecture par un UART PMS5003
+  // sur le materiel reel si le modele le propose.
+  return constrain(analogRead(PIN_PM25) * 100.0 / 4095.0, 0.0, 100.0);
+}
+
 void readSensors() {
   static unsigned long lastDht = 0;
   if (millis() - lastDht >= 2000) {
@@ -133,6 +149,8 @@ void readSensors() {
   s.lux = readLux();
   // Recalibrage Wokwi : MQ-2 sur 5V varie d'environ 2150 (0.1 ppm) a 3700 (fort gaz)
   s.gas = constrain((analogRead(PIN_GAS) - 2100) * 100.0 / 1600.0, 0.0, 100.0);
+  s.soilMoisture = readSoilMoisture();
+  s.pm25 = readPm25();
   s.presence = digitalRead(PIN_PIR) == HIGH;
   static unsigned long lastDist = 0;
   if (millis() - lastDist >= 500) { lastDist = millis(); s.distance = readDistance(); }
@@ -145,7 +163,9 @@ void applyRules() {
   if (s.presence) { lastMotion = now; everMotion = true; }
   bool recent = everMotion && (now - lastMotion < PRESENCE_HOLD_MS);
 
-  // Securite gaz : prioritaire sur le mode manuel
+  // Securite gaz et qualite de l'air : prioritaires sur le mode manuel.
+  if (!airAlarm && s.pm25 >= PM25_ALERT) { airAlarm = true; publishAlert("air_quality", "particules PM2.5 elevees"); }
+  else if (airAlarm && s.pm25 < PM25_CLEAR) airAlarm = false;
   if (!gasAlarm && s.gas >= GAS_ALERT) { gasAlarm = true; publishAlert("gas", "indice relatif eleve (simule)"); }
   else if (gasAlarm && s.gas < GAS_CLEAR) { gasAlarm = false; buzzerOn = false; if (manualMode) fanOn = false; }
 
@@ -156,8 +176,14 @@ void applyRules() {
       else if (s.temp <= TEMP_FAN_OFF) fanOn = false;
     }
   }
-  if (gasAlarm) fanOn = true;
+  if (gasAlarm || airAlarm) fanOn = true;
   else if (!manualMode && !isnan(s.temp) && s.temp <= TEMP_FAN_OFF) fanOn = false;
+
+  // Hysteresis d'arrosage : evite de demarrer/arreter la pompe a chaque mesure.
+  if (!manualMode) {
+    if (s.soilMoisture < SOIL_DRY) pumpOn = true;
+    else if (s.soilMoisture > SOIL_WET) pumpOn = false;
+  }
 
   // Contact magnetique : ouverture sans badge, ou porte restee ouverte
   if (s.doorOpen && !contactWasOpen) {
@@ -180,6 +206,7 @@ void driveOutputs() {
   }
   digitalWrite(PIN_LED, ledOn);
   digitalWrite(PIN_FAN, fanOn);
+  digitalWrite(PIN_PUMP, pumpOn);
   bool sound = gasAlarm || buzzerOn || now < beepUntil;
   static bool sounding = false;
   if (sound != sounding) { sounding = sound; if (sound) tone(PIN_BUZZER, 2000); else noTone(PIN_BUZZER); }
@@ -226,6 +253,10 @@ void handleCommand(const String &payload) {
   else if (actuator == "door" && (value == "open" || value == "closed")) {
     if (value == "open") openDoor(true);
     else closeDoor();
+  }
+  else if (actuator == "pump" && (on || value == "off")) {
+    setMode(true);
+    pumpOn = on;
   }
   else if ((actuator == "led" || actuator == "fan" || actuator == "buzzer") && (on || value == "off")) {
     if (gasAlarm && !on && actuator != "led") { sendAck(id, "rejected", "alerte gaz : regle locale prioritaire"); return; }
@@ -289,10 +320,12 @@ void publishTelemetry() {
   v["presence"] = motionSinceLast ? 1 : 0;
   if (!isnan(s.distance)) v["distance"] = s.distance; else v["distance"] = nullptr;
   v["gas"] = s.gas;
+  v["soil_moisture"] = s.soilMoisture;
+  v["pm25"] = s.pm25;
   bool doorActive = s.doorOpen || doorCommandOpen || doorUntil != 0;
   v["door_open"] = doorActive ? 1 : 0;
   JsonObject a = d["actuators"].to<JsonObject>();
-  a["led"] = ledOn; a["fan"] = fanOn; a["door"] = doorActive; a["buzzer"] = gasAlarm || buzzerOn;
+  a["led"] = ledOn; a["fan"] = fanOn; a["door"] = doorActive; a["buzzer"] = gasAlarm || buzzerOn; a["pump"] = pumpOn;
   d["mode"] = manualMode ? "manual" : "auto";
   publishJson("telemetry", d);
   motionSinceLast = false;
@@ -303,6 +336,8 @@ void setup() {
   pinMode(PIN_PIR, INPUT); pinMode(PIN_TRIG, OUTPUT); pinMode(PIN_ECHO, INPUT);
   pinMode(PIN_CONTACT, INPUT_PULLUP); pinMode(PIN_BTN_MODE, INPUT_PULLUP);
   pinMode(PIN_LED, OUTPUT); pinMode(PIN_FAN, OUTPUT); pinMode(PIN_BUZZER, OUTPUT);
+  pinMode(PIN_SOIL, INPUT); pinMode(PIN_PM25, INPUT); pinMode(PIN_PUMP, OUTPUT);
+  digitalWrite(PIN_PUMP, LOW);
   dht.begin();
   SPI.begin(); rfid.PCD_Init();
   door.setPeriodHertz(50); door.attach(PIN_SERVO, 500, 2400); door.write(0);

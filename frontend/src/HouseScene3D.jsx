@@ -7,10 +7,21 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { DoorOpen, Fan, Layers, Lightbulb, Maximize2 } from "lucide-react";
+import { DoorOpen, Fan, Info, KeyRound, Layers, Lightbulb, Maximize2 } from "lucide-react";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
 import { CAMERA_PRESETS, createHouseScene } from "./houseScene";
+import "./scene-overlays.css";
+
+const OVERLAY_STORAGE_KEY = "smart-home-scene-overlays";
+
+function getInitialOverlays() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(OVERLAY_STORAGE_KEY) || "null");
+    if (saved && typeof saved === "object") return { badge: saved.badge !== false, information: saved.information !== false };
+  } catch { /* Defaults keep both accessories visible. */ }
+  return { badge: true, information: true };
+}
 
 const WALK_KEYS = {
   w: "forward",
@@ -106,10 +117,16 @@ export default function HouseScene3D({
   );
   const [activeCamera, setActiveCamera] = useState("overview");
   const [roofRemoved, setRoofRemoved] = useState(false);
+  const [visibleOverlays, setVisibleOverlays] = useState(getInitialOverlays);
+  propsRef.current.visibleOverlays = visibleOverlays;
   const roofRemovedRef = useRef(false);
   const activeCameraRef = useRef("overview");
   roofRemovedRef.current = roofRemoved;
   activeCameraRef.current = activeCamera;
+
+  useEffect(() => {
+    try { localStorage.setItem(OVERLAY_STORAGE_KEY, JSON.stringify(visibleOverlays)); } catch { /* Storage is optional. */ }
+  }, [visibleOverlays]);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -318,6 +335,8 @@ export default function HouseScene3D({
         const alarmOn = state.optimisticActuators?.buzzer ?? isOn(actuators.buzzer);
         const lux = Number(state.measurements?.light?.value);
         const daylight = Number.isFinite(lux) ? Math.max(0, Math.min(1, (lux - 60) / 1500)) : 0.72;
+        if (house.badgeMarker) house.badgeMarker.visible = state.visibleOverlays?.badge !== false;
+        if (house.informationCardMarker) house.informationCardMarker.visible = state.visibleOverlays?.information !== false;
         if (house.environment) {
           const lightMode = state.theme === "light";
           if (lightMode) {
@@ -592,6 +611,17 @@ export default function HouseScene3D({
           <Layers size={14} />
           <span>{roofRemoved ? "Rétablir le toit" : "Retirer le toit"}</span>
         </button>
+      )}
+
+      {!presentation && experience === "model" && (
+        <div className="scene-overlay-controls" aria-label="Affichage des accessoires 3D">
+          <button type="button" role="switch" aria-checked={visibleOverlays.badge} aria-label="Afficher le badge RFID" className={visibleOverlays.badge ? "visible" : ""} onClick={() => setVisibleOverlays((current) => ({ ...current, badge: !current.badge }))}>
+            <KeyRound size={13} /><span>Badge RFID</span><b>{visibleOverlays.badge ? "Affiché" : "Masqué"}</b>
+          </button>
+          <button type="button" role="switch" aria-checked={visibleOverlays.information} aria-label="Afficher la carte d’information" className={visibleOverlays.information ? "visible" : ""} onClick={() => setVisibleOverlays((current) => ({ ...current, information: !current.information }))}>
+            <Info size={13} /><span>Carte info</span><b>{visibleOverlays.information ? "Affichée" : "Masquée"}</b>
+          </button>
+        </div>
       )}
 
       {!presentation && experience === "model" && (

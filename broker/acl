@@ -1,4 +1,6 @@
-# Moindre privilege : un compte par composant
+# Moindre privilege : un compte par composant.
+# Les mesures soil_moisture/pm25 et actuator pump voyagent dans telemetry/commands :
+# aucun topic supplementaire ni droit supplementaire n'est necessaire.
 user esp32-groupe01
 topic write iot/groupe01/telemetry
 topic write iot/groupe01/status

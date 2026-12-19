@@ -16,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
+from typing import Literal
 
 from ml.predict import load_model, load_model_registry, predict
 
@@ -27,12 +28,21 @@ GROUP = os.getenv("GROUP_ID", "groupe01")
 DEVICE = f"esp32-{GROUP}"
 TZ = ZoneInfo(os.getenv("HOME_TZ", "Africa/Casablanca"))
 UNITS = {"temperature": "°C", "humidity": "%", "light": "lux", "presence": "bool",
-         "distance": "cm", "gas": "indice 0-100", "door_open": "bool"}
+         "distance": "cm", "gas": "indice 0-100", "door_open": "bool",
+         "soil_moisture": "%", "pm25": "µg/m³"}
+OPTIONAL_SENSORS = {"soil_moisture", "pm25"}
+MODULE_DEFINITIONS = {
+    "garden": {"label": "Jardin automatisé", "description": "Humidité du sol et arrosage commandé."},
+    "air_quality": {"label": "Qualité de l’air", "description": "Gaz, particules et alerte air."},
+    "voice_assistant": {"label": "Assistant vocal", "description": "Commandes locales du navigateur."},
+}
+DEFAULT_FEATURES = {"garden": True, "air_quality": True, "voice_assistant": False}
+CARD_LOCATIONS = {"Entrée", "Salon", "Cuisine", "Salle de bain", "Chambre", "Bureau", "Jardin"}
 # commandes autorisees par role (controle cote serveur)
-RIGHTS = {"admin": {"led", "fan", "buzzer", "door", "mode"}, "resident": {"led", "fan", "buzzer", "door", "mode"},
+RIGHTS = {"admin": {"led", "fan", "buzzer", "door", "mode", "pump"}, "resident": {"led", "fan", "buzzer", "door", "mode", "pump"},
           "invite": {"led"}}
-VALUES = {"led": {"on", "off"}, "fan": {"on", "off"}, "buzzer": {"on", "off"}, "door": {"open", "closed"}, "mode": {"auto", "manual"}}
-FAKE_CARDS = [("01:02:03:04", "resident", True), ("11:22:33:44", "invite", True), ("55:66:77:88", "invite", False)]
+VALUES = {"led": {"on", "off"}, "fan": {"on", "off"}, "buzzer": {"on", "off"}, "door": {"open", "closed"}, "mode": {"auto", "manual"}, "pump": {"on", "off"}}
+FAKE_CARDS = [("01:02:03:04", "resident", True, "Entrée"), ("11:22:33:44", "invite", True, "Salon"), ("55:66:77:88", "invite", False, "Jardin")]
 
 
 def db():
@@ -56,9 +66,9 @@ def init_db():
             if pw:
                 c.execute("INSERT INTO users(username,role,password_hash) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING",
                           (name, role, hash_pw(pw)))
-        for uid, owner, active in FAKE_CARDS:
-            c.execute("INSERT INTO cards(uid,user_id,active) SELECT %s,id,%s FROM users WHERE username=%s "
-                      "ON CONFLICT DO NOTHING", (uid, active, owner))
+        for uid, owner, active, location in FAKE_CARDS:
+            c.execute("INSERT INTO cards(uid,user_id,active,location) SELECT %s,id,%s,%s FROM users WHERE username=%s "
+                      "ON CONFLICT DO NOTHING", (uid, active, location, owner))
 
 # ---------------- MQTT ----------------
 client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"backend-{GROUP}-{secrets.token_hex(3)}")
@@ -68,7 +78,7 @@ def publish(leaf, payload, retain=False):
 
 def sync_cards():
     with db() as c:
-        rows = c.execute("SELECT c.uid,u.role,c.active FROM cards c JOIN users u ON u.id=c.user_id ORDER BY c.id LIMIT 10").fetchall()
+        rows = c.execute("SELECT c.uid,u.role,c.active,c.location FROM cards c JOIN users u ON u.id=c.user_id WHERE u.active=TRUE ORDER BY c.id LIMIT 10").fetchall()
     publish("cards", {"cards": rows}, retain=True)
 
 def parse_ts(v):
@@ -96,9 +106,12 @@ def ingest(leaf, d):
         ts = parse_ts(d.get("ts"))
         if leaf == "telemetry":
             msg_id = str(d["msg_id"])[:64]
+            values = d.get("values", {})
             for sensor, unit in UNITS.items():
-                v = d.get("values", {}).get(sensor)
-                v = float(v) if isinstance(v, (int, float)) else None
+                if sensor in OPTIONAL_SENSORS and sensor not in values:
+                    continue
+                v = values.get(sensor)
+                v = float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
                 c.execute('INSERT INTO measurements(device_id,sensor,value,unit,"timestamp",msg_id) VALUES(%s,%s,%s,%s,%s,%s) '
                           "ON CONFLICT DO NOTHING", (DEVICE, sensor, v, unit, ts, msg_id))
             state = {"actuators": d.get("actuators", {}), "mode": d.get("mode", "auto")}
@@ -107,12 +120,12 @@ def ingest(leaf, d):
             add_event(c, f"alerte:{d.get('type','?')}", str(d.get("detail", "")), str(d["msg_id"]), ts)
         elif leaf == "rfid":
             # decision d'acces revue cote serveur
-            card = c.execute("SELECT c.active,u.role FROM cards c JOIN users u ON u.id=c.user_id WHERE uid=%s", (d.get("uid"),)).fetchone()
-            ok = bool(d.get("granted"))
+            card = c.execute("SELECT c.active,u.role,u.active AS user_active FROM cards c JOIN users u ON u.id=c.user_id WHERE uid=%s", (d.get("uid"),)).fetchone()
+            ok = bool(d.get("granted")) and bool(card and card["active"] and card["user_active"])
             detail = f"uid={d.get('uid')} role={card['role'] if card else 'inconnu'}"
             add_event(c, "rfid:acces" if ok else "rfid:refus", detail, str(d["msg_id"]), ts)
-            if ok and not (card and card["active"]):
-                add_event(c, "alerte:rfid_incoherent", detail + " (acces local avec carte non active)")
+            if d.get("granted") and not (card and card["active"] and card["user_active"]):
+                add_event(c, "alerte:rfid_incoherent", detail + " (acces local avec carte ou compte non active)")
         elif leaf == "ack":
             c.execute("UPDATE commands SET status=%s, reason=%s, acked_at=now() WHERE id=%s AND status IN ('sent','expired')",
                       ("done" if d.get("status") == "done" else "rejected", str(d.get("reason", ""))[:200], d.get("id")))
@@ -237,15 +250,73 @@ def current_user(cred: HTTPAuthorizationCredentials = Depends(bearer)):
     except jwt.PyJWTError:
         raise HTTPException(401, "jeton invalide ou expire")
     with db() as c:
-        u = c.execute("SELECT id,username,role FROM users WHERE id=%s", (int(claims["sub"]),)).fetchone()
-    if not u:
-        raise HTTPException(401, "utilisateur supprime")
+        u = c.execute("SELECT id,username,role,active FROM users WHERE id=%s", (int(claims["sub"]),)).fetchone()
+    if not u or not u["active"]:
+        raise HTTPException(401, "compte inactif ou supprimé")
     return u
 
 def admin(u=Depends(current_user)):
     if u["role"] != "admin":
         raise HTTPException(403, "reserve a l'administrateur")
     return u
+
+
+def user_features(user_id: int) -> dict[str, bool]:
+    with db() as c:
+        rows = c.execute(
+            "SELECT feature,enabled FROM user_features WHERE user_id=%s", (user_id,)
+        ).fetchall()
+    saved = {row["feature"]: bool(row["enabled"]) for row in rows}
+    return {name: saved.get(name, default) for name, default in DEFAULT_FEATURES.items()}
+
+
+def save_features(c, user_id: int, features: dict[str, bool]):
+    unknown = set(features) - set(MODULE_DEFINITIONS)
+    if unknown:
+        raise HTTPException(422, f"Modules inconnus : {', '.join(sorted(unknown))}")
+    for feature, enabled in features.items():
+        c.execute(
+            "INSERT INTO user_features(user_id,feature,enabled) VALUES(%s,%s,%s) "
+            "ON CONFLICT(user_id,feature) DO UPDATE SET enabled=EXCLUDED.enabled",
+            (user_id, feature, bool(enabled)),
+        )
+
+
+def effective_features(user: dict) -> dict[str, bool]:
+    saved = user_features(user["id"])
+    if user["role"] == "admin":
+        # Les administrateurs ont tous les modules par défaut, mais une ligne
+        # user_features explicite permet de les désactiver individuellement.
+        with db() as c:
+            rows = c.execute("SELECT feature,enabled FROM user_features WHERE user_id=%s", (user["id"],)).fetchall()
+        saved.update({row["feature"]: bool(row["enabled"]) for row in rows})
+        return {name: saved.get(name, True) for name in MODULE_DEFINITIONS}
+    return saved
+
+
+def can_use_feature(user: dict, feature: str) -> bool:
+    if feature not in MODULE_DEFINITIONS:
+        return False
+    return bool(effective_features(user).get(feature, False))
+
+
+def require_feature(user: dict, feature: str):
+    if not can_use_feature(user, feature):
+        raise HTTPException(403, f"Le module {feature} est désactivé pour ce compte.")
+
+
+def public_user(row: dict) -> dict:
+    return {
+        "id": row["id"], "username": row["username"], "role": row["role"],
+        "active": bool(row["active"]), "features": effective_features(row),
+    }
+
+
+def validate_username(username: str):
+    if not username.strip() or any(char.isspace() for char in username):
+        raise HTTPException(422, "Le nom d’utilisateur ne doit pas contenir d’espaces.")
+    return username.strip()
+
 
 class Login(BaseModel):
     username: str = Field(max_length=40)
@@ -256,7 +327,20 @@ class Command(BaseModel):
     value: str
 
 class CardPatch(BaseModel):
-    active: bool
+    active: bool | None = None
+    location: str | None = None
+
+class UserCreate(BaseModel):
+    username: str = Field(min_length=2, max_length=40)
+    password: str = Field(min_length=8, max_length=100)
+    role: Literal["admin", "resident", "invite"] = "invite"
+    features: dict[str, bool] = {}
+
+class UserUpdate(BaseModel):
+    role: Literal["admin", "resident", "invite"] | None = None
+    active: bool | None = None
+    password: str | None = Field(default=None, min_length=8, max_length=100)
+    features: dict[str, bool] | None = None
 
 class ModelSelection(BaseModel):
     model_id: str = Field(max_length=40)
@@ -269,19 +353,30 @@ def login(body: Login, request: Request):
         raise HTTPException(429, "trop d'essais, reessayez dans une minute")
     with db() as c:
         u = c.execute("SELECT * FROM users WHERE username=%s", (body.username,)).fetchone()
-        if not u or not check_pw(body.password, u["password_hash"]):
+        if not u or not check_pw(body.password, u["password_hash"]) or not u["active"]:
             FAILS[key].append(time.time())
             add_event(c, "login:echec", f"utilisateur={body.username}")
             c.commit()
-            raise HTTPException(401, "identifiants incorrects")
+            raise HTTPException(401, "identifiants incorrects ou compte inactif")
         add_event(c, "login:ok", f"utilisateur={u['username']}")
     token = jwt.encode({"sub": str(u["id"]), "exp": datetime.now(timezone.utc) + timedelta(hours=2)}, SECRET, algorithm="HS256")
-    return {"token": token, "role": u["role"]}
+    return {"token": token, "role": u["role"], "username": u["username"], "id": u["id"], "features": effective_features(u)}
 
 # ---------------- API ----------------
 @app.get("/api/health")
 def health():
     return {"ok": True, "mqtt": client.is_connected()}
+
+@app.get("/api/auth/me")
+def auth_me(u=Depends(current_user)):
+    return public_user(u)
+
+@app.get("/api/modules")
+def modules(u=Depends(current_user)):
+    return {"modules": [
+        {"id": name, **definition, "enabled": can_use_feature(u, name)}
+        for name, definition in MODULE_DEFINITIONS.items()
+    ]}
 
 @app.get("/api/measurements/latest")
 def latest(u=Depends(current_user)):
@@ -291,12 +386,22 @@ def latest(u=Depends(current_user)):
         dev = c.execute("SELECT id,name,last_seen,online,state FROM devices WHERE id=%s", (DEVICE,)).fetchone()
     if dev["last_seen"] is None or datetime.now(timezone.utc) - dev["last_seen"] > timedelta(seconds=20):
         dev["online"] = False
-    return {"device": dev, "measurements": {r["sensor"]: r for r in rows}}
+    measurements = {r["sensor"]: r for r in rows}
+    features = effective_features(u)
+    if not features["garden"]:
+        measurements.pop("soil_moisture", None)
+    if not features["air_quality"]:
+        measurements.pop("pm25", None)
+    return {"device": dev, "measurements": measurements}
 
 @app.get("/api/measurements/history")
 def history(sensor: str, start: datetime | None = None, end: datetime | None = None, u=Depends(current_user)):
     if sensor not in UNITS:
         raise HTTPException(422, "capteur inconnu")
+    if sensor == "soil_moisture":
+        require_feature(u, "garden")
+    if sensor == "pm25":
+        require_feature(u, "air_quality")
     end = end or datetime.now(timezone.utc)
     start = start or end - timedelta(hours=1)
     if end.tzinfo is None or start.tzinfo is None or not timedelta(0) < end - start <= timedelta(days=31):
@@ -331,6 +436,8 @@ def select_prediction_model(body: ModelSelection, u=Depends(current_user)):
 def command(body: Command, u=Depends(current_user)):
     if body.actuator not in VALUES or body.value not in VALUES[body.actuator]:
         raise HTTPException(422, "commande invalide")
+    if body.actuator == "pump":
+        require_feature(u, "garden")
     with db() as c:
         if body.actuator not in RIGHTS[u["role"]]:
             add_event(c, "commande:refus", f"{u['username']} {body.actuator}={body.value}")
@@ -361,20 +468,105 @@ def events(limit: int = 30, u=Depends(current_user)):
     with db() as c:
         return c.execute(sql + "ORDER BY id DESC LIMIT %s", (max(1, min(limit, 200)),)).fetchall()
 
+@app.get("/api/users")
+def users(u=Depends(admin)):
+    with db() as c:
+        rows = c.execute("SELECT * FROM users ORDER BY id").fetchall()
+    return [public_user(row) for row in rows]
+
+
+@app.post("/api/users", status_code=201)
+def create_user(body: UserCreate, u=Depends(admin)):
+    username = validate_username(body.username)
+    with db() as c:
+        if c.execute("SELECT 1 FROM users WHERE username=%s", (username,)).fetchone():
+            raise HTTPException(409, "Ce nom d’utilisateur existe déjà.")
+        row = c.execute(
+            "INSERT INTO users(username,role,password_hash) VALUES(%s,%s,%s) RETURNING *",
+            (username, body.role, hash_pw(body.password)),
+        ).fetchone()
+        save_features(c, row["id"], body.features)
+        add_event(c, "utilisateur", f"{u['username']} a créé {username} ({body.role})")
+        c.commit()
+    return public_user(row)
+
+
+@app.patch("/api/users/{user_id}")
+def update_user(user_id: int, body: UserUpdate, u=Depends(admin)):
+    with db() as c:
+        row = c.execute("SELECT * FROM users WHERE id=%s", (user_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "utilisateur inconnu")
+        next_role = body.role or row["role"]
+        next_active = row["active"] if body.active is None else body.active
+        if user_id == u["id"] and (next_role != "admin" or not next_active):
+            raise HTTPException(400, "Vous ne pouvez pas retirer vos propres droits administrateur.")
+        if row["role"] == "admin" and row["active"] and (next_role != "admin" or not next_active):
+            other_admins = c.execute(
+                "SELECT count(*) AS n FROM users WHERE role='admin' AND active=TRUE AND id<>%s", (user_id,)
+            ).fetchone()["n"]
+            if not other_admins:
+                raise HTTPException(400, "La maison doit conserver au moins un administrateur actif.")
+        if body.password:
+            c.execute("UPDATE users SET password_hash=%s WHERE id=%s", (hash_pw(body.password), user_id))
+        if body.role or body.active is not None:
+            c.execute("UPDATE users SET role=%s,active=%s WHERE id=%s", (next_role, next_active, user_id))
+        if body.features is not None:
+            save_features(c, user_id, body.features)
+        if not next_active:
+            c.execute("UPDATE cards SET active=FALSE WHERE user_id=%s", (user_id,))
+        add_event(c, "utilisateur", f"{u['username']} a mis à jour {row['username']}")
+        c.commit()
+        sync_cards()
+    with db() as c:
+        row = c.execute("SELECT * FROM users WHERE id=%s", (user_id,)).fetchone()
+    return public_user(row)
+
+
+@app.delete("/api/users/{user_id}")
+def remove_user(user_id: int, u=Depends(admin)):
+    # Suppression logique : les commandes et le journal restent imputables.
+    with db() as c:
+        row = c.execute("SELECT * FROM users WHERE id=%s", (user_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "utilisateur inconnu")
+        if user_id == u["id"]:
+            raise HTTPException(400, "Vous ne pouvez pas retirer votre propre compte.")
+        if row["role"] == "admin" and row["active"]:
+            other_admins = c.execute(
+                "SELECT count(*) AS n FROM users WHERE role='admin' AND active=TRUE AND id<>%s", (user_id,)
+            ).fetchone()["n"]
+            if not other_admins:
+                raise HTTPException(400, "La maison doit conserver au moins un administrateur actif.")
+        c.execute("UPDATE users SET active=FALSE WHERE id=%s", (user_id,))
+        c.execute("UPDATE cards SET active=FALSE WHERE user_id=%s", (user_id,))
+        add_event(c, "utilisateur", f"{u['username']} a retiré {row['username']}")
+        c.commit()
+        sync_cards()
+    return {"id": user_id, "active": False, "deleted": True}
+
+
 @app.get("/api/cards")
 def cards(u=Depends(admin)):
     with db() as c:
-        return c.execute("SELECT c.id,c.uid,u.username,u.role,c.active FROM cards c JOIN users u ON u.id=c.user_id ORDER BY c.id").fetchall()
+        return c.execute("SELECT c.id,c.uid,u.username,u.role,c.active,c.location FROM cards c JOIN users u ON u.id=c.user_id ORDER BY c.id").fetchall()
 
 @app.patch("/api/cards/{card_id}")
 def patch_card(card_id: int, body: CardPatch, u=Depends(admin)):
+    if body.location is not None and body.location not in CARD_LOCATIONS:
+        raise HTTPException(422, "Emplacement inconnu")
+    if body.active is None and body.location is None:
+        raise HTTPException(422, "Aucune modification demandée")
     with db() as c:
-        r = c.execute("UPDATE cards SET active=%s WHERE id=%s RETURNING uid", (body.active, card_id)).fetchone()
-        if not r:
+        current = c.execute("SELECT * FROM cards WHERE id=%s", (card_id,)).fetchone()
+        if not current:
             raise HTTPException(404, "carte inconnue")
-        add_event(c, "carte", f"{u['username']} {'active' if body.active else 'revoque'} uid={r['uid']}")
+        active = current["active"] if body.active is None else body.active
+        location = current["location"] if body.location is None else body.location
+        c.execute("UPDATE cards SET active=%s,location=%s WHERE id=%s", (active, location, card_id))
+        add_event(c, "carte", f"{u['username']} {'active' if active else 'revoque'} uid={current['uid']}")
     sync_cards()
-    return {"id": card_id, "active": body.active}
+    return {"id": card_id, "active": active, "location": location}
 
 @app.middleware("http")
 async def security_headers(request, call_next):

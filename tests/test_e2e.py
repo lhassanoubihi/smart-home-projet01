@@ -101,7 +101,8 @@ def test_T10_deduplication(stack, dev, auth):
     time.sleep(1)
     import psycopg
     with psycopg.connect(stack.dburl) as c:
-        assert c.execute("SELECT count(*) FROM measurements WHERE msg_id='dup-test-1'").fetchone()[0] == 7
+        # Sept capteurs historiques + humidité du sol + PM2.5.
+        assert c.execute("SELECT count(*) FROM measurements WHERE msg_id='dup-test-1'").fetchone()[0] == 9
 
 def test_T11_mqtt_tls_et_acl(stack):
     def connect(user, pw, ca):

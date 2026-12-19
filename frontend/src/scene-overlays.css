@@ -1,0 +1,45 @@
+.scene-overlay-controls {
+  position: absolute;
+  z-index: 6;
+  top: 60px;
+  left: 14px;
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--scene-line, rgba(255, 255, 255, .16));
+  border-radius: 9px;
+  background: var(--scene-glass, rgba(20, 25, 22, .72));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
+.scene-overlay-controls button {
+  display: flex;
+  min-width: 142px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 7px;
+  color: var(--scene-muted, #b7bdb8);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 9px;
+  text-align: left;
+}
+
+.scene-overlay-controls button.visible {
+  color: var(--scene-accent, #e8b96f);
+  background: rgba(232, 185, 111, .18);
+}
+
+.scene-overlay-controls button:hover { color: var(--scene-ink, #fff); }
+.scene-overlay-controls button span { flex: 1; }
+.scene-overlay-controls button b { font-size: 8px; font-weight: 500; opacity: .8; }
+
+@media (max-width: 700px) {
+  .scene-overlay-controls { top: 58px; left: 10px; }
+  .scene-overlay-controls button { min-width: 124px; padding: 5px; }
+  .scene-overlay-controls button b { display: none; }
+}

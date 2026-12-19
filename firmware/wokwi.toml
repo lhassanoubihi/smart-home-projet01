@@ -1,4 +1,7 @@
 [wokwi]
 version = 1
+# Compile sketch.ino avec Arduino CLI avant le lancement Wokwi.
+# Le fichier diagram.json voisin décrit le circuit et les nouvelles broches :
+# sol D36, PM2.5 D39 (proxy analogique), relais de pompe D16.
 firmware = "build/sketch.ino.bin"
 elf = "build/sketch.ino.elf"

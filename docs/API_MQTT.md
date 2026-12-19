@@ -3,7 +3,9 @@
 ## API (HTTPS, JSON). Authentification : `Authorization: Bearer <jeton>` (valide 2 h)
 | Méthode et chemin | Rôle | Description |
 |---|---|---|
-| POST /api/auth/login | public | `{username,password}` -> `{token,role}` ; 429 après 5 échecs/min |
+| POST /api/auth/login | public | `{username,password}` -> `{token,role,username,id,features}` ; 429 après 5 échecs/min |
+| GET /api/auth/me | tous | profil courant et permissions effectives des modules |
+| GET /api/modules | tous | jardin, qualité de l’air et assistant vocal avec état activé |
 | GET /api/health | public | état API et connexion MQTT |
 | GET /api/measurements/latest | tous | dernières mesures et état de l'appareil |
 | GET /api/measurements/history?sensor=&start=&end= | tous | historique (ISO 8601 avec fuseau, 31 j max, 300 points max) |
@@ -13,9 +15,12 @@
 | POST /api/commands | selon rôle | `{actuator,value}` -> 202 `{id,status}` |
 | GET /api/commands/{id} | tous | sent, done, rejected ou expired (10 s) |
 | GET /api/events?limit= | tous (invité : alertes seules) | journal |
-| GET /api/cards · PATCH /api/cards/{id} `{active}` | admin | badges et révocation |
+| GET /api/cards · PATCH /api/cards/{id} `{active,location}` | admin | badges, emplacement et révocation |
+| GET /api/users · POST /api/users | admin | liste et création des comptes, rôle et modules initiaux |
+| PATCH /api/users/{id} | admin | rôle, activation, mot de passe et modules par utilisateur |
+| DELETE /api/users/{id} | admin | retrait logique, révocation des badges et conservation du journal |
 
-Actionneurs : led, fan, buzzer (on/off), door (open/closed), mode (auto/manual). La commande `door=open` reste ouverte jusqu'à `door=closed`; l'ouverture temporaire du badge RFID est distincte. L'invité ne peut commander que `led`. Dans la démo Web, `buzzer=on` active aussi un bip local simulé via Web Audio ; ce bip s'arrête à `buzzer=off` et n'est jamais joué en mode connecté.
+Actionneurs : led, fan, buzzer, pump (on/off), door (open/closed), mode (auto/manual). La commande `door=open` reste ouverte jusqu'à `door=closed`; l'ouverture temporaire du badge RFID est distincte. L'invité ne peut commander que `led`. `pump` exige le rôle resident/admin **et** le module `garden` activé pour le compte. Les modules `air_quality` et `voice_assistant` sont également contrôlés par les permissions ; l’assistant vocal utilise la reconnaissance du navigateur et ne transfère pas d’audio à l’API. Dans la démo Web, `buzzer=on` active aussi un bip local simulé via Web Audio ; ce bip s'arrête à `buzzer=off` et n'est jamais joué en mode connecté.
 Il n'existe pas encore de route de mesure de production solaire ou de consommation électrique. Les estimations de la démo sont documentées dans [SOLAR.md](SOLAR.md) et ne doivent pas être confondues avec des mesures API. Pour une future source réelle, les clients lisent un objet `energy` optionnel dans `GET /api/measurements/latest`; son absence laisse la section correspondante indisponible. Une consommation réelle peut être fournie dans `energy.consumption` (ou `consumption`) avec son propre indicateur `available` ; sans cette source, aucune valeur n'est déduite des capteurs.
 La documentation OpenAPI interactive est disponible sur `/docs`.
 
@@ -24,14 +29,16 @@ L'API autorise les origines localhost pour Flutter Web en développement ; confi
 ## MQTT (TLS, port 8883, QoS 1), préfixe `iot/groupe01/`
 | Topic | Sens | Exemple |
 |---|---|---|
-| telemetry (toutes les 5 s) | ESP32 -> serveur | `{"msg_id","device_id","ts","values":{temperature,humidity,light,presence,distance,gas,door_open},"actuators":{...},"mode"}` |
+| telemetry (toutes les 5 s) | ESP32 -> serveur | `{"msg_id","device_id","ts","values":{temperature,humidity,light,presence,distance,gas,door_open,soil_moisture,pm25},"actuators":{led,fan,door,buzzer,pump},"mode"}` |
 | status (retenu + Last Will) | ESP32 -> serveur | `{"device_id","online":true,"mode":"auto"}` |
-| alerts | ESP32 -> serveur | `{"msg_id","type":"gas","detail","ts"}` (gas, intrusion, door_left_open) |
+| alerts | ESP32 -> serveur | `{"msg_id","type":"gas","detail","ts"}` (gas, air_quality, intrusion, door_left_open) |
 | rfid | ESP32 -> serveur | `{"msg_id","uid":"01:02:03:04","role","granted":true,"ts"}` |
 | commands | serveur -> ESP32 | `{"id","actuator":"led","value":"on","ts"}` (refusée après 30 s) |
 | ack | ESP32 -> serveur | `{"id","status":"done","reason":""}` |
-| cards (retenu) | serveur -> ESP32 | `{"cards":[{"uid","role","active"}]}` |
+| cards (retenu) | serveur -> ESP32 | `{"cards":[{"uid","role","active","location"}]}` |
 | predictions | serveur | `{"probability","label","model_version","horizon_min","timestamp"}` |
+
+`soil_moisture` (%) et `pm25` (µg/m³) sont optionnelles : un ancien émetteur peut omettre ces clés. Leur absence n’est jamais remplacée par une mesure fictive en mode connecté. Les permissions sont vérifiées sur `/api/auth/me`, `/api/modules`, les mesures et les commandes.
 
 `cards` est un topic ajouté au contrat du cahier des charges, pour la révocation à distance.
 Déduplication : `msg_id` unique en base ; identifiant de commande mémorisé par l'ESP32.

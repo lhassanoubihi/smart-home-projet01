@@ -11,6 +11,7 @@ const ACTUATOR_LABELS = {
   door: "Porte d’entrée",
   buzzer: "Alarme sonore",
   mode: "Mode maison",
+  pump: "Arrosage du jardin",
 };
 
 const VALUE_LABELS = {
@@ -47,6 +48,8 @@ function seedHistory(now) {
   const gas = [];
   const distance = [];
   const doorOpen = [];
+  const soilMoisture = [];
+  const pm25 = [];
   for (let index = 23; index >= 0; index -= 1) {
     const date = new Date(now.getTime() - index * 5 * 60 * 1000);
     const wave = Math.sin((23 - index) * 0.42);
@@ -57,8 +60,10 @@ function seedHistory(now) {
     gas.push(makePoint(date, 16 + Math.sin((23 - index) * 0.17) * 1.8, ""));
     distance.push(makePoint(date, 90 + Math.sin((23 - index) * 0.23) * 13, "cm"));
     doorOpen.push(makePoint(date, 0, "bool"));
+    soilMoisture.push(makePoint(date, 42 + Math.sin((23 - index) * 0.21) * 3, "%"));
+    pm25.push(makePoint(date, 8 + Math.sin((23 - index) * 0.19) * 1.5, "µg/m³"));
   }
-  return { temperature, humidity, presence, light, gas, distance, door_open: doorOpen };
+  return { temperature, humidity, presence, light, gas, distance, door_open: doorOpen, soil_moisture: soilMoisture, pm25 };
 }
 
 function seedEvents(now) {
@@ -85,7 +90,7 @@ function seedEvents(now) {
 }
 
 function createInternalState(now) {
-  const actuators = { led: "on", fan: "off", door: "closed", buzzer: "off" };
+  const actuators = { led: "on", fan: "off", door: "closed", buzzer: "off", pump: "off" };
   const temperature = 23.4;
   return {
     version: 1,
@@ -99,6 +104,8 @@ function createInternalState(now) {
     presence: 1,
     gas: 16,
     gasAlert: false,
+    soilMoisture: 42,
+    pm25: 8,
     distance: 82,
     lastMotion: now.getTime() - 8000,
     history: seedHistory(now),
@@ -122,6 +129,8 @@ function appendHistory(internal, now) {
     gas: [internal.gas, ""],
     distance: [internal.distance, "cm"],
     door_open: [internal.actuators.door === "open" ? 1 : 0, "bool"],
+    soil_moisture: [internal.soilMoisture, "%"],
+    pm25: [internal.pm25, "µg/m³"],
   };
   Object.entries(readings).forEach(([key, [value, unit]]) => {
     if (!Array.isArray(internal.history[key])) internal.history[key] = [];
@@ -149,6 +158,8 @@ function materialize(internal, now) {
       gas: reading(round(internal.gas, 0), ""),
       distance: reading(round(internal.distance, 0), "cm"),
       door_open: reading(internal.actuators.door === "open" ? 1 : 0, "bool"),
+      soil_moisture: reading(round(internal.soilMoisture), "%"),
+      pm25: reading(round(internal.pm25), "µg/m³"),
     },
     history: internal.history,
     // Seule la démo locale expose une estimation solaire. Le mode API reste
@@ -175,6 +186,9 @@ export function advanceDemoSnapshot(previous, now = new Date()) {
     ),
     events: [...previous.simulation.events],
   };
+  internal.soilMoisture = Number.isFinite(internal.soilMoisture) ? internal.soilMoisture : 42;
+  internal.pm25 = Number.isFinite(internal.pm25) ? internal.pm25 : 8;
+  internal.actuators.pump ||= "off";
   const elapsed = clamp((now.getTime() - internal.lastUpdate) / 1000, 0, 90);
   internal.tick += 1;
   internal.lastUpdate = now.getTime();
@@ -219,6 +233,9 @@ export function advanceDemoSnapshot(previous, now = new Date()) {
   const gasTarget = internal.gasAlert ? 85 : 16;
   internal.gas = gasTarget + Math.sin(internal.tick * 0.17) * (internal.gasAlert ? 2 : 1.8);
   internal.distance = (internal.presence ? 82 : 138) + Math.sin(internal.tick * 0.23) * 13;
+  const moistureTarget = internal.actuators.pump === "on" ? 68 : 38 + Math.sin(internal.tick * 0.08) * 5;
+  internal.soilMoisture += (moistureTarget - internal.soilMoisture) * (1 - Math.exp(-Math.max(elapsed, 1) / 55));
+  internal.pm25 = Math.max(2, 8 + Math.sin(internal.tick * 0.16) * 2 + (internal.gasAlert ? 18 : 0));
 
   appendHistory(internal, now);
   return materialize(internal, now);
@@ -236,6 +253,9 @@ export function applyDemoCommand(previous, actuator, value, now = new Date()) {
   };
   internal.tick += 1;
   internal.lastUpdate = now.getTime();
+  internal.soilMoisture = Number.isFinite(internal.soilMoisture) ? internal.soilMoisture : 42;
+  internal.pm25 = Number.isFinite(internal.pm25) ? internal.pm25 : 8;
+  internal.actuators.pump ||= "off";
 
   if (internal.gas >= 60 && actuator === "fan" && value === "off") {
     addEvent(internal, "commande:refus", "Ventilation bloquée : règle locale d’alerte air prioritaire", now);
