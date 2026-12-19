@@ -1,6 +1,6 @@
 # Smart Home · Frontend
 
-Responsive React dashboard for the Smart Home API. The center card is a Three.js villa with a roof and complete façade, a furnished cutaway for room views, a pool, terrace, garden and animated entrance door. Use the left dock or camera presets to visit each room and the pool, enter first-person mode, or switch to the interactive SVG plan to control the lights, fan, entrance door and alarm.
+Responsive React dashboard for the Smart Home API. The center card is a Three.js villa with two furnished wings (bedroom, office, guest studio and garage), a removable roof and complete façade, a furnished cutaway for room views, a pool, terrace, garden and animated entrance door. Use the left dock or camera presets to visit each room and the pool, enter first-person mode, or switch to the interactive SVG plan to control the lights, fan, entrance door and alarm. Floating controls use translucent glass, light line icons and yellow active states.
 
 ## Run locally
 
@@ -22,7 +22,7 @@ If the page reports `ERR_CONNECTION_REFUSED`, Vite is not running. Re-run `npm r
 ## Features
 
 - Interactive SVG floor plan with smoothly animated room focus and non-overlapping in-room controls.
-- Furnished 3D villa and cutaway generated from the apartment plan, with orbit controls, precise room/pool camera presets, daylight-responsive lighting, and a first-person walk-through mode for desktop and touch screens.
+- Furnished 3D villa and cutaway generated from the apartment plan, expanded with connected bedroom/office and guest/garage wings, with orbit controls, precise room/pool camera presets, daylight-responsive lighting, and a first-person walk-through mode for desktop and touch screens.
 - Direct light, ventilation, and entrance-door commands in the 3D scene, plus the existing device switches and floor-plan controls. The door opens and closes with `open`/`closed` and does not trigger the buzzer.
 - Room lighting, fan deceleration, entrance-door swing, alarm indication, a pool with terrace and furniture, landscaping, and a roof in exterior/walk-through views.
 - A stateful local demo: temperature responds to ventilation, humidity and daylight evolve, and presence changes over time. The entrance door stays in the requested state until explicitly opened or closed. Demo commands have a short confirmation delay.

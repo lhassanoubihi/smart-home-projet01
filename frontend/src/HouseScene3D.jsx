@@ -10,7 +10,7 @@ import {
 import { DoorOpen, Fan, Layers, Lightbulb, Maximize2 } from "lucide-react";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
-import { createHouseScene, POOL_POSITION } from "./houseScene";
+import { CAMERA_PRESETS, createHouseScene } from "./houseScene";
 
 const WALK_KEYS = {
   w: "forward",
@@ -25,6 +25,12 @@ const WALK_KEYS = {
 
 function isOn(value) {
   return value === true || value === "on" || value === "open";
+}
+
+function getOverviewPosition(aspect = 1) {
+  // The villa is intentionally wide: pull back on narrow screens instead of
+  // cropping either wing.
+  return aspect < 1 ? [28, 20, 38] : [20, 14, 26];
 }
 
 function syncHouseVisibility(house, { exterior, roofRemoved, walking = false }) {
@@ -113,6 +119,7 @@ export default function HouseScene3D({
     let resizeObserver;
     let frameTime = 0;
     let fanVelocity = 0;
+    let initialViewSized = false;
     let canvas;
     let onPointerDown;
     let onPointerMove;
@@ -127,11 +134,7 @@ export default function HouseScene3D({
       });
       const scene = house.scene;
       const camera = new PerspectiveCamera(presentation ? 42 : 38, 1, 0.08, 100);
-      camera.position.set(
-        presentation ? 13.5 : 12,
-        presentation ? 10.5 : 10,
-        presentation ? 16.5 : 16,
-      );
+      camera.position.set(20, 14, 26);
       const walkCamera = new PerspectiveCamera(74, 1, 0.06, 45);
       walkCamera.position.set(
         house.startPosition.x,
@@ -161,10 +164,10 @@ export default function HouseScene3D({
       orbitControls.enableDamping = true;
       orbitControls.dampingFactor = 0.065;
       orbitControls.enablePan = false;
-      orbitControls.minDistance = 8.2;
-      orbitControls.maxDistance = presentation ? 36 : 26;
+      orbitControls.minDistance = 2.5;
+      orbitControls.maxDistance = 60;
       orbitControls.maxPolarAngle = Math.PI * 0.47;
-      orbitControls.target.set(0, 0.55, 1.15);
+      orbitControls.target.set(0, 0.55, presentation ? 1.15 : 0);
       orbitControls.autoRotate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       orbitControls.autoRotateSpeed = presentation ? 0.22 : 0.34;
       orbitControls.addEventListener("start", () => {
@@ -186,6 +189,13 @@ export default function HouseScene3D({
         const aspect = width / height;
         camera.aspect = aspect;
         camera.fov = presentation ? 46 : aspect < 1 ? 52 : aspect < 1.35 ? 42 : 38;
+        if (!initialViewSized) {
+          initialViewSized = true;
+          const position = presentation ? [24, 17, 30] : getOverviewPosition(aspect);
+          camera.position.set(...position);
+          orbitControls.target.set(0, 0.55, presentation ? 1.15 : 0);
+          camera.lookAt(orbitControls.target);
+        }
         walkCamera.aspect = aspect;
         camera.updateProjectionMatrix();
         walkCamera.updateProjectionMatrix();
@@ -403,15 +413,9 @@ export default function HouseScene3D({
     const resources = sceneRef.current;
     if (!resources) return;
     if (experienceRef.current === "walk") showModel();
-    const presets = {
-      overview: { position: [12, 10, 16], target: [0, 0.55, 1.15] },
-      salon: { position: [4.8, 5.4, 7.2], target: [-2.25, 0.85, 0] },
-      cuisine: { position: [7.8, 5.5, 4.8], target: [3.25, 0.85, -1.8] },
-      salleDeBain: { position: [9.2, 5.8, 7.8], target: [4.5, 0.85, 1.8] },
-      entree: { position: [5.8, 4.8, 8.2], target: [1.75, 0.85, 1.8] },
-      piscine: { position: [1.5, 5.8, 13], target: [POOL_POSITION.x, 0, POOL_POSITION.z] },
-    };
-    const preset = presets[id] || presets.overview;
+    const preset = id === "overview"
+      ? { ...CAMERA_PRESETS.overview, position: getOverviewPosition(resources.camera.aspect) }
+      : CAMERA_PRESETS[id] || CAMERA_PRESETS.overview;
     const exterior = id === "overview" || id === "piscine";
     const nextRoofRemoved = !exterior;
     roofRemovedRef.current = nextRoofRemoved;
@@ -542,6 +546,10 @@ export default function HouseScene3D({
           <button type="button" className={activeCamera === "salleDeBain" ? "selected" : ""} onClick={() => moveCamera("salleDeBain")}>Salle de bain</button>
           <button type="button" className={activeCamera === "entree" ? "selected" : ""} onClick={() => moveCamera("entree")}>Entrée</button>
           <button type="button" className={activeCamera === "piscine" ? "selected" : ""} onClick={() => moveCamera("piscine")}>Piscine</button>
+          <button type="button" className={activeCamera === "chambre" ? "selected" : ""} onClick={() => moveCamera("chambre")}>Chambre</button>
+          <button type="button" className={activeCamera === "bureau" ? "selected" : ""} onClick={() => moveCamera("bureau")}>Bureau</button>
+          <button type="button" className={activeCamera === "gite" ? "selected" : ""} onClick={() => moveCamera("gite")}>Gîte</button>
+          <button type="button" className={activeCamera === "garage" ? "selected" : ""} onClick={() => moveCamera("garage")}>Garage</button>
         </div>
       )}
 
