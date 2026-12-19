@@ -5,35 +5,28 @@ import {
   Droplets,
   Fan,
   Lightbulb,
+  Sprout,
   Thermometer,
 } from "lucide-react";
+import {
+  FULL_VIEW,
+  PLAN_SCALE,
+  POOL_PLAN_POSITION,
+  ROOM_VIEWS,
+  VILLA_PLAN_ROOMS,
+} from "./villaLayout";
+import "./plan-villa.css";
 
-const FULL_VIEW = [0, 0, 960, 560];
-const ROOM_VIEWS = {
-  salon: [112, 48, 405, 455],
-  cuisine: [500, 50, 350, 230],
-  salleDeBain: [655, 270, 190, 225],
-  entree: [500, 270, 165, 225],
-};
-
-const PLAN_ROOMS = [
-  { id: "salon", label: "SALON", x: 125, y: 68, width: 380, height: 420, texture: "wood-floor" },
-  { id: "cuisine", label: "CUISINE", x: 513, y: 68, width: 325, height: 208, texture: "tile-floor" },
-  { id: "entree", label: "ENTRÉE", x: 513, y: 284, width: 145, height: 204, texture: "hall-floor" },
-  { id: "salleDeBain", label: "SALLE DE BAIN", x: 666, y: 284, width: 172, height: 204, texture: "bath-floor" },
-];
+const PLAN_ROOMS = VILLA_PLAN_ROOMS;
+const meters = (value) => value / PLAN_SCALE;
 
 function isOn(value) {
   return value === true || value === "on" || value === "open";
 }
 
 function readingLabel(reading, unit) {
-  if (reading?.value === null || reading?.value === undefined || reading?.value === "") {
-    return "—";
-  }
-  if (reading.unit === "bool" || unit === "bool") {
-    return Number(reading.value) ? "Détectée" : "Aucune";
-  }
+  if (reading?.value === null || reading?.value === undefined || reading?.value === "") return "—";
+  if (reading.unit === "bool" || unit === "bool") return Number(reading.value) ? "Détectée" : "Aucune";
   const value = Number(reading.value);
   if (!Number.isFinite(value)) return String(reading.value);
   if (unit === "°C") return `${value.toFixed(1)}°`;
@@ -111,6 +104,32 @@ function LampFixture({ x, y, active, onClick }) {
   );
 }
 
+function Plant({ x, y, scale = 1 }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${scale})`}>
+      <circle className="plant-pot" r="15" />
+      <path className="plant-leaf" d="M0-12c-22-20-19-33-10-33 10 1 13 14 10 33Zm3 1c4-26 16-33 21-26 5 9-5 21-21 26Zm-5 1c-12-22-8-35 1-32 10 4 9 19-1 32Z" />
+    </g>
+  );
+}
+
+function BedFurniture({ centerX, centerY, width = 1.75, depth = 2 }) {
+  const w = meters(width);
+  const d = meters(depth);
+  const x = centerX - w / 2;
+  const y = centerY - d / 2;
+  return (
+    <g className="bed-furniture">
+      <rect className="bed-rug" x={x - 22} y={y - 12} width={w + 44} height={d + 24} rx="8" />
+      <rect className="bed-frame" x={x} y={y} width={w} height={d} rx="8" />
+      <rect className="bed-mattress" x={x + 5} y={y + 6} width={w - 10} height={d - 12} rx="7" />
+      <rect className="bed-blanket" x={x + 7} y={y + d * 0.42} width={w - 14} height={d * 0.48} rx="6" />
+      <rect className="bed-pillow" x={x + 10} y={y + 12} width={(w - 28) / 2} height="25" rx="7" />
+      <rect className="bed-pillow" x={x + w - 10 - (w - 28) / 2} y={y + 12} width={(w - 28) / 2} height="25" rx="7" />
+    </g>
+  );
+}
+
 export default function FloorPlan({
   measurements = {},
   deviceState = {},
@@ -143,6 +162,7 @@ export default function FloorPlan({
   const fanOn = optimisticActuators.fan ?? actual.fan;
   const doorOpen = optimisticActuators.door ?? actual.door;
   const alarmOn = optimisticActuators.buzzer ?? actual.buzzer;
+  const pumpOn = optimisticActuators.pump ?? isOn(actuators.pump);
   const canControl = (actuator) => allowedActuators?.has(actuator) ?? false;
 
   useEffect(() => {
@@ -150,7 +170,6 @@ export default function FloorPlan({
       hasMounted.current = true;
       return undefined;
     }
-
     const from = viewBoxRef.current;
     const to = ROOM_VIEWS[room] || FULL_VIEW;
     let startTime;
@@ -173,22 +192,14 @@ export default function FloorPlan({
     let previousTime;
     const motion = fanMotion.current;
     const tick = (time) => {
-      const delta = previousTime === undefined
-        ? 0
-        : Math.min((time - previousTime) / 1000, 0.05);
+      const delta = previousTime === undefined ? 0 : Math.min((time - previousTime) / 1000, 0.05);
       previousTime = time;
       const targetVelocity = fanOn ? 420 : 0;
       motion.velocity += (targetVelocity - motion.velocity) * (1 - Math.exp(-delta * 3.5));
       motion.angle = (motion.angle + motion.velocity * delta) % 360;
-      fanRotor.current?.setAttribute(
-        "transform",
-        `rotate(${motion.angle.toFixed(2)} 220 332)`,
-      );
-      if (fanOn || motion.velocity > 0.45) {
-        frame = requestAnimationFrame(tick);
-      } else {
-        motion.velocity = 0;
-      }
+      fanRotor.current?.setAttribute("transform", `rotate(${motion.angle.toFixed(2)} 220 332)`);
+      if (fanOn || motion.velocity > 0.45) frame = requestAnimationFrame(tick);
+      else motion.velocity = 0;
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
@@ -200,32 +211,43 @@ export default function FloorPlan({
     onCommand?.(actuator, value);
   }
 
-  const toggleLight = () => {
-    sendIntent("led", lightOn ? "off" : "on");
-  };
-  const toggleFan = () => {
-    sendIntent("fan", fanOn ? "off" : "on");
-  };
-  const toggleDoor = () => {
-    sendIntent("door", doorOpen ? "closed" : "open");
-  };
-  const toggleAlarm = () => {
-    sendIntent("buzzer", alarmOn ? "off" : "on");
-  };
+  const toggleLight = () => sendIntent("led", lightOn ? "off" : "on");
+  const toggleFan = () => sendIntent("fan", fanOn ? "off" : "on");
+  const toggleDoor = () => sendIntent("door", doorOpen ? "closed" : "open");
+  const toggleAlarm = () => sendIntent("buzzer", alarmOn ? "off" : "on");
+  const togglePump = () => sendIntent("pump", pumpOn ? "off" : "on");
 
   const temperature = readingLabel(measurements.temperature, "°C");
   const humidity = readingLabel(measurements.humidity, "%");
+  const roomProps = (planRoom) => ({
+    role: "button",
+    tabIndex: 0,
+    "aria-label": `Afficher ${planRoom.label.toLocaleLowerCase("fr-FR")}`,
+    onClick: () => onRoomSelect?.(planRoom.id),
+    onKeyDown: (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        onRoomSelect?.(planRoom.id);
+      }
+    },
+  });
+
+  const bedroomY = 68 + meters(1.45);
+  const giteX = 988 + meters(0.9);
+  const deskY = 280 + meters(0.72);
+  const garageX = 988 + meters(0.5);
+  const garageY = 384;
 
   return (
     <svg
       className="floor-plan-svg"
       viewBox={viewBox}
       role="group"
-      aria-label="Plan interactif de l’appartement, vue de dessus"
+      aria-label="Plan interactif de la villa, vue de dessus"
       preserveAspectRatio="xMidYMid meet"
     >
-      <title>Plan d’appartement interactif en vue de dessus</title>
-      <desc>Salon, cuisine, salle de bain et entrée avec les commandes des appareils connectés.</desc>
+      <title>Plan de la villa interactif en vue de dessus</title>
+      <desc>Salon, cuisine, salle de bain, entrée, chambre, bureau, gîte, garage, piscine et jardin avec les commandes des appareils connectés.</desc>
       <defs>
         <pattern id="wood-floor" width="72" height="38" patternUnits="userSpaceOnUse">
           <rect width="72" height="38" fill="#efe4d4" />
@@ -244,6 +266,17 @@ export default function FloorPlan({
           <rect width="60" height="38" fill="#eeeae2" />
           <path d="M0 19h60M30 0v19M10 19v19" stroke="#ddd7cc" strokeWidth="1" />
         </pattern>
+        <pattern id="garage-floor" width="42" height="42" patternUnits="userSpaceOnUse">
+          <rect width="42" height="42" fill="#e5e7e4" />
+          <path d="M42 0H0v42" fill="none" stroke="#d2d7d3" strokeWidth="1" />
+        </pattern>
+        <pattern id="garden-floor" width="48" height="48" patternUnits="userSpaceOnUse">
+          <rect width="48" height="48" fill="#e6eee0" />
+          <circle cx="9" cy="12" r="2" fill="#d2e0c7" /><circle cx="35" cy="34" r="2.5" fill="#d2e0c7" />
+        </pattern>
+        <linearGradient id="pool-water" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#c8edef" /><stop offset="1" stopColor="#8fcbd3" />
+        </linearGradient>
         <radialGradient id="warm-lamp-glow">
           <stop offset="0" stopColor="#ffc85e" stopOpacity=".78" />
           <stop offset=".48" stopColor="#ffd687" stopOpacity=".4" />
@@ -257,71 +290,91 @@ export default function FloorPlan({
         </filter>
         {PLAN_ROOMS.map((planRoom) => (
           <clipPath id={`clip-${planRoom.id}`} key={planRoom.id}>
-            <rect
-              x={planRoom.x}
-              y={planRoom.y}
-              width={planRoom.width}
-              height={planRoom.height}
-            />
+            <rect x={planRoom.x} y={planRoom.y} width={planRoom.width} height={planRoom.height} />
           </clipPath>
         ))}
       </defs>
 
-      <rect x="0" y="0" width="960" height="560" fill="#f3f5f2" />
+      <rect x="-300" y="-100" width="1700" height="1050" fill="#f3f5f2" />
+
+      {/* Extérieur : les mêmes emplacements que addPoolAndGarden dans la 3D. */}
+      <g
+        className={`plan-room plan-garden-zone ${room === "jardin" ? "focused" : ""}`}
+        role="button"
+        tabIndex="0"
+        aria-label="Afficher le jardin"
+        onClick={() => onRoomSelect?.("jardin")}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            onRoomSelect?.("jardin");
+          }
+        }}
+      >
+        <rect className="plan-garden" x="-175" y="500" width="1313" height="280" rx="18" fill="url(#garden-floor)" />
+        <rect className="room-focus-outline" x="-172" y="503" width="1307" height="274" rx="16" opacity={room === "jardin" ? 1 : 0} />
+        <path className="plan-garden-path" d="M575 488C575 548 430 548 397 615" />
+        <g
+          className={`plan-room plan-pool-zone ${room === "piscine" ? "focused" : ""}`}
+          role="button"
+          tabIndex="0"
+          aria-label="Afficher la piscine"
+          onClick={(event) => { event.stopPropagation(); onRoomSelect?.("piscine"); }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              event.stopPropagation();
+              onRoomSelect?.("piscine");
+            }
+          }}
+        >
+          <rect className="plan-pool-edge" x={POOL_PLAN_POSITION.x - 12} y={POOL_PLAN_POSITION.y - 12} width={POOL_PLAN_POSITION.width + 24} height={POOL_PLAN_POSITION.height + 24} rx="12" />
+          <rect className="plan-pool" x={POOL_PLAN_POSITION.x} y={POOL_PLAN_POSITION.y} width={POOL_PLAN_POSITION.width} height={POOL_PLAN_POSITION.height} rx="8" fill="url(#pool-water)" />
+          <path className="plan-pool-ripple" d={`M${POOL_PLAN_POSITION.x + 25} ${POOL_PLAN_POSITION.y + 35}h${POOL_PLAN_POSITION.width - 50}M${POOL_PLAN_POSITION.x + 45} ${POOL_PLAN_POSITION.y + 65}h${POOL_PLAN_POSITION.width - 90}`} />
+          <rect className="room-focus-outline" x={POOL_PLAN_POSITION.x - 8} y={POOL_PLAN_POSITION.y - 8} width={POOL_PLAN_POSITION.width + 16} height={POOL_PLAN_POSITION.height + 16} rx="10" opacity={room === "piscine" ? 1 : 0} />
+        </g>
+        <text className="room-title" x="-150" y="535">JARDIN</text>
+        <text className="plan-pool-label" x={POOL_PLAN_POSITION.x + POOL_PLAN_POSITION.width / 2} y={POOL_PLAN_POSITION.y + POOL_PLAN_POSITION.height / 2 + 4} textAnchor="middle">PISCINE</text>
+        {[-130, 30, 760, 1040].map((x) => <circle className="plan-hedge" key={x} cx={x} cy="742" r="22" />)}
+      </g>
+
       <g filter="url(#plan-shadow)">
         {PLAN_ROOMS.map((planRoom) => (
-          <g
-            key={planRoom.id}
-            className={`plan-room ${room === planRoom.id ? "focused" : ""}`}
-            role="button"
-            tabIndex="0"
-            aria-label={`Afficher ${planRoom.label.toLocaleLowerCase("fr-FR")}`}
-            onClick={() => onRoomSelect?.(planRoom.id)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                onRoomSelect?.(planRoom.id);
-              }
-            }}
-          >
-            <rect
-              className="room-floor"
-              x={planRoom.x}
-              y={planRoom.y}
-              width={planRoom.width}
-              height={planRoom.height}
-              fill={`url(#${planRoom.texture})`}
-            />
-            <rect
-              className="room-light-shade"
-              x={planRoom.x}
-              y={planRoom.y}
-              width={planRoom.width}
-              height={planRoom.height}
-              opacity={lightOn ? 0.015 : 0.2}
-            />
-            <rect
-              className="room-focus-outline"
-              x={planRoom.x + 3}
-              y={planRoom.y + 3}
-              width={planRoom.width - 6}
-              height={planRoom.height - 6}
-              opacity={room === planRoom.id ? 1 : 0}
-            />
+          <g key={planRoom.id} className={`plan-room ${room === planRoom.id ? "focused" : ""}`} {...roomProps(planRoom)}>
+            <rect className="room-floor" x={planRoom.x} y={planRoom.y} width={planRoom.width} height={planRoom.height} fill={`url(#${planRoom.texture})`} />
+            <rect className="room-light-shade" x={planRoom.x} y={planRoom.y} width={planRoom.width} height={planRoom.height} opacity={lightOn ? 0.015 : 0.2} />
+            <rect className="room-focus-outline" x={planRoom.x + 3} y={planRoom.y + 3} width={planRoom.width - 6} height={planRoom.height - 6} opacity={room === planRoom.id ? 1 : 0} />
+            <text className="room-title" x={planRoom.x + 14} y={planRoom.y + 25}>{planRoom.label}</text>
           </g>
         ))}
-        <rect className="plan-outer-wall" x="116" y="59" width="731" height="438" />
-        <rect className="plan-partition" x="505" y="68" width="8" height="420" />
-        <rect className="plan-partition" x="513" y="276" width="325" height="8" />
-        <rect className="plan-partition" x="658" y="284" width="8" height="204" />
-        <rect className="door-opening" x="541" y="489" width="68" height="17" />
+
+        {/* Enveloppe et cloisons : ouvertures alignées sur addWall de la 3D. */}
+        <rect className="plan-outer-wall" x="-175" y="68" width="1313" height="420" />
+        <rect className="door-opening" x="541" y="481" width="68" height="14" />
+        <rect className="door-opening" x="1131" y="302" width="14" height="168" />
+        <g className="plan-partition">
+          <rect x="121" y="68" width="8" height="77" /><rect x="121" y="203" width="8" height="198" /><rect x="121" y="459" width="8" height="29" />
+          <rect x="834" y="68" width="8" height="77" /><rect x="834" y="203" width="8" height="154" /><rect x="834" y="415" width="8" height="73" />
+          <rect x="505" y="68" width="8" height="74" /><rect x="505" y="198" width="8" height="160" /><rect x="505" y="416" width="8" height="72" />
+          <rect x="-175" y="276" width="300" height="8" /><rect x="838" y="276" width="300" height="8" />
+          <rect x="509" y="276" width="45" height="8" /><rect x="608" y="276" width="85" height="8" /><rect x="743" y="276" width="95" height="8" />
+          <rect x="658" y="284" width="8" height="58" /><rect x="658" y="390" width="8" height="98" />
+        </g>
 
         <g className="plan-furniture" filter="url(#furniture-shadow)" pointerEvents="none">
-          <text className="room-title" x="143" y="96">SALON</text>
-          <text className="room-title" x="529" y="96">CUISINE</text>
-          <text className="room-title" x="526" y="310">ENTRÉE</text>
-          <text className="room-title" x="679" y="310">SALLE DE BAIN</text>
+          {/* Chambre · lit et rangement de l'aile gauche. */}
+          <BedFurniture centerX={-25} centerY={bedroomY} />
+          <rect className="tv-console" x="-163" y="91" width="31" height="96" rx="4" />
+          <Plant x={-145} y={438} scale={0.8} />
 
+          {/* Bureau · table, chaise, bibliothèque et coin lecture. */}
+          <rect className="dining-table" x={-25 - meters(1.8) / 2} y={deskY - meters(0.65) / 2} width={meters(1.8)} height={meters(0.65)} rx="7" />
+          <rect className="table-runner" x={-25 - meters(1.8) / 2 + 10} y={deskY - 4} width={meters(1.8) - 20} height="8" rx="3" />
+          <rect className="dining-chair" x="-42" y={deskY + 42} width="34" height="34" rx="8" />
+          <rect className="tv-console" x="-163" y="405" width="30" height="61" rx="4" />
+          <rect className="sofa-arm" x="70" y="405" width="48" height="48" rx="12" />
+
+          {/* Salon et cuisine du cœur de villa. */}
           <g className="sofa">
             <rect x="266" y="158" width="151" height="78" rx="19" />
             <rect className="sofa-back" x="274" y="164" width="135" height="23" rx="11" />
@@ -335,8 +388,7 @@ export default function FloorPlan({
           <circle className="coffee-detail" cx="341" cy="336" r="18" />
           <rect className="tv-console" x="145" y="270" width="24" height="126" rx="4" />
           <rect className="tv-screen" x="178" y="286" width="13" height="97" rx="3" />
-          <circle className="plant-pot" cx="460" cy="445" r="15" />
-          <path className="plant-leaf" d="M460 433c-22-20-19-33-10-33 10 1 13 14 10 33Zm3 1c4-26 16-33 21-26 5 9-5 21-21 26Zm-5 1c-12-22-8-35 1-32 10 4 9 19-1 32Z" />
+          <Plant x={460} y={445} />
 
           <g className="kitchen-counter">
             <rect x="531" y="110" width="280" height="42" rx="5" />
@@ -347,10 +399,8 @@ export default function FloorPlan({
             <rect className="sink" x="552" y="119" width="41" height="23" rx="8" />
             <path className="sink-tap" d="M568 119v-7q0-5 6-5h5" />
             <rect className="stove" x="763" y="119" width="38" height="27" rx="3" />
-            <circle className="burner" cx="774" cy="128" r="5" />
-            <circle className="burner" cx="790" cy="128" r="5" />
-            <circle className="burner" cx="774" cy="139" r="3" />
-            <circle className="burner" cx="790" cy="139" r="3" />
+            <circle className="burner" cx="774" cy="128" r="5" /><circle className="burner" cx="790" cy="128" r="5" />
+            <circle className="burner" cx="774" cy="139" r="3" /><circle className="burner" cx="790" cy="139" r="3" />
           </g>
           <rect className="dining-table" x="599" y="184" width="113" height="57" rx="13" />
           <rect className="table-runner" x="610" y="207" width="91" height="9" rx="4" />
@@ -359,12 +409,12 @@ export default function FloorPlan({
           <rect className="dining-chair" x="622" y="246" width="25" height="17" rx="7" />
           <rect className="dining-chair" x="664" y="246" width="25" height="17" rx="7" />
 
+          {/* Entrée et salle de bain. */}
           <rect className="entry-console" x="528" y="351" width="113" height="27" rx="5" />
           <rect className="entry-console-top" x="524" y="347" width="121" height="7" rx="3" />
           <circle className="entry-bowl" cx="556" cy="340" r="8" />
           <rect className="entry-mat" x="532" y="426" width="90" height="30" rx="4" />
-          <path className="mat-stripe" d="M543 431v20m10-20v20m10-20v20m10-20v20m10-20v20m10-20v20" />
-
+          <path className="mat-stripe" d="M543 431v20m10-20v20m10-20v20m10-20v20m10-20v20m10-20v20m10-20v20" />
           <rect className="bathtub" x="684" y="327" width="134" height="53" rx="20" />
           <rect className="bathtub-inner" x="691" y="333" width="120" height="41" rx="17" />
           <circle className="drain" cx="752" cy="354" r="4" />
@@ -374,6 +424,24 @@ export default function FloorPlan({
           <ellipse className="toilet-base" cx="786" cy="423" rx="20" ry="27" />
           <rect className="toilet-tank" x="770" y="389" width="32" height="17" rx="5" />
           <circle className="toilet-seat" cx="786" cy="422" r="11" />
+
+          {/* Gîte · chambre d'amis et coin kitchenette de l'aile droite. */}
+          <BedFurniture centerX={giteX} centerY={bedroomY} width={1.45} />
+          <rect className="kitchen-counter" x={988 - meters(1.65) - meters(1.4) / 2} y={68 + meters(0.35) - meters(0.5) / 2} width={meters(1.4)} height={meters(0.5)} rx="5" />
+          <rect className="tv-console" x={988 + meters(1.75) - meters(0.65) / 2} y={280 - meters(0.45) - meters(0.65) / 2} width={meters(0.65)} height={meters(0.65)} rx="4" />
+          <rect className="dining-table" x={988 - meters(1.3) - meters(1) / 2} y={280 - meters(0.65) - meters(0.7) / 2} width={meters(1)} height={meters(0.7)} rx="6" />
+
+          {/* Garage · voiture stylisée et rangements. */}
+          <g className="garage-car">
+            <rect className="garage-car-body" x={garageX - meters(3.5) / 2} y={garageY - meters(1.55) / 2} width={meters(3.5)} height={meters(1.55)} rx="22" />
+            <rect className="garage-car-cabin" x={garageX - meters(1) } y={garageY - meters(0.71)} width={meters(2)} height={meters(1.42)} rx="18" />
+            <rect className="garage-car-roof" x={garageX - meters(0.875)} y={garageY - meters(0.675)} width={meters(1.75)} height={meters(1.35)} rx="12" />
+            {[-1.25, 1.25].map((offset) => [-0.82, 0.82].map((side) => (
+              <circle className="garage-wheel" key={`${offset}-${side}`} cx={garageX + meters(offset)} cy={garageY + meters(side)} r={meters(0.31)} />
+            )))}
+          </g>
+          <rect className="tv-console" x={988 - meters(1.75) - meters(0.7) / 2} y={488 - meters(0.38) - meters(0.45) / 2} width={meters(0.7)} height={meters(0.45)} rx="4" />
+          <rect className="tv-console" x={988 + meters(1.75) - meters(0.7) / 2} y={488 - meters(0.38) - meters(0.45) / 2} width={meters(0.7)} height={meters(0.45)} rx="4" />
         </g>
       </g>
 
@@ -382,21 +450,11 @@ export default function FloorPlan({
           <g clipPath={`url(#clip-${planRoom.id})`} key={planRoom.id}>
             <circle
               className="warm-room-glow"
-              cx={
-                planRoom.id === "salon" ? 350
-                  : planRoom.id === "cuisine" ? 680
-                    : planRoom.id === "entree" ? 585
-                      : 752
-              }
-              cy={
-                planRoom.id === "salon" ? 305
-                  : planRoom.id === "cuisine" ? 167
-                    : planRoom.id === "entree" ? 390
-                      : 390
-              }
-              r={planRoom.id === "salon" ? 190 : 130}
+              cx={planRoom.x + planRoom.width / 2}
+              cy={planRoom.y + planRoom.height / 2}
+              r={Math.max(planRoom.width, planRoom.height) * 0.48}
               fill="url(#warm-lamp-glow)"
-              opacity={lightOn ? 0.83 : 0}
+              opacity={lightOn ? 0.7 : 0}
             />
           </g>
         ))}
@@ -407,22 +465,17 @@ export default function FloorPlan({
         <LampFixture x={781} y={174} active={lightOn} onClick={toggleLight} />
         <LampFixture x={625} y={414} active={lightOn} onClick={toggleLight} />
         <LampFixture x={802} y={397} active={lightOn} onClick={toggleLight} />
+        <LampFixture x={-25} y={125} active={lightOn} onClick={toggleLight} />
+        <LampFixture x={-25} y={330} active={lightOn} onClick={toggleLight} />
+        <LampFixture x={988} y={125} active={lightOn} onClick={toggleLight} />
+        <LampFixture x={988} y={330} active={lightOn} onClick={toggleLight} />
       </g>
 
       <g className="plan-fan">
         <circle className={`fan-shadow ${fanOn ? "spinning" : ""}`} cx="220" cy="332" r="44" />
         <g ref={fanRotor} transform="rotate(0 220 332)">
           {[0, 90, 180, 270].map((angle) => (
-            <rect
-              key={angle}
-              className="fan-blade"
-              x="214"
-              y="294"
-              width="12"
-              height="39"
-              rx="6"
-              transform={`rotate(${angle} 220 332)`}
-            />
+            <rect key={angle} className="fan-blade" x="214" y="294" width="12" height="39" rx="6" transform={`rotate(${angle} 220 332)`} />
           ))}
           <circle className="fan-hub" cx="220" cy="332" r="10" />
           <circle className="fan-hub-center" cx="220" cy="332" r="3" />
@@ -431,10 +484,7 @@ export default function FloorPlan({
 
       <g className="plan-door" aria-label={`Porte d’entrée ${doorOpen ? "ouverte" : "fermée"}`}>
         <path className={`door-swing-arc ${doorOpen ? "open" : ""}`} d="M608 497 A58 58 0 0 0 550 439" />
-        <g
-          className="door-leaf"
-          style={{ transform: doorOpen ? "rotate(-85deg)" : "rotate(0deg)" }}
-        >
+        <g className="door-leaf" style={{ transform: doorOpen ? "rotate(-85deg)" : "rotate(0deg)" }}>
           <line x1="550" y1="497" x2="608" y2="497" />
           <circle className="door-handle" cx="601" cy="493" r="2.5" />
         </g>
@@ -442,103 +492,26 @@ export default function FloorPlan({
       </g>
 
       <g className={`plan-alarm ${alarmOn ? "active" : ""}`} transform="translate(630 451)">
-        <circle className="alarm-ring" r="16" />
-        <circle className="alarm-core" r="8" />
+        <circle className="alarm-ring" r="16" /><circle className="alarm-core" r="8" />
         {alarmOn && <circle className="alarm-pulse" r="15" />}
       </g>
 
-      <PlanControl
-        x={140}
-        y={112}
-        width={108}
-        label="Température"
-        detail={temperature}
-        Icon={Thermometer}
-        interactive={false}
-      />
-      <PlanControl
-        x={140}
-        y={149}
-        width={108}
-        label="Humidité"
-        detail={humidity}
-        Icon={Droplets}
-        interactive={false}
-      />
-      <PlanControl
-        x={369}
-        y={86}
-        width={119}
-        label="Lampe"
-        detail={lightOn ? "ON" : "OFF"}
-        Icon={Lightbulb}
-        active={lightOn}
-        selected={selected === "led"}
-        disabled={!canControl("led")}
-        onClick={toggleLight}
-      />
-      <PlanControl
-        x={369}
-        y={123}
-        width={119}
-        label="Ventilation"
-        detail={fanOn ? "ON" : "OFF"}
-        Icon={Fan}
-        active={fanOn}
-        selected={selected === "fan"}
-        disabled={!canControl("fan")}
-        onClick={toggleFan}
-      />
-      <PlanControl
-        x={522}
-        y={316}
-        width={128}
-        label="Lampe"
-        detail={lightOn ? "ON" : "OFF"}
-        Icon={Lightbulb}
-        active={lightOn}
-        selected={selected === "led"}
-        disabled={!canControl("led")}
-        onClick={toggleLight}
-      />
-      <PlanControl
-        x={522}
-        y={353}
-        width={128}
-        label={doorOpen ? "Fermer la porte" : "Ouvrir la porte"}
-        Icon={DoorOpen}
-        active={doorOpen}
-        selected={selected === "door"}
-        disabled={!canControl("door")}
-        onClick={toggleDoor}
-      />
-      <PlanControl
-        x={522}
-        y={390}
-        width={128}
-        label="Alarme"
-        detail={alarmOn ? "ON" : "OFF"}
-        Icon={BellRing}
-        active={alarmOn}
-        selected={selected === "buzzer"}
-        disabled={!canControl("buzzer")}
-        onClick={toggleAlarm}
-      />
-      <PlanControl
-        x={676}
-        y={316}
-        width={152}
-        label="Lampe"
-        detail={lightOn ? "ON" : "OFF"}
-        Icon={Lightbulb}
-        active={lightOn}
-        selected={selected === "led"}
-        disabled={!canControl("led")}
-        onClick={toggleLight}
-      />
+      <PlanControl x={140} y={112} width={108} label="Température" detail={temperature} Icon={Thermometer} interactive={false} />
+      <PlanControl x={140} y={149} width={108} label="Humidité" detail={humidity} Icon={Droplets} interactive={false} />
+      <PlanControl x={369} y={86} width={119} label="Lampe" detail={lightOn ? "ON" : "OFF"} Icon={Lightbulb} active={lightOn} selected={selected === "led"} disabled={!canControl("led")} onClick={toggleLight} />
+      <PlanControl x={369} y={123} width={119} label="Ventilation" detail={fanOn ? "ON" : "OFF"} Icon={Fan} active={fanOn} selected={selected === "fan"} disabled={!canControl("fan")} onClick={toggleFan} />
+      <PlanControl x={522} y={316} width={128} label="Lampe" detail={lightOn ? "ON" : "OFF"} Icon={Lightbulb} active={lightOn} selected={selected === "led"} disabled={!canControl("led")} onClick={toggleLight} />
+      <PlanControl x={522} y={353} width={128} label={doorOpen ? "Fermer la porte" : "Ouvrir la porte"} Icon={DoorOpen} active={doorOpen} selected={selected === "door"} disabled={!canControl("door")} onClick={toggleDoor} />
+      <PlanControl x={522} y={390} width={128} label="Alarme" detail={alarmOn ? "ON" : "OFF"} Icon={BellRing} active={alarmOn} selected={selected === "buzzer"} disabled={!canControl("buzzer")} onClick={toggleAlarm} />
+      <PlanControl x={676} y={316} width={152} label="Lampe" detail={lightOn ? "ON" : "OFF"} Icon={Lightbulb} active={lightOn} selected={selected === "led"} disabled={!canControl("led")} onClick={toggleLight} />
+      <PlanControl x={-155} y={220} width={112} label="Lampe" detail={lightOn ? "ON" : "OFF"} Icon={Lightbulb} active={lightOn} selected={selected === "led"} disabled={!canControl("led")} onClick={toggleLight} />
+      <PlanControl x={-155} y={440} width={112} label="Lampe" detail={lightOn ? "ON" : "OFF"} Icon={Lightbulb} active={lightOn} selected={selected === "led"} disabled={!canControl("led")} onClick={toggleLight} />
+      <PlanControl x={858} y={220} width={112} label="Lampe" detail={lightOn ? "ON" : "OFF"} Icon={Lightbulb} active={lightOn} selected={selected === "led"} disabled={!canControl("led")} onClick={toggleLight} />
+      <PlanControl x={858} y={440} width={112} label="Lampe" detail={lightOn ? "ON" : "OFF"} Icon={Lightbulb} active={lightOn} selected={selected === "led"} disabled={!canControl("led")} onClick={toggleLight} />
+      <PlanControl x={450} y={650} width={154} label={pumpOn ? "Arrêter l’arrosage" : "Lancer l’arrosage"} Icon={Sprout} active={pumpOn} selected={selected === "pump"} disabled={!canControl("pump")} onClick={togglePump} />
 
-      <text className="plan-caption" x="135" y="526">PLAN DE LA MAISON · VUE DE DESSUS</text>
-      <text className="plan-scale" x="821" y="526">N ↑</text>
+      <text className="plan-caption" x="-210" y="790">PLAN DE LA VILLA · VUE DE DESSUS</text>
+      <text className="plan-scale" x="1130" y="790">N ↑</text>
     </svg>
   );
 }

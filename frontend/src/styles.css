@@ -2572,11 +2572,11 @@ a {
     top: 9px;
     width: calc(100% - 18px);
     max-width: calc(100% - 18px);
-    justify-content: space-between;
+    justify-content: flex-start;
   }
 
   .room-segments button {
-    flex: 1 1 0;
+    flex: 0 0 auto;
     min-width: 0;
     padding: 6px 4px;
     font-size: 8px;

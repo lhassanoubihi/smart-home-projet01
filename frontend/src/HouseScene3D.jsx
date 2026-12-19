@@ -7,7 +7,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { DoorOpen, Fan, Info, KeyRound, Layers, Lightbulb, Maximize2 } from "lucide-react";
+import { DoorOpen, Fan, Info, KeyRound, Layers, Lightbulb, Maximize2, Sprout } from "lucide-react";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
 import { CAMERA_PRESETS, createHouseScene } from "./houseScene";
@@ -333,6 +333,7 @@ export default function HouseScene3D({
         const fanOn = state.optimisticActuators?.fan ?? isOn(actuators.fan);
         const doorOpen = state.optimisticActuators?.door ?? isOn(actuators.door);
         const alarmOn = state.optimisticActuators?.buzzer ?? isOn(actuators.buzzer);
+        const pumpOn = state.optimisticActuators?.pump ?? isOn(actuators.pump);
         const lux = Number(state.measurements?.light?.value);
         const daylight = Number.isFinite(lux) ? Math.max(0, Math.min(1, (lux - 60) / 1500)) : 0.72;
         if (house.badgeMarker) house.badgeMarker.visible = state.visibleOverlays?.badge !== false;
@@ -382,6 +383,10 @@ export default function HouseScene3D({
         house.alarm.material.color.set(alarmOn ? "#d9574f" : "#c78891");
         house.alarm.material.emissive.set(alarmOn ? "#9e2925" : "#000000");
         house.alarm.material.emissiveIntensity = alarmOn ? 0.8 : 0;
+        house.irrigation?.userData?.droplets?.forEach((drop, index) => {
+          drop.visible = pumpOn;
+          if (pumpOn) drop.position.y = drop.userData.baseY + Math.sin(time * 0.006 + index) * 0.08;
+        });
 
         if (experienceRef.current === "model") {
           const goal = cameraGoalRef.current;
@@ -446,7 +451,7 @@ export default function HouseScene3D({
 
   useEffect(() => {
     if (!loaded || !sceneRef.current) return;
-    const exterior = activeCameraRef.current === "overview" || activeCameraRef.current === "piscine";
+    const exterior = activeCameraRef.current === "overview" || activeCameraRef.current === "piscine" || activeCameraRef.current === "jardin";
     syncHouseVisibility(sceneRef.current.house, { exterior, roofRemoved });
   }, [loaded, roofRemoved]);
 
@@ -491,7 +496,7 @@ export default function HouseScene3D({
     const preset = id === "overview"
       ? { ...CAMERA_PRESETS.overview, position: getOverviewPosition(resources.camera.aspect) }
       : CAMERA_PRESETS[id] || CAMERA_PRESETS.overview;
-    const exterior = id === "overview" || id === "piscine";
+    const exterior = id === "overview" || id === "piscine" || id === "jardin";
     const nextRoofRemoved = !exterior;
     roofRemovedRef.current = nextRoofRemoved;
     setRoofRemoved(nextRoofRemoved);
@@ -517,7 +522,7 @@ export default function HouseScene3D({
     setRoofRemoved(nextRemoved);
     const resources = sceneRef.current;
     if (!resources) return;
-    const exterior = activeCameraRef.current === "overview" || activeCameraRef.current === "piscine";
+    const exterior = activeCameraRef.current === "overview" || activeCameraRef.current === "piscine" || activeCameraRef.current === "jardin";
     syncHouseVisibility(resources.house, { exterior, roofRemoved: nextRemoved });
   }
 
@@ -558,7 +563,7 @@ export default function HouseScene3D({
     setTouchWalkActive(false);
     setIsLocked(false);
     movementRef.current = { forward: false, backward: false, left: false, right: false };
-    const exterior = activeCameraRef.current === "overview" || activeCameraRef.current === "piscine";
+    const exterior = activeCameraRef.current === "overview" || activeCameraRef.current === "piscine" || activeCameraRef.current === "jardin";
     syncHouseVisibility(resources.house, {
       exterior,
       roofRemoved: roofRemovedRef.current,
@@ -572,6 +577,7 @@ export default function HouseScene3D({
   const lightOn = optimisticActuators.led ?? isOn(actuators.led);
   const fanOn = optimisticActuators.fan ?? isOn(actuators.fan);
   const doorOpen = optimisticActuators.door ?? isOn(actuators.door);
+  const pumpOn = optimisticActuators.pump ?? isOn(actuators.pump);
   const canControl = (actuator) => allowedActuators ? allowedActuators.has(actuator) : true;
 
   return (
@@ -632,6 +638,7 @@ export default function HouseScene3D({
           <button type="button" className={activeCamera === "salleDeBain" ? "selected" : ""} onClick={() => moveCamera("salleDeBain")}>Salle de bain</button>
           <button type="button" className={activeCamera === "entree" ? "selected" : ""} onClick={() => moveCamera("entree")}>Entrée</button>
           <button type="button" className={activeCamera === "piscine" ? "selected" : ""} onClick={() => moveCamera("piscine")}>Piscine</button>
+          <button type="button" className={activeCamera === "jardin" ? "selected" : ""} onClick={() => moveCamera("jardin")}>Jardin</button>
           <button type="button" className={activeCamera === "chambre" ? "selected" : ""} onClick={() => moveCamera("chambre")}>Chambre</button>
           <button type="button" className={activeCamera === "bureau" ? "selected" : ""} onClick={() => moveCamera("bureau")}>Bureau</button>
           <button type="button" className={activeCamera === "gite" ? "selected" : ""} onClick={() => moveCamera("gite")}>Gîte</button>
@@ -644,6 +651,7 @@ export default function HouseScene3D({
           <button type="button" className={lightOn ? "active" : ""} disabled={!canControl("led") || Boolean(commandBusy)} onClick={() => onCommand?.("led", lightOn ? "off" : "on")} aria-pressed={lightOn}><Lightbulb size={15} /><span>Lumière</span><i /></button>
           <button type="button" className={fanOn ? "active" : ""} disabled={!canControl("fan") || Boolean(commandBusy)} onClick={() => onCommand?.("fan", fanOn ? "off" : "on")} aria-pressed={fanOn}><Fan size={15} /><span>Air</span><i /></button>
           <button type="button" className={doorOpen ? "active" : ""} disabled={!canControl("door") || Boolean(commandBusy)} onClick={() => onCommand?.("door", doorOpen ? "closed" : "open")} aria-pressed={doorOpen} aria-label={doorOpen ? "Fermer la porte" : "Ouvrir la porte"}><DoorOpen size={15} /><span>{doorOpen ? "Fermer" : "Ouvrir"}</span><i /></button>
+          <button type="button" className={pumpOn ? "active" : ""} disabled={!canControl("pump") || Boolean(commandBusy)} onClick={() => onCommand?.("pump", pumpOn ? "off" : "on")} aria-pressed={pumpOn} aria-label={pumpOn ? "Arrêter l’arrosage" : "Lancer l’arrosage"}><Sprout size={15} /><span>{pumpOn ? "Arrosage ON" : "Arrosage"}</span><i /></button>
         </div>
       )}
 

@@ -1,0 +1,87 @@
+.plan-garden {
+  stroke: #cbd8c3;
+  stroke-width: 3;
+  cursor: pointer;
+}
+
+.plan-pool-edge {
+  fill: #d5d0c2;
+  stroke: #b9b3a4;
+  stroke-width: 2;
+}
+
+.plan-pool {
+  stroke: #83b9c2;
+  stroke-width: 3;
+  cursor: pointer;
+}
+
+.plan-pool-ripple {
+  fill: none;
+  stroke: #e5f8f7;
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: .75;
+  pointer-events: none;
+}
+
+.plan-pool-label {
+  fill: #397d89;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  pointer-events: none;
+}
+
+.plan-garden-path {
+  fill: none;
+  stroke: #d4c9b5;
+  stroke-width: 24;
+  stroke-linecap: round;
+  opacity: .8;
+  pointer-events: none;
+}
+
+.plan-hedge {
+  fill: #9bb58e;
+  stroke: #7f9d74;
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.plan-partition { fill: #454a50; }
+
+.bed-rug { fill: #dcd5c9; stroke: #cfc6b8; stroke-width: 1.5; }
+.bed-frame { fill: #a98564; stroke: #8e6d50; stroke-width: 2; }
+.bed-mattress { fill: #f4f1e9; stroke: #d8d2c7; stroke-width: 1.5; }
+.bed-blanket { fill: #c9c4ba; stroke: #b4aea2; stroke-width: 1; }
+.bed-pillow { fill: #fffdf8; stroke: #ddd6ca; stroke-width: 1; }
+
+.garage-car-body { fill: #59636a; stroke: #3e484e; stroke-width: 2; }
+.garage-car-cabin { fill: #a9c4c8; stroke: #718e94; stroke-width: 2; }
+.garage-car-roof { fill: #45535a; stroke: #35434a; stroke-width: 1; }
+.garage-wheel { fill: #30383c; stroke: #1f2629; stroke-width: 2; }
+
+/* Les rectangles de mobilier utilisent les mêmes teintes que le plan existant. */
+.plan-furniture > rect.kitchen-counter { fill: #c8c7c0; stroke: #b3b4ad; stroke-width: 1.5; }
+
+:root[data-theme="dark"] .plan-garden { stroke: #53634f; }
+:root[data-theme="dark"] .plan-pool-edge { fill: #59615d; stroke: #77817b; }
+:root[data-theme="dark"] .plan-pool { stroke: #75b5c0; }
+:root[data-theme="dark"] .plan-pool-label { fill: #a5e1e5; }
+:root[data-theme="dark"] .plan-garden-path { stroke: #756e60; }
+:root[data-theme="dark"] .plan-hedge { fill: #58745a; stroke: #749067; }
+:root[data-theme="dark"] .bed-rug { fill: #625e55; stroke: #777064; }
+:root[data-theme="dark"] .bed-frame { fill: #806349; stroke: #a08062; }
+:root[data-theme="dark"] .bed-mattress { fill: #d8d5cc; stroke: #aaa69d; }
+:root[data-theme="dark"] .bed-blanket { fill: #918d84; stroke: #aaa69d; }
+:root[data-theme="dark"] .bed-pillow { fill: #eeeae1; stroke: #b9b2a7; }
+:root[data-theme="dark"] .garage-car-body { fill: #77848b; stroke: #a0abb0; }
+:root[data-theme="dark"] .garage-car-cabin { fill: #91b4bb; stroke: #c0d7da; }
+:root[data-theme="dark"] .garage-car-roof { fill: #53636b; stroke: #82969e; }
+:root[data-theme="dark"] .plan-furniture > rect.kitchen-counter { fill: #929992; stroke: #b5bdb5; }
+
+@media (prefers-reduced-motion: reduce) {
+  .floor-plan-svg * { animation: none !important; transition: none !important; }
+}

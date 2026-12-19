@@ -19,6 +19,13 @@ from pydantic import BaseModel, Field
 from typing import Literal
 
 from ml.predict import load_model, load_model_registry, predict
+from backend.assistant import (
+    AssistantError,
+    CommandDenied,
+    answer_message,
+    catalog_for_user,
+)
+from backend.assistant import RIGHTS as ASSISTANT_RIGHTS, VALUES as ASSISTANT_VALUES
 
 log = logging.getLogger("smarthome")
 ROOT = Path(__file__).resolve().parent.parent
@@ -38,10 +45,10 @@ MODULE_DEFINITIONS = {
 }
 DEFAULT_FEATURES = {"garden": True, "air_quality": True, "voice_assistant": False}
 CARD_LOCATIONS = {"Entrée", "Salon", "Cuisine", "Salle de bain", "Chambre", "Bureau", "Jardin"}
-# commandes autorisees par role (controle cote serveur)
-RIGHTS = {"admin": {"led", "fan", "buzzer", "door", "mode", "pump"}, "resident": {"led", "fan", "buzzer", "door", "mode", "pump"},
-          "invite": {"led"}}
-VALUES = {"led": {"on", "off"}, "fan": {"on", "off"}, "buzzer": {"on", "off"}, "door": {"open", "closed"}, "mode": {"auto", "manual"}, "pump": {"on", "off"}}
+# Le catalogue et les droits sont partagés avec l'assistant ; le contrôle
+# reste côté serveur pour les deux points d'entrée.
+RIGHTS = ASSISTANT_RIGHTS
+VALUES = ASSISTANT_VALUES
 FAKE_CARDS = [("01:02:03:04", "resident", True, "Entrée"), ("11:22:33:44", "invite", True, "Salon"), ("55:66:77:88", "invite", False, "Jardin")]
 
 
@@ -326,6 +333,9 @@ class Command(BaseModel):
     actuator: str
     value: str
 
+class AssistantMessage(BaseModel):
+    message: str = Field(min_length=1, max_length=1000)
+
 class CardPatch(BaseModel):
     active: bool | None = None
     location: str | None = None
@@ -378,12 +388,14 @@ def modules(u=Depends(current_user)):
         for name, definition in MODULE_DEFINITIONS.items()
     ]}
 
-@app.get("/api/measurements/latest")
-def latest(u=Depends(current_user)):
+def house_snapshot(u: dict) -> dict:
+    """Instantané unique, avec les mêmes filtres pour l'API et l'assistant."""
     with db() as c:
         rows = c.execute('SELECT DISTINCT ON (sensor) sensor,value,unit,"timestamp" FROM measurements WHERE device_id=%s '
                          'ORDER BY sensor,"timestamp" DESC, id DESC', (DEVICE,)).fetchall()
         dev = c.execute("SELECT id,name,last_seen,online,state FROM devices WHERE id=%s", (DEVICE,)).fetchone()
+    if not dev:
+        raise HTTPException(503, "appareil inconnu")
     if dev["last_seen"] is None or datetime.now(timezone.utc) - dev["last_seen"] > timedelta(seconds=20):
         dev["online"] = False
     measurements = {r["sensor"]: r for r in rows}
@@ -393,6 +405,11 @@ def latest(u=Depends(current_user)):
     if not features["air_quality"]:
         measurements.pop("pm25", None)
     return {"device": dev, "measurements": measurements}
+
+
+@app.get("/api/measurements/latest")
+def latest(u=Depends(current_user)):
+    return house_snapshot(u)
 
 @app.get("/api/measurements/history")
 def history(sensor: str, start: datetime | None = None, end: datetime | None = None, u=Depends(current_user)):
@@ -431,6 +448,34 @@ def select_prediction_model(body: ModelSelection, u=Depends(current_user)):
         raise HTTPException(422, "modele inconnu ou indisponible")
     ACTIVE_MODEL = body.model_id
     return {"selected": ACTIVE_MODEL}
+
+@app.get("/api/assistant/commands")
+def assistant_commands(u=Depends(current_user)):
+    require_feature(u, "voice_assistant")
+    return catalog_for_user(u, effective_features(u))
+
+
+@app.post("/api/assistant/chat")
+def assistant_chat(body: AssistantMessage, u=Depends(current_user)):
+    require_feature(u, "voice_assistant")
+    features = effective_features(u)
+    message = body.message.strip()
+    if not message:
+        raise HTTPException(422, "Le message ne peut pas être vide.")
+    try:
+        # Le LLM ne reçoit jamais la clé et ne peut pas publier directement.
+        # Une action retournée passe ensuite par /api/commands et son contrôle
+        # de droits, ce qui conserve la chaîne MQTT et ses accusés.
+        return answer_message(
+            message, house_snapshot(u), u, features,
+            api_key=os.getenv("GEMINI_API_KEY", ""),
+            model=os.getenv("GEMINI_MODEL", "gemini-2.0-flash"),
+        )
+    except CommandDenied as error:
+        raise HTTPException(403, str(error)) from error
+    except AssistantError as error:
+        raise HTTPException(422, str(error)) from error
+
 
 @app.post("/api/commands", status_code=202)
 def command(body: Command, u=Depends(current_user)):

@@ -59,7 +59,7 @@ Puis lancer `npm run dev`. En production, `VITE_API_BASE_URL` doit pointer vers 
 5. Pour un resident/invité, activer séparément `Jardin automatisé`, `Qualité de l’air` et `Assistant vocal`. La commande `pump` est refusée par l’API si `garden` est désactivé.
 6. Activer/désactiver le compte ou changer son rôle ; les badges sont révoqués lors d’une désactivation. Le retrait est logique afin de conserver les commandes et le journal. Un compte admin ne peut pas se retirer lui-même et la maison conserve au moins un admin actif.
 
-Le module jardin utilise une hystérésis : pompe ON sous 35 % d’humidité, OFF au-dessus de 60 %. Le module air signale PM2.5 ≥ 35 µg/m³ et revient au calme sous 25 µg/m³. L’assistant vocal utilise la reconnaissance du navigateur (`SpeechRecognition`) et la synthèse vocale locale ; il faut autoriser le microphone et utiliser un navigateur compatible. Aucune donnée audio n’est envoyée à l’API.
+Le module jardin utilise une hystérésis : pompe ON sous 35 % d’humidité, OFF au-dessus de 60 %. Le module air signale PM2.5 ≥ 35 µg/m³ et revient au calme sous 25 µg/m³. L’assistant IA utilise la reconnaissance du navigateur (`SpeechRecognition`) et la synthèse vocale locale ; il faut autoriser le microphone et utiliser un navigateur compatible. Le transcrit est envoyé à `/api/assistant/chat` avec le jeton du compte, mais aucune donnée audio n’est envoyée à cette API. Les commandes passent ensuite par `/api/commands` et MQTT. Pour activer les réponses Gemini, renseigner `GEMINI_API_KEY` et `GEMINI_MODEL` uniquement dans le `.env` du backend ; sans clé, le backend utilise des réponses locales marquées. Le catalogue complet est dans [ASSISTANT.md](ASSISTANT.md).
 
 ## 5. Wokwi avec HiveMQ ou un broker public TLS
 

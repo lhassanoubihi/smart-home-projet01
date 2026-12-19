@@ -20,6 +20,9 @@ services:
       DATABASE_URL: "postgresql://smarthome:${DB_PASSWORD:?}@db:5432/smarthome"
       MQTT_HOST: mosquitto
       MQTT_CA: /app/certs/ca.crt
+      # Le secret reste dans l'environnement du conteneur API.
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      GEMINI_MODEL: "${GEMINI_MODEL:-gemini-2.0-flash}"
     volumes: ["../certs/ca.crt:/app/certs/ca.crt:ro"]
     depends_on: {db: {condition: service_healthy}, mosquitto: {condition: service_started}}
     restart: unless-stopped
