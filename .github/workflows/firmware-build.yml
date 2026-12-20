@@ -65,9 +65,16 @@ jobs:
           if [ "$status" -ne 0 ]; then
             # The raw Actions log redirect is not always accessible from API
             # clients; expose the actual compiler diagnostics as annotations.
-            grep -E 'error:|fatal error:|undefined reference|no matching function' \
-              /tmp/smart-home-compile.log | while IFS= read -r line; do
+            if grep -Eiq 'error|fatal|undefined reference|no matching function|not found|no such file|cannot|unknown flag' \
+              /tmp/smart-home-compile.log; then
+              grep -Ei 'error|fatal|undefined reference|no matching function|not found|no such file|cannot|unknown flag' \
+                /tmp/smart-home-compile.log | while IFS= read -r line; do
                 echo "::error::$line"
               done
+            else
+              tail -n 40 /tmp/smart-home-compile.log | while IFS= read -r line; do
+                echo "::error::COMPILE LOG: $line"
+              done
+            fi
             exit "$status"
           fi
