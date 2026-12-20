@@ -65,8 +65,8 @@ bool lastRoomRelayState[ROOM_LIGHT_COUNT - 1] = {false};
 
 // Les boutons physiques Wokwi sont des entrees locales sur un second
 // MCP23017 (adresse 0x21). Cela evite de consommer les GPIO deja utilises
-// par les capteurs et les sorties. Sur le MCP23017, GPA7 et GPB7 sont reserves aux
-// sorties ; les quatorze entrees utilisees sont GPA0-6 et GPB0-6.
+// par les capteurs et les sorties. GPA7 et GPB7 ne sont pas utilises par ce
+// panneau ; les quatorze entrees utilisees sont GPA0-6 et GPB0-6.
 struct LocalButtonDefinition { const char *actuator; int channel; };
 const LocalButtonDefinition LOCAL_BUTTONS[] = {
   {"light_salon", 0}, {"light_cuisine", 1}, {"light_salle_de_bain", 2},

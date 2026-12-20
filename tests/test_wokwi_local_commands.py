@@ -10,8 +10,8 @@ from simulator.device_sim import Device, LOCAL_BUTTON_ACTUATORS
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# actuator, MCP23017 pin, Adafruit channel. GPA7/GPB7 are intentionally absent:
-# current MCP23017 hardware reserves those two pins for outputs.
+# actuator, MCP23017 pin, Adafruit channel. GPA7/GPB7 are intentionally
+# unused by this 14-button panel; they remain available on the physical chip.
 EXPECTED_BUTTONS = [
     ("light_salon", "GPA0", 0),
     ("light_cuisine", "GPA1", 1),

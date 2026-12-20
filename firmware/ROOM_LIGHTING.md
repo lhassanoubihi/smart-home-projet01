@@ -105,14 +105,16 @@ firmware restent identiques. La mapping des boutons est la suivante :
 | Buzzer | `buzzer` | GPB5 | 13 |
 | Pompe | `pump` | GPB6 | 14 |
 
-GPA7 et GPB7 ne sont pas utilisés comme entrées, conformément à la fiche
-MCP23017. Chaque pression stable est debouncée pendant 30 ms et déclenche une
-seule commande. Les commandes locales passent par la même fonction
-`handleCommand` que le MQTT, avec un identifiant local unique ; elles ne donnent
-pas au compte ESP32 le droit d'écrire sur `iot/groupe01/commands`. Après une
-commande acceptée, une telemetry est demandée immédiatement pour synchroniser le
-tableau de bord. Les alertes gaz conservent leur priorité et le contact
-magnétique de la porte reste prioritaire sur son état physique.
+GPA7 et GPB7 ne sont pas utilisés par ce panneau de quatorze entrées ; ils
+restent disponibles sur le MCP23017 physique. Chaque pression stable est
+debouncée pendant 30 ms et déclenche une seule commande. Les commandes locales
+passent par la même fonction `handleCommand` que le MQTT, avec un identifiant
+local unique ; elles ne donnent pas au compte ESP32 le droit d'écrire sur
+`iot/groupe01/commands`. Dans le firmware, une commande locale force la
+telemetry de la boucle suivante ; les commandes MQTT conservent leur cadence
+historique. Le modèle Python publie aussi immédiatement après une commande
+acceptée. Les alertes gaz conservent leur priorité et le contact magnétique de
+la porte reste prioritaire sur son état physique.
 
 Si le second expander est absent, les boutons locaux sont signalés dans le port
 série et les autres fonctions du firmware continuent de fonctionner. Les tests

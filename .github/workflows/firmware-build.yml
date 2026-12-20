@@ -57,5 +57,17 @@ jobs:
           rm -rf /tmp/smart-home-firmware-sketch
           mkdir -p /tmp/smart-home-firmware-sketch
           cp firmware/sketch.ino firmware/secrets.h /tmp/smart-home-firmware-sketch/
+          set +e
           arduino-cli compile --fqbn esp32:esp32:esp32 --warnings all \
-            /tmp/smart-home-firmware-sketch
+            /tmp/smart-home-firmware-sketch > /tmp/smart-home-compile.log 2>&1
+          status=$?
+          cat /tmp/smart-home-compile.log
+          if [ "$status" -ne 0 ]; then
+            # The raw Actions log redirect is not always accessible from API
+            # clients; expose the actual compiler diagnostics as annotations.
+            grep -E 'error:|fatal error:|undefined reference|no matching function' \
+              /tmp/smart-home-compile.log | while IFS= read -r line; do
+                echo "::error::$line"
+              done
+            exit "$status"
+          fi
