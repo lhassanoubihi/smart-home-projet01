@@ -18,8 +18,10 @@ import {
   Scene,
   SRGBColorSpace,
   SphereGeometry,
+  Vector3,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { createHardwarePanel, HARDWARE_PANEL_POSITION } from "./hardwareScene";
 import {
   FLOOR_HEIGHT,
   PLAN_SCALE,
@@ -44,6 +46,11 @@ export const CAMERA_PRESETS = {
   entree: { position: [5.8, 4.8, 8.2], target: [1.75, 0.85, 1.8] },
   piscine: { position: [2, 7, 17], target: [POOL_POSITION.x, 0, POOL_POSITION.z] },
   jardin: { position: [0, 10, 22], target: [0, 0, 5.8] },
+  electronique: {
+    // Reste dans le salon, devant le canapé, pour voir tout le panneau.
+    position: [HARDWARE_PANEL_POSITION.x + 0.35, 1.8, 0],
+    target: [HARDWARE_PANEL_POSITION.x, 1.26, HARDWARE_PANEL_POSITION.z + 0.15],
+  },
   chambre: {
     position: [planX(-25) - 1.8, 3.4, planZ(68) + 0.45],
     target: [planX(-25), 0.85, planZ(174)],
@@ -61,6 +68,18 @@ export const CAMERA_PRESETS = {
     target: [planX(988), 0.85, planZ(386)],
   },
 };
+
+export function getHardwareCameraPreset(aspect = 16 / 9) {
+  const preset = CAMERA_PRESETS.electronique;
+  const target = new Vector3(...preset.target);
+  const position = new Vector3(...preset.position);
+  const safeAspect = Number.isFinite(aspect) && aspect > 0 ? aspect : 16 / 9;
+  // Le recadrage horizontal devient critique sous le breakpoint 1,35 du renderer.
+  // On recule le long de la même ligne de visée plutôt que de changer l'angle.
+  const distanceScale = Math.max(1, 1.35 / safeAspect);
+  position.sub(target).multiplyScalar(distanceScale).add(target);
+  return { ...preset, position: position.toArray(), target: target.toArray() };
+}
 
 function makeWoodTexture() {
   const canvas = document.createElement("canvas");
@@ -1455,11 +1474,14 @@ export function createHouseScene() {
 
   const { badgeMarker, informationCardMarker } = createAccessoryMarkers(materials);
   scene.add(badgeMarker, informationCardMarker);
+  const hardware = createHardwarePanel(materials);
+  scene.add(hardware);
 
   return {
     scene,
     badgeMarker,
     informationCardMarker,
+    hardware,
     environment,
     roof,
     solarPanels,

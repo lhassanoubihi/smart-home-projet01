@@ -7,10 +7,10 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { DoorOpen, Fan, Info, KeyRound, Layers, Lightbulb, Maximize2, Sprout } from "lucide-react";
+import { Cpu, DoorOpen, Fan, Info, KeyRound, Layers, Lightbulb, Maximize2, Sprout } from "lucide-react";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
-import { CAMERA_PRESETS, createHouseScene } from "./houseScene";
+import { CAMERA_PRESETS, createHouseScene, getHardwareCameraPreset } from "./houseScene";
 import "./scene-overlays.css";
 
 const OVERLAY_STORAGE_KEY = "smart-home-scene-overlays";
@@ -18,9 +18,13 @@ const OVERLAY_STORAGE_KEY = "smart-home-scene-overlays";
 function getInitialOverlays() {
   try {
     const saved = JSON.parse(localStorage.getItem(OVERLAY_STORAGE_KEY) || "null");
-    if (saved && typeof saved === "object") return { badge: saved.badge !== false, information: saved.information !== false };
-  } catch { /* Defaults keep both accessories visible. */ }
-  return { badge: true, information: true };
+    if (saved && typeof saved === "object") return {
+      badge: saved.badge !== false,
+      information: saved.information !== false,
+      hardware: saved.hardware !== false,
+    };
+  } catch { /* Defaults keep all accessories visible. */ }
+  return { badge: true, information: true, hardware: true };
 }
 
 const WALK_KEYS = {
@@ -338,6 +342,7 @@ export default function HouseScene3D({
         const daylight = Number.isFinite(lux) ? Math.max(0, Math.min(1, (lux - 60) / 1500)) : 0.72;
         if (house.badgeMarker) house.badgeMarker.visible = state.visibleOverlays?.badge !== false;
         if (house.informationCardMarker) house.informationCardMarker.visible = state.visibleOverlays?.information !== false;
+        if (house.hardware) house.hardware.visible = state.visibleOverlays?.hardware !== false;
         if (house.environment) {
           const lightMode = state.theme === "light";
           if (lightMode) {
@@ -495,7 +500,9 @@ export default function HouseScene3D({
     if (experienceRef.current === "walk") showModel();
     const preset = id === "overview"
       ? { ...CAMERA_PRESETS.overview, position: getOverviewPosition(resources.camera.aspect) }
-      : CAMERA_PRESETS[id] || CAMERA_PRESETS.overview;
+      : id === "electronique"
+        ? getHardwareCameraPreset(resources.camera.aspect)
+        : CAMERA_PRESETS[id] || CAMERA_PRESETS.overview;
     const exterior = id === "overview" || id === "piscine" || id === "jardin";
     const nextRoofRemoved = !exterior;
     roofRemovedRef.current = nextRoofRemoved;
@@ -627,6 +634,9 @@ export default function HouseScene3D({
           <button type="button" role="switch" aria-checked={visibleOverlays.information} aria-label="Afficher la carte d’information" className={visibleOverlays.information ? "visible" : ""} onClick={() => setVisibleOverlays((current) => ({ ...current, information: !current.information }))}>
             <Info size={13} /><span>Carte info</span><b>{visibleOverlays.information ? "Affichée" : "Masquée"}</b>
           </button>
+          <button type="button" role="switch" aria-checked={visibleOverlays.hardware} aria-label="Afficher l’ESP32, les capteurs et leurs câbles" className={visibleOverlays.hardware ? "visible" : ""} onClick={() => setVisibleOverlays((current) => ({ ...current, hardware: !current.hardware }))}>
+            <Cpu size={13} /><span>ESP32 + capteurs</span><b>{visibleOverlays.hardware ? "Affiché" : "Masqué"}</b>
+          </button>
         </div>
       )}
 
@@ -639,6 +649,7 @@ export default function HouseScene3D({
           <button type="button" className={activeCamera === "entree" ? "selected" : ""} onClick={() => moveCamera("entree")}>Entrée</button>
           <button type="button" className={activeCamera === "piscine" ? "selected" : ""} onClick={() => moveCamera("piscine")}>Piscine</button>
           <button type="button" className={activeCamera === "jardin" ? "selected" : ""} onClick={() => moveCamera("jardin")}>Jardin</button>
+          <button type="button" className={activeCamera === "electronique" ? "selected" : ""} onClick={() => moveCamera("electronique")} title="Voir le panneau ESP32, les capteurs et leurs câbles"><Cpu size={13} /><span>ESP32</span></button>
           <button type="button" className={activeCamera === "chambre" ? "selected" : ""} onClick={() => moveCamera("chambre")}>Chambre</button>
           <button type="button" className={activeCamera === "bureau" ? "selected" : ""} onClick={() => moveCamera("bureau")}>Bureau</button>
           <button type="button" className={activeCamera === "gite" ? "selected" : ""} onClick={() => moveCamera("gite")}>Gîte</button>
