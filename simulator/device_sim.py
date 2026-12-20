@@ -8,12 +8,18 @@ import argparse, json, os, random, secrets, sys, threading, time
 import paho.mqtt.client as mqtt
 
 LUX_DARK, TEMP_FAN_ON, TEMP_FAN_OFF, GAS_ALERT, GAS_CLEAR = 100.0, 28.0, 26.0, 60.0, 50.0
+ROOM_LIGHT_ACTUATORS = (
+    "light_salon", "light_cuisine", "light_salle_de_bain", "light_entree",
+    "light_chambre", "light_bureau", "light_gite", "light_garage",
+    "light_jardin", "light_piscine",
+)
 
 class Device:
     def __init__(self, group="groupe01", host="localhost", port=8883, ca=None, password="", period=5.0):
         self.group, self.id, self.period = group, f"esp32-{group}", period
         self.values = dict(temperature=23.0, humidity=50.0, light=300.0, presence=0, distance=150.0, gas=15.0, door_open=0, soil_moisture=42.0, pm25=8.0)
         self.led = self.fan = self.buzzer = self.gas_alarm = self.air_alarm = self.pump = self.manual = False
+        self.room_lights = {actuator: False for actuator in ROOM_LIGHT_ACTUATORS}
         self.door_until = self.last_authorized = 0.0
         # La commande distante reste ouverte jusqu'à une commande closed explicite.
         # Le badge RFID conserve son ouverture temporaire de cinq secondes.
@@ -88,11 +94,18 @@ class Device:
         elif a == "pump" and v in ("on", "off"):
             self.manual = True; self.status()
             self.pump = v == "on"
+        elif a in ROOM_LIGHT_ACTUATORS and v in ("on", "off"):
+            self.manual = True; self.status()
+            self.room_lights[a] = v == "on"
+            if a == "light_salon":
+                self.led = self.room_lights[a]
         elif a in ("led", "fan", "buzzer") and v in ("on", "off"):
             if self.gas_alarm and v == "off" and a != "led":
                 return ack("rejected", "alerte gaz : regle locale prioritaire")
             self.manual = True; self.status()
             setattr(self, a, v == "on")
+            if a == "led":
+                self.room_lights["light_salon"] = self.led
         else:
             return ack("rejected", "commande inconnue")
         ack("done")
@@ -135,6 +148,7 @@ class Device:
             t = s["temperature"]
             if not self.manual:
                 self.led = bool(recent and s["light"] < LUX_DARK)
+                self.room_lights["light_salon"] = self.led
                 if t is not None and t >= TEMP_FAN_ON: self.fan = True
             if self.gas_alarm or self.air_alarm: self.fan = True
             elif not self.manual and t is not None and t <= TEMP_FAN_OFF: self.fan = False
@@ -150,10 +164,11 @@ class Device:
             door_active = bool(self.values["door_open"] or self.door_command_open or time.time() < self.door_until)
             values = dict(self.values)
             values["door_open"] = int(door_active)
+            actuators = {"led": self.led, "fan": self.fan, "door": door_active,
+                         "buzzer": self.gas_alarm or self.buzzer, "pump": self.pump}
+            actuators.update(self.room_lights)
             d = {"msg_id": msg_id or self.msg_id(), "device_id": self.id, "ts": int(time.time()), "values": values,
-                 "actuators": {"led": self.led, "fan": self.fan, "door": door_active,
-                               "buzzer": self.gas_alarm or self.buzzer, "pump": self.pump},
-                 "mode": "manual" if self.manual else "auto"}
+                 "actuators": actuators, "mode": "manual" if self.manual else "auto"}
             return self.publish("telemetry", d)
 
     def _loop(self):

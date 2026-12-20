@@ -2,7 +2,8 @@
 
 ## Fonctionnement
 
-L’assistant est accessible dans **Modules intelligents → Assistant IA · texte et voix**.
+L’assistant est accessible dans **Modules intelligents → Assistant de la villa**.
+Sa presentation comprend un logo, des actions rapides et des listes de boutons cliquables.
 Il accepte une demande écrite ou dictée en français. La reconnaissance vocale utilise
 `SpeechRecognition` du navigateur ; la synthèse vocale utilise `speechSynthesis`.
 Le microphone et la synthèse sont facultatifs : le champ texte reste utilisable.
@@ -25,13 +26,14 @@ uniquement le simulateur local : il indique « simulation locale » et n’envoi
 
 ## Catalogue exhaustif des commandes
 
-Les 12 actions ci-dessous sont celles exposées par l’API. Les exemples sont également
-affichés dans le panneau et renvoyés par `GET /api/assistant/commands`.
+Les 12 actions historiques ci-dessous restent exposées par l’API. Les exemples sont également
+affichés dans le panneau et renvoyés par `GET /api/assistant/commands`. Le catalogue ajoute
+20 actions d’éclairage, une par état et par zone.
 
 | Action | Valeur MQTT | Exemple français | Permission |
 |---|---|---|---|
-| Éclairage | `led=on` | « Allume la lumière » | admin, resident |
-| Éclairage | `led=off` | « Éteins la lumière » | admin, resident |
+| Éclairage (salon uniquement) | `led=on` | « Allume la lumière » | admin, resident, invité |
+| Éclairage (salon uniquement) | `led=off` | « Éteins la lumière » | admin, resident, invité |
 | Ventilation | `fan=on` | « Active la ventilation » | admin, resident |
 | Ventilation | `fan=off` | « Arrête la ventilation » | admin, resident |
 | Alarme sonore | `buzzer=on` | « Active l’alarme » | admin, resident |
@@ -43,7 +45,32 @@ affichés dans le panneau et renvoyés par `GET /api/assistant/commands`.
 | Arrosage | `pump=on` | « Lance l’arrosage » | admin, resident + module `garden` |
 | Arrosage | `pump=off` | « Arrête l’arrosage » | admin, resident + module `garden` |
 
-Un invité ne peut utiliser que `led=on` et `led=off`. Les droits sont contrôlés côté
+### Éclairage par pièce
+
+| Zone | Commande `on` / `off` | Exemple |
+|---|---|---|
+| Salon | `light_salon` | « Allume la lumière du salon » |
+| Cuisine | `light_cuisine` | « Allume la lumière de la cuisine » |
+| Salle de bain | `light_salle_de_bain` | « Éteins la lumière de la salle de bain » |
+| Entrée | `light_entree` | « Allume la lumière de l’entrée » |
+| Chambre | `light_chambre` | « Allume la lumière de la chambre » |
+| Bureau | `light_bureau` | « Allume la lumière du bureau » |
+| Gîte | `light_gite` | « Allume la lumière du gîte » |
+| Garage | `light_garage` | « Allume la lumière du garage » |
+| Jardin | `light_jardin` | « Allume la lumière du jardin » |
+| Piscine | `light_piscine` | « Allume la lumière de la piscine » |
+
+Les commandes multiples comme « Allume les lumières du salon et de la cuisine » sont
+décomposées en actions indépendantes. Les clauses composées peuvent aussi combiner
+commandes explicites, par exemple « Allume la lumière du salon et active la ventilation »
+ou « Allume la lumière puis ouvre la porte ». Un connecteur suivi d’un verbe reconnu
+sert de séparation ; une énumération de pièces reste intacte. Une clause inconnue,
+une exception ambigüe (« toutes les lumières sauf la cuisine »), plusieurs verbes
+d’action sans connecteur valide ou des valeurs contradictoires pour un même
+actionneur sont refusées avant toute action, afin d’éviter une exécution partielle.
+Les contradictions sont également vérifiées dans les commandes effectives des
+scénarios, en traitant `led` et `light_salon` comme le même salon. Un invité ne peut utiliser que `led` et
+`light_salon`, aux états `on` et `off`. Les droits sont contrôlés côté
 serveur pour le chat et pour `/api/commands` ; masquer un bouton dans React ne suffit pas.
 Les formulations descriptives comme « la ventilation est active » ne déclenchent pas
 d’action. Les formulations polies (« Peux-tu ouvrir la porte ? », « Je voudrais fermer la porte »)
@@ -53,13 +80,16 @@ sont reconnus.
 
 | Scénario | Exemple | Contenu |
 |---|---|---|
-| Confort | « Active le scénario Confort » | mode manuel, lumière ON, ventilation OFF |
+| Confort | « Active le scénario Confort » | mode manuel, lumière du salon ON, ventilation OFF |
 | Ventilation | « Active le scénario Ventilation » | mode manuel, ventilation ON |
-| Absence | « Active le scénario Absence » | lumière OFF, ventilation OFF, mode auto |
+| Absence | « Active le scénario Absence » | lumière du salon OFF, ventilation OFF, mode auto |
 | Alerte air | « Active le scénario Alerte air » | démo locale uniquement : ventilation ON, alarme ON |
 
 Le scénario Alerte air est refusé en mode connecté. Les trois autres scénarios sont
-soumis aux permissions de chacune de leurs commandes.
+soumis aux permissions de chacune de leurs commandes. En mode connecté, leurs commandes
+sont envoyées successivement à `/api/commands` : il n’existe pas de transaction MQTT
+atomique. Si une requête échoue, les commandes déjà acceptées par l’API restent effectives
+et l’interface indique ce nombre partiel au lieu de prétendre que rien n’a été envoyé.
 
 ## Questions sur l’état actuel
 
@@ -73,6 +103,7 @@ L’assistant peut répondre avec les mesures et l’état renvoyés par le back
 - « Quelle est l’humidité du sol ? »
 - « Quel est le mode de la maison ? »
 - « Quelle est la distance ? »
+- « Quelles lumières sont allumées ? » / « La cuisine est-elle éclairée ? »
 - « Quelle est la production solaire ? » — répond indisponible si aucune mesure réelle n’existe.
 
 Si une mesure est absente ou son module est désactivé, la réponse le dit au lieu d’inventer

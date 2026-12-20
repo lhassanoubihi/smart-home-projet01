@@ -51,9 +51,10 @@ Navigateur React / PWA
         ├─ PostgreSQL : utilisateurs, modules, mesures, cartes, commandes, événements
         └─ MQTT/TLS QoS 1
               └─ ESP32 / simulateur Python / Wokwi
-                    ├─ capteurs DHT22, LDR, PIR, ultrason, MQ-2, contact
+                    ├─ 8 capteurs distribués dans les pièces, câblés jusqu'au boîtier
                     ├─ sol D36, PM2.5 D39 (proxy Wokwi), RFID MFRC522
-                    └─ LED, ventilateur, servo, buzzer, relais pompe D16
+                    ├─ salon LED D2 + MCP23017 I2C pour les 9 autres zones
+                    └─ ventilateur, servo, buzzer, relais pompe D16
 ```
 
 Les topics partagés sont `telemetry`, `status`, `commands`, `ack`, `cards`, `rfid`, `alerts` et `predictions`. Les nouveaux capteurs voyagent dans le telemetry existant ; aucune ACL supplémentaire n’est nécessaire.

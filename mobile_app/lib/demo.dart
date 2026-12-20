@@ -1,9 +1,12 @@
 import 'dart:math' as math;
 
+import 'lighting.dart';
+
 /// Local, explicitly simulated data for the Flutter demo mode.
 /// No value produced here is sent to or presented as an API measurement.
 class DemoHouse {
   DemoHouse() {
+    _syncRoomLights();
     _seed();
   }
 
@@ -13,9 +16,11 @@ class DemoHouse {
   bool physicalContactOpen = false;
   final actuators = <String, String>{
     'led': 'on',
+    ...{for (final room in ROOM_LIGHTS) room.actuator: room.id == 'salon' ? 'on' : 'off'},
     'fan': 'off',
     'door': 'closed',
     'buzzer': 'off',
+    'pump': 'off',
   };
   final values = <String, num>{
     'temperature': 23.4,
@@ -50,6 +55,13 @@ class DemoHouse {
   ];
 
   String get doorOpen => actuators['door'] ?? 'closed';
+
+  void _syncRoomLights() {
+    actuators['light_salon'] = actuators['led'] ?? 'off';
+    for (final room in ROOM_LIGHTS) {
+      actuators[room.actuator] ??= 'off';
+    }
+  }
 
   void _seed() {
     final now = DateTime.now().toUtc();
@@ -133,6 +145,7 @@ class DemoHouse {
     if (mode == 'auto') {
       final dark = values['light']! < 100;
       actuators['led'] = values['presence'] == 1 && dark ? 'on' : 'off';
+      _syncRoomLights();
       if (values['temperature']! >= 28 || values['gas']! >= 60) actuators['fan'] = 'on';
       if (values['temperature']! <= 26 && values['gas']! < 50) actuators['fan'] = 'off';
     }
@@ -159,7 +172,10 @@ class DemoHouse {
         ((actuator == 'door' && (value == 'open' || value == 'closed')) ||
             (actuator != 'door' && (value == 'on' || value == 'off')))) {
       actuators[actuator] = value;
+      if (actuator == 'led') actuators['light_salon'] = value;
+      if (actuator == 'light_salon') actuators['led'] = value;
       if (actuator != 'mode') mode = 'manual';
+      _syncRoomLights();
     } else {
       return {'status': 'rejected', 'reason': 'Commande inconnue'};
     }

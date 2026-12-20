@@ -1,17 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Mic2, Send, Sparkles, Volume2, VolumeX } from "lucide-react";
+import { ChevronDown, Command, Lightbulb, Mic2, Send, Sparkles, Volume2, VolumeX } from "lucide-react";
 import { apiRequest } from "./api";
 import {
+  ALL_ASSISTANT_COMMANDS,
   ASSISTANT_COMMANDS,
   ASSISTANT_INFO_QUESTIONS,
   ASSISTANT_SCENARIOS,
+  findAssistantScenario,
   localAssistantResponse,
+  scenarioIsDemoOnly,
 } from "./assistant";
+import { LIGHT_ROOMS, getRoomLightState, isLightOn } from "./lighting";
 import { DEMO_SCENARIOS } from "./demo";
 import "./assistant.css";
 
 const LOCAL_CATALOG = {
-  commands: ASSISTANT_COMMANDS,
+  commands: ALL_ASSISTANT_COMMANDS,
   scenarios: ASSISTANT_SCENARIOS,
   info_questions: ASSISTANT_INFO_QUESTIONS,
   gemini_configured: false,
@@ -70,7 +74,7 @@ export default function AssistantPanel({
   const [catalog, setCatalog] = useState(LOCAL_CATALOG);
   const [provider, setProvider] = useState(demo ? "local" : "unknown");
   const [speechEnabled, setSpeechEnabled] = useState(true);
-  const [catalogOpen, setCatalogOpen] = useState(true);
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const recognitionRef = useRef(null);
   const busyRef = useRef(false);
   const messagesEndRef = useRef(null);
@@ -169,11 +173,20 @@ export default function AssistantPanel({
     try {
       for (const item of actions) {
         if (item.type === "scenario") {
-          const scenario = DEMO_SCENARIOS.find((candidate) => candidate.id === item.id);
-          if (!scenario || (!demo && scenario.demoOnly)) throw new Error("Ce scénario n’est pas disponible.");
+          // Le catalogue API est prioritaire : ses commandes sont celles que le
+          // serveur a autorisées. Les catalogues locaux servent uniquement au
+          // fallback et à la démonstration.
+          const scenario = findAssistantScenario(item.id, catalog.scenarios, DEMO_SCENARIOS, ASSISTANT_SCENARIOS);
+          if (!scenario || (!demo && scenarioIsDemoOnly(scenario)) || scenario.allowed === false) {
+            throw new Error("Ce scénario n’est pas disponible pour ce compte.");
+          }
           if (!onScenario) throw new Error("Le scénario ne peut pas être envoyé.");
           const result = await onScenario(scenario);
-          if (result === false) throw new Error("Le scénario n’a pas pu être envoyé.");
+          if (result === false || result?.ok === false) {
+            const failure = new Error("Le scénario n’a pas pu être entièrement envoyé.");
+            failure.sent = Number.isInteger(result?.sent) ? result.sent : 0;
+            throw failure;
+          }
         } else {
           if (!onCommand) throw new Error("La commande ne peut pas être envoyée.");
           const result = await onCommand(item.actuator, item.value);
@@ -187,8 +200,10 @@ export default function AssistantPanel({
           : " Commande envoyée à l’API ; en attente de la confirmation MQTT de l’ESP32.";
       }
     } catch (actionError) {
-      reply = sent > 0
-        ? `${reply} ${sent} commande(s) ont été envoyées, mais une étape a échoué.`
+      const partialSent = Number.isInteger(actionError.sent) ? actionError.sent : 0;
+      const totalSent = sent + partialSent;
+      reply = totalSent > 0
+        ? `${reply} ${totalSent} commande(s) acceptée(s) par l’API, mais une étape a échoué. Vérifiez l’état de la maison.`
         : `${reply} La commande n’a pas été envoyée : ${actionError.message}`;
       setError(actionError.message);
     }
@@ -268,83 +283,150 @@ export default function AssistantPanel({
       : provider === "local"
         ? "RÉPONSES LOCALES"
         : "CONNEXION API";
+  const legacyOn = isLightOn(actuators.led);
+  const roomStates = Object.fromEntries(LIGHT_ROOMS.map((room) => [
+    room.id, getRoomLightState(actuators, room.id, legacyOn),
+  ]));
+  const findCommand = (actuator, value) => commands.find((item) => item.actuator === actuator && item.value === value)
+    || ALL_ASSISTANT_COMMANDS.find((item) => item.actuator === actuator && item.value === value);
+  const quickActions = [
+    ["fan", "on"], ["door", "open"], ["mode", "auto"], ["pump", "on"],
+  ].map(([actuator, value]) => findCommand(actuator, value)).filter(Boolean);
+
+  function runAction(item) {
+    if (!item || item.allowed === false || !enabled || busy) return;
+    void submitMessage(item.example);
+  }
 
   return (
     <article className="module-card glass-card voice-module assistant-module">
-      <div className="module-card-top">
-        <span className="module-icon voice"><Mic2 size={20} /></span>
-        <span className={`module-state ${enabled ? "enabled" : ""}`}>{enabled ? "ACTIF" : "DÉSACTIVÉ"}</span>
-      </div>
-      <div className="assistant-title-row">
-        <div><h3>Assistant IA · texte et voix</h3><p>Commandez la villa ou demandez son état actuel.</p></div>
-        <span className="assistant-provider">{providerLabel}</span>
-      </div>
-      <div className="assistant-house-snapshot" aria-label="État actuel de la maison">
-        <span>Température <strong>{shortReading(measurements, "temperature", "°C")}</strong></span>
-        <span>Humidité <strong>{shortReading(measurements, "humidity", "%")}</strong></span>
-        <span>Porte <strong>{shortReading(measurements, "door_open")}</strong></span>
-        <span>Mode <strong>{device.state?.mode || "—"}</strong></span>
-      </div>
+      <header className="assistant-header">
+        <div className="assistant-brand">
+          <span className="assistant-logo" aria-hidden="true">
+            <svg viewBox="0 0 48 48" role="img">
+              <defs><linearGradient id="assistant-logo-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#8b6bb1" /><stop offset="1" stopColor="#4b9b72" /></linearGradient></defs>
+              <rect x="1" y="1" width="46" height="46" rx="14" fill="url(#assistant-logo-gradient)" />
+              <path d="M12 23.5 24 13l12 10.5V36a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2Z" fill="none" stroke="white" strokeWidth="2.4" strokeLinejoin="round" />
+              <path d="M19 38V27h10v11M17 23h14" fill="none" stroke="white" strokeWidth="2.4" strokeLinecap="round" />
+              <circle cx="24" cy="20" r="2.2" fill="#fff7cf" />
+            </svg>
+          </span>
+          <div><p className="eyebrow">ASSISTANT DE LA VILLA</p><h3>Votre maison, à votre voix.</h3><p>Texte, voix ou touche : les commandes sont à portée de main.</p></div>
+        </div>
+        <span className={`assistant-provider ${enabled ? "online" : ""}`}><i />{providerLabel}</span>
+      </header>
 
-      <div className="assistant-chat" role="log" aria-live="polite" aria-label="Conversation avec l’assistant">
-        {messages.map((message) => (
-          <div key={message.id} className={`assistant-message ${message.role} ${message.error ? "error" : ""}`}>
-            <span>{message.role === "user" ? "Vous" : "Assistant"}</span>
-            <p>{message.text}</p>
-            {message.fallback && <small>Réponse locale, sans appel Gemini.</small>}
+      <div className="assistant-layout">
+        <section className="assistant-conversation" aria-label="Conversation avec l’assistant">
+          <div className="assistant-house-snapshot" aria-label="État actuel de la maison">
+            <span>Température <strong>{shortReading(measurements, "temperature", "°C")}</strong></span>
+            <span>Humidité <strong>{shortReading(measurements, "humidity", "%")}</strong></span>
+            <span>Porte <strong>{shortReading(measurements, "door_open")}</strong></span>
+            <span>Mode <strong>{device.state?.mode || "—"}</strong></span>
           </div>
-        ))}
-        {busy && <div className="assistant-thinking" role="status"><Sparkles size={14} /> L’assistant analyse la demande…</div>}
-        <div ref={messagesEndRef} />
-      </div>
 
-      <form className="assistant-form" onSubmit={(event) => { event.preventDefault(); void submitMessage(input); }}>
-        <label className="sr-only" htmlFor="assistant-message">Message pour l’assistant</label>
-        <input
-          id="assistant-message"
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          placeholder="Ex. Ouvre la porte, ou quelle est la température ?"
-          maxLength={1000}
-          disabled={!enabled || busy}
-          autoComplete="off"
-        />
-        <button type="submit" disabled={!enabled || busy || !input.trim()} aria-label="Envoyer le message"><Send size={16} /><span>Envoyer</span></button>
-      </form>
-      <div className="assistant-voice-row">
-        <button type="button" className={`voice-button ${voiceState === "listening" ? "listening" : ""}`} disabled={!enabled || busy} onClick={startVoice} aria-pressed={voiceState === "listening"}>
-          <Mic2 size={17} />{voiceState === "listening" ? "Écoute en cours · appuyer pour arrêter" : "Dicter une commande"}
-        </button>
-        <button type="button" className="assistant-speech-toggle" onClick={() => setSpeechEnabled((current) => !current)} aria-pressed={speechEnabled} title={speechEnabled ? "Désactiver la synthèse vocale" : "Activer la synthèse vocale"}>
-          {speechEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}<span>{speechEnabled ? "Voix activée" : "Voix coupée"}</span>
-        </button>
-      </div>
-      {error && <p className="assistant-error" role="alert">{error}</p>}
-      {!enabled && <small className="assistant-disabled-note">Activation du module Assistant vocal requise dans l’administration du compte.</small>}
-      <p className="voice-help">La voix utilise la reconnaissance du navigateur. En démo, aucune commande MQTT n’est envoyée.</p>
-
-      <details className="assistant-catalog" open={catalogOpen} onToggle={(event) => setCatalogOpen(event.currentTarget.open)}>
-        <summary><span>Commandes disponibles · catalogue exhaustif</span><b>{commands.length} actions</b></summary>
-        <div className="assistant-catalog-body">
-          <div className="assistant-command-list">
-            {commands.map((item) => (
-              <div className={`assistant-command ${item.allowed === false ? "denied" : ""}`} key={`${item.actuator}-${item.value}`}>
-                <strong>{item.label}</strong><code>« {item.example} »</code>
-                {item.feature && <small>Module {item.feature}</small>}
-                {item.allowed === false && <small>Non autorisé pour ce compte</small>}
+          <div className="assistant-chat" role="log" aria-live="polite" aria-label="Conversation avec l’assistant">
+            {messages.map((message) => (
+              <div key={message.id} className={`assistant-message ${message.role} ${message.error ? "error" : ""}`}>
+                <span>{message.role === "user" ? "Vous" : "Assistant"}</span>
+                <p>{message.text}</p>
+                {message.fallback && <small>Réponse locale, sans appel Gemini.</small>}
               </div>
             ))}
+            {busy && <div className="assistant-thinking" role="status"><Sparkles size={14} /> L’assistant analyse la demande…</div>}
+            <div ref={messagesEndRef} />
           </div>
-          <div className="assistant-catalog-group">
-            <strong>Scénarios</strong>
-            {scenarios.map((item) => <div className={item.allowed === false ? "denied" : ""} key={item.id}><span>{item.label}</span><code>« {item.example} »</code>{item.demo_only && <small>Démo uniquement</small>}{item.allowed === false && <small>Non autorisé pour ce compte</small>}</div>)}
+
+          <form className="assistant-form" onSubmit={(event) => { event.preventDefault(); void submitMessage(input); }}>
+            <label className="sr-only" htmlFor="assistant-message">Message pour l’assistant</label>
+            <input
+              id="assistant-message"
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder="Ex. Allume la cuisine, ou quelle est la température ?"
+              maxLength={1000}
+              disabled={!enabled || busy}
+              autoComplete="off"
+            />
+            <button type="submit" disabled={!enabled || busy || !input.trim()} aria-label="Envoyer le message"><Send size={16} /><span>Envoyer</span></button>
+          </form>
+          <div className="assistant-voice-row">
+            <button type="button" className={`voice-button ${voiceState === "listening" ? "listening" : ""}`} disabled={!enabled || busy} onClick={startVoice} aria-pressed={voiceState === "listening"}>
+              <Mic2 size={17} />{voiceState === "listening" ? "Écoute en cours · appuyer pour arrêter" : "Dicter une commande"}
+            </button>
+            <button type="button" className="assistant-speech-toggle" onClick={() => setSpeechEnabled((current) => !current)} aria-pressed={speechEnabled} title={speechEnabled ? "Désactiver la synthèse vocale" : "Activer la synthèse vocale"}>
+              {speechEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}<span>{speechEnabled ? "Voix activée" : "Voix coupée"}</span>
+            </button>
           </div>
-          <div className="assistant-catalog-group">
-            <strong>Questions d’état</strong>
-            {infoQuestions.map((question) => <div key={question}>« {question} »</div>)}
+          {error && <p className="assistant-error" role="alert">{error}</p>}
+          {!enabled && <small className="assistant-disabled-note">Activation du module Assistant vocal requise dans l’administration du compte.</small>}
+        </section>
+
+        <aside className="assistant-actions" aria-label="Commandes cliquables">
+          <div className="assistant-action-heading"><span><Command size={14} /> ACTIONS RAPIDES</span><small>Cliquez pour exécuter</small></div>
+          <div className="assistant-quick-grid">
+            {quickActions.map((item) => (
+              <button type="button" key={`${item.actuator}-${item.value}`} className={item.allowed === false ? "denied" : ""} disabled={!enabled || busy || item.allowed === false} onClick={() => runAction(item)} title={item.example}>
+                <span>{item.label}</span><small>« {item.example} »</small>
+              </button>
+            ))}
           </div>
-        </div>
-      </details>
+
+          <div className="assistant-action-heading room-heading"><span><Lightbulb size={14} /> LUMIÈRES PAR PIÈCE</span><small>{Object.values(roomStates).filter(Boolean).length}/10 allumées</small></div>
+          <div className="assistant-room-grid">
+            {LIGHT_ROOMS.map((room) => {
+              const active = roomStates[room.id];
+              const value = active ? "off" : "on";
+              const item = findCommand(room.actuator, value);
+              return (
+                <button
+                  type="button"
+                  key={room.actuator}
+                  className={`${active ? "active" : ""} ${item?.allowed === false ? "denied" : ""}`}
+                  disabled={!enabled || busy || item?.allowed === false}
+                  aria-pressed={active}
+                  aria-label={`${active ? "Éteindre" : "Allumer"} la lumière ${room.phrase}`}
+                  onClick={() => runAction(item)}
+                  title={item?.example}
+                >
+                  <Lightbulb size={13} /><span>{room.label}</span><b>{active ? "ON" : "OFF"}</b>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="assistant-action-heading"><span><Sparkles size={14} /> SCÉNARIOS</span></div>
+          <div className="assistant-scenario-list">
+            {scenarios.map((item) => (
+              <button type="button" key={item.id} className={item.allowed === false ? "denied" : ""} disabled={!enabled || busy || item.allowed === false} onClick={() => runAction(item)}>
+                <span>{item.label}</span><small>{item.demo_only ? "Démo uniquement" : item.example}</small>
+              </button>
+            ))}
+          </div>
+
+          <div className="assistant-action-heading"><span>QUESTIONS D’ÉTAT</span></div>
+          <div className="assistant-question-list">
+            {infoQuestions.map((question) => <button type="button" key={question} disabled={!enabled || busy} onClick={() => void submitMessage(question)}>{question}<span>→</span></button>)}
+          </div>
+
+          <details className="assistant-catalog" open={catalogOpen} onToggle={(event) => setCatalogOpen(event.currentTarget.open)}>
+            <summary><span><ChevronDown size={14} /> Catalogue complet</span><b>{commands.length} actions</b></summary>
+            <div className="assistant-catalog-body">
+              <div className="assistant-command-list">
+                {commands.map((item) => (
+                  <button type="button" className={`assistant-command ${item.allowed === false ? "denied" : ""}`} key={`${item.actuator}-${item.value}`} disabled={!enabled || busy || item.allowed === false} onClick={() => runAction(item)}>
+                    <strong>{item.label}</strong><code>« {item.example} »</code>
+                    {item.feature && <small>Module {item.feature}</small>}
+                    {item.allowed === false && <small>Non autorisé pour ce compte</small>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </details>
+          <p className="assistant-action-note">Les boutons envoient la même commande que le texte. Les droits du compte restent vérifiés par le serveur.</p>
+        </aside>
+      </div>
+      <p className="voice-help">La voix utilise la reconnaissance du navigateur. En démo, aucune commande MQTT n’est envoyée.</p>
     </article>
   );
 }

@@ -3,3 +3,5 @@ ArduinoJson
 DHT sensor library
 MFRC522
 ESP32Servo
+Adafruit MCP23017 Library
+Adafruit BusIO

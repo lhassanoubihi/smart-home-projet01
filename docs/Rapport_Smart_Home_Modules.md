@@ -139,6 +139,7 @@ Les badges acceptent maintenant `active` et `location` dans `PATCH /api/cards/{i
 | Humidité du sol | D36 | entrée analogique, pourcentage calculé |
 | PM2.5 | D39 | proxy analogique Wokwi, à remplacer par driver réel si disponible |
 | Relais pompe | D16 | sortie numérique |
+| Relais des neuf autres zones | MCP23017, SDA D17 / SCL D24 | `GPA0…GPA7` puis `GPB0`, adresse `0x20` |
 | RFID | D5/D18/D23/D19/D22 | comportement existant conservé |
 | Capteurs historiques | D4/D34/D35/D27/D26/D33/D32 | inchangés |
 
@@ -149,10 +150,11 @@ Les badges acceptent maintenant `active` et `location` dans `PATCH /api/cards/{i
 - Alerte `air_quality` à 35 µg/m³ et retour au calme à 25 µg/m³.
 - Télémétrie `values.soil_moisture`, `values.pm25` et `actuators.pump`.
 - Commande MQTT `pump` avec accusé `done`/`rejected`.
+- Commandes `light_salon` et `light_*` avec télémétrie des dix zones ; sans expander, les neuf zones hors salon sont refusées explicitement.
 
 ### 6.3 Diagramme
 
-`diagram.json` contient un `wokwi-soil-moisture-sensor`, une seconde entrée `wokwi-gas-sensor` étiquetée PM2.5 simulation et un `wokwi-relay-module`. `wokwi.toml` conserve les chemins Arduino attendus et documente les broches. Le fichier JSON est valide.
+`diagram.json` contient les capteurs historiques, le relais de pompe, un `chip-mcp23017`, neuf relais et leurs charges LED basse tension avec résistances. Les connexions I²C utilisent D17/D24 et les canaux `GPA0…GPA7`/`GPB0`. Le chip externe est épinglé dans `dependencies`; `wokwi.toml` conserve les chemins Arduino attendus. Le JSON et les références de composants sont validés par `tests/test_firmware_diagram.py`.
 
 **Limite :** le firmware n’a pas été compilé dans ce sandbox, faute d’Arduino CLI et des secrets Wokwi. La compilation et le test du circuit restent une étape de validation sur le poste de développement.
 

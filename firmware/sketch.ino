@@ -1,7 +1,9 @@
 /* Smart Home - Projet 01 - ESP32 (Wokwi)
  * 8 capteurs : DHT22, LDR, PIR, HC-SR04, MQ-2, contact magnetique,
  * humidite du sol (analogique) et PM2.5 (entree analogique simulee dans Wokwi).
- * Actionneurs : LED, ventilateur, servo, buzzer et pompe via relais.
+ * Actionneurs : LED du salon, 9 zones via MCP23017 I2C, ventilateur,
+ * servo, buzzer et pompe via relais.
+ * Capteurs distribues dans les pieces, cables vers le boitier ESP32.
  * RFID MFRC522, MQTT bidirectionnel avec TLS, regles locales prioritaires.
  * Broches supplementaires : sol D36, PM2.5 D39, pompe D16.
  */
@@ -14,6 +16,8 @@
 #include <MFRC522.h>
 #include <ESP32Servo.h>
 #include <Preferences.h>
+#include <Wire.h>
+#include <Adafruit_MCP23017.h>
 #include <time.h>
 #include "secrets.h"
 
@@ -23,6 +27,17 @@ const int PIN_TRIG = 26, PIN_ECHO = 33, PIN_CONTACT = 32, PIN_BTN_MODE = 21;
 const int PIN_LED = 2, PIN_FAN = 25, PIN_SERVO = 13, PIN_BUZZER = 14;
 const int PIN_RFID_SS = 5, PIN_RFID_RST = 22;
 const int PIN_SOIL = 36, PIN_PM25 = 39, PIN_PUMP = 16;
+
+// Extension optionnelle pour les neuf zones hors salon : MCP23017 en I2C,
+// SDA GPIO17 et SCL GPIO24, adresse 0x20. Le salon reste sur PIN_LED.
+// Sans expander, les commandes des autres zones sont explicitement refusées.
+const int ROOM_LIGHT_COUNT = 10;
+const char *ROOM_LIGHT_ACTUATORS[ROOM_LIGHT_COUNT] = {
+  "light_salon", "light_cuisine", "light_salle_de_bain", "light_entree",
+  "light_chambre", "light_bureau", "light_gite", "light_garage",
+  "light_jardin", "light_piscine"
+};
+const int ROOM_I2C_SDA = 17, ROOM_I2C_SCL = 24;
 
 // ---------- Seuils (identiques a simulator/device_sim.py) ----------
 const float LUX_DARK = 100.0;
@@ -39,6 +54,10 @@ Servo door;
 WiFiClientSecure net;
 MQTTClient mqtt(1024);
 Preferences prefs;
+Adafruit_MCP23017 roomRelay;
+bool roomRelayReady = false;
+bool roomLights[ROOM_LIGHT_COUNT] = {false};
+bool lastRoomRelayState[ROOM_LIGHT_COUNT - 1] = {false};
 
 struct Sensors { float temp, hum, lux, gas, distance, soilMoisture, pm25; bool presence, doorOpen; } s;
 bool ledOn = false, fanOn = false, buzzerOn = false, pumpOn = false, manualMode = false, gasAlarm = false, airAlarm = false;
@@ -194,6 +213,40 @@ void applyRules() {
   contactWasOpen = s.doorOpen;
 }
 
+int roomLightIndex(const String &actuator) {
+  for (int index = 0; index < ROOM_LIGHT_COUNT; index++) {
+    if (actuator == ROOM_LIGHT_ACTUATORS[index]) return index;
+  }
+  return -1;
+}
+
+void setupRoomLights() {
+  Wire.begin(ROOM_I2C_SDA, ROOM_I2C_SCL);
+  roomRelayReady = roomRelay.begin(0x20);
+  if (!roomRelayReady) {
+    Serial.println("MCP23017 absent : seule la lumiere du salon est disponible");
+    return;
+  }
+  for (int index = 1; index < ROOM_LIGHT_COUNT; index++) {
+    int channel = index - 1;
+    roomRelay.pinMode(channel, OUTPUT);
+    roomRelay.digitalWrite(channel, roomLights[index] ? HIGH : LOW);
+    lastRoomRelayState[channel] = roomLights[index];
+  }
+}
+
+void syncRoomRelay() {
+  roomLights[0] = ledOn;
+  if (!roomRelayReady) return;
+  for (int index = 1; index < ROOM_LIGHT_COUNT; index++) {
+    int channel = index - 1;
+    if (lastRoomRelayState[channel] != roomLights[index]) {
+      roomRelay.digitalWrite(channel, roomLights[index] ? HIGH : LOW);
+      lastRoomRelayState[channel] = roomLights[index];
+    }
+  }
+}
+
 void driveOutputs() {
   unsigned long now = millis();
   if (doorUntil && now > doorUntil) doorUntil = 0;
@@ -205,6 +258,7 @@ void driveOutputs() {
     lastTelemetry = 0;   // envoie immediatement l'etat au dashboard
   }
   digitalWrite(PIN_LED, ledOn);
+  syncRoomRelay();
   digitalWrite(PIN_FAN, fanOn);
   digitalWrite(PIN_PUMP, pumpOn);
   bool sound = gasAlarm || buzzerOn || now < beepUntil;
@@ -249,6 +303,19 @@ void handleCommand(const String &payload) {
   if (ts > 0 && nowEpoch() - ts > 30) { sendAck(id, "rejected", "commande expiree"); return; }
 
   bool on = value == "on";
+  int roomIndex = roomLightIndex(actuator);
+  if (roomIndex >= 0 && (on || value == "off")) {
+    if (roomIndex > 0 && !roomRelayReady) {
+      sendAck(id, "rejected", "extension relais I2C indisponible");
+      return;
+    }
+    setMode(true);
+    roomLights[roomIndex] = on;
+    if (roomIndex == 0) ledOn = on;
+    driveOutputs();
+    sendAck(id, "done", "");
+    return;
+  }
   if (actuator == "mode" && (value == "auto" || value == "manual")) { setMode(value == "manual"); if (value == "auto") buzzerOn = false; }
   else if (actuator == "door" && (value == "open" || value == "closed")) {
     if (value == "open") openDoor(true);
@@ -326,6 +393,9 @@ void publishTelemetry() {
   v["door_open"] = doorActive ? 1 : 0;
   JsonObject a = d["actuators"].to<JsonObject>();
   a["led"] = ledOn; a["fan"] = fanOn; a["door"] = doorActive; a["buzzer"] = gasAlarm || buzzerOn; a["pump"] = pumpOn;
+  for (int index = 0; index < ROOM_LIGHT_COUNT; index++) {
+    a[ROOM_LIGHT_ACTUATORS[index]] = index == 0 ? ledOn : roomLights[index];
+  }
   d["mode"] = manualMode ? "manual" : "auto";
   publishJson("telemetry", d);
   motionSinceLast = false;
@@ -338,6 +408,7 @@ void setup() {
   pinMode(PIN_LED, OUTPUT); pinMode(PIN_FAN, OUTPUT); pinMode(PIN_BUZZER, OUTPUT);
   pinMode(PIN_SOIL, INPUT); pinMode(PIN_PM25, INPUT); pinMode(PIN_PUMP, OUTPUT);
   digitalWrite(PIN_PUMP, LOW);
+  setupRoomLights();
   dht.begin();
   SPI.begin(); rfid.PCD_Init();
   door.setPeriodHertz(50); door.attach(PIN_SERVO, 500, 2400); door.write(0);

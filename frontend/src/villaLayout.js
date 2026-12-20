@@ -52,3 +52,152 @@ export const ROOM_VIEWS = {
 export const VILLA_SCENES = [
   "chambre", "bureau", "salon", "cuisine", "gite", "entree", "salleDeBain", "garage", "piscine", "jardin",
 ];
+
+// Le boîtier de commande reste unique, mais les modules de mesure sont
+// déportés dans les pièces. Les coordonnées sont celles du plan SVG ; la
+// conversion en mètres se fait dans hardwareScene.js.
+export const SENSOR_CONTROLLER = {
+  id: "esp32-controller",
+  plan: { x: 300, y: 68 },
+  rotation: 0,
+  connectionHeight: 0.92,
+  label: "ESP32 · CONTRÔLE",
+};
+
+const powerWires = (signal, supply = "3V3") => [
+  { pin: supply, color: "red" },
+  { pin: "GND", color: "black" },
+  ...signal,
+];
+
+// Les huit modules ne sont plus empilés sur le panneau. Les fils reprennent
+// exactement les broches de firmware/diagram.json ; les trajets passent dans
+// des gaines au plafond ou le long des murs extérieurs.
+export const DISTRIBUTED_SENSORS = [
+  {
+    id: "dht", type: "dht", roomId: "chambre", roomLabel: "Chambre",
+    label: "DHT22", subtitle: "D4 · 3V3", mount: "Mur arrière · chambre",
+    plan: { x: -120, y: 68 }, height: 1.45, mountOffset: 0.17, rotation: 0,
+    wires: powerWires([{ pin: "D4", color: "green" }]),
+    route: [
+      { x: -120, y: 68, h: 1.45 }, { x: -120, y: 68, h: 2.48 },
+      { x: 300, y: 68, h: 2.48 }, { x: 300, y: 68, h: 0.92 },
+    ],
+  },
+  {
+    id: "ldr", type: "ldr", roomId: "salon", roomLabel: "Salon",
+    label: "LDR", subtitle: "D34 · 3V3", mount: "Mur arrière · salon",
+    plan: { x: 460, y: 68 }, height: 1.65, mountOffset: 0.17, rotation: 0,
+    wires: powerWires([{ pin: "D34", color: "green" }]),
+    route: [
+      { x: 460, y: 68, h: 1.65 }, { x: 460, y: 68, h: 2.48 },
+      { x: 300, y: 68, h: 2.48 }, { x: 300, y: 68, h: 0.92 },
+    ],
+  },
+  {
+    id: "pir", type: "pir", roomId: "entree", roomLabel: "Entrée",
+    label: "PIR", subtitle: "D27 · VIN", mount: "Cloison · entrée",
+    plan: { x: 662, y: 390 }, height: 1.35, mountOffset: 0.17, rotation: -Math.PI / 2,
+    wires: powerWires([{ pin: "D27", color: "green" }], "VIN"),
+    route: [
+      { x: 662, y: 390, h: 1.35 }, { x: 662, y: 390, h: 2.48 },
+      { x: 662, y: 250, h: 2.48 }, { x: 300, y: 250, h: 2.48 },
+      { x: 300, y: 68, h: 2.48 }, { x: 300, y: 68, h: 0.92 },
+    ],
+  },
+  {
+    id: "sr04", type: "sr04", roomId: "bureau", roomLabel: "Bureau",
+    label: "HC-SR04", subtitle: "D26 / D33 · VIN", mount: "Mur latéral · bureau",
+    plan: { x: -175, y: 385 }, height: 1.25, mountOffset: 0.17, rotation: Math.PI / 2,
+    wires: powerWires([
+      { pin: "D26", color: "green" }, { pin: "D33", color: "green" },
+    ], "VIN"),
+    route: [
+      { x: -175, y: 385, h: 1.25 }, { x: -175, y: 385, h: 2.48 },
+      { x: -175, y: 250, h: 2.48 }, { x: 300, y: 250, h: 2.48 },
+      { x: 300, y: 68, h: 2.48 }, { x: 300, y: 68, h: 0.92 },
+    ],
+  },
+  {
+    id: "mq2", type: "mq2", roomId: "cuisine", roomLabel: "Cuisine",
+    label: "MQ-2", subtitle: "D35 · VIN", mount: "Cloison · cuisine",
+    plan: { x: 509, y: 210 }, height: 1.35, mountOffset: 0.17, rotation: Math.PI / 2,
+    wires: powerWires([{ pin: "D35", color: "green" }], "VIN"),
+    route: [
+      { x: 509, y: 210, h: 1.35 }, { x: 509, y: 210, h: 2.48 },
+      { x: 300, y: 210, h: 2.48 }, { x: 300, y: 68, h: 2.48 },
+      { x: 300, y: 68, h: 0.92 },
+    ],
+  },
+  {
+    id: "soil", type: "soil", roomId: "jardin", roomLabel: "Jardin",
+    label: "SOL", subtitle: "D36 · 3V3", mount: "Massif · jardin",
+    plan: { x: -120, y: 650 }, height: 0.32, rotation: 0,
+    wires: powerWires([{ pin: "D36", color: "green" }]),
+    route: [
+      { x: -120, y: 650, h: 0.32 }, { x: -120, y: 510, h: 0.32 },
+      { x: -120, y: 510, h: 2.48 }, { x: 300, y: 510, h: 2.48 },
+      { x: 300, y: 68, h: 2.48 }, { x: 300, y: 68, h: 0.92 },
+    ],
+  },
+  {
+    id: "pm25", type: "pm25", roomId: "salleDeBain", roomLabel: "Salle de bain",
+    label: "PM2.5", subtitle: "D39 · VIN", mount: "Cloison · salle de bain",
+    plan: { x: 838, y: 390 }, height: 1.75, mountOffset: 0.17, rotation: -Math.PI / 2,
+    wires: powerWires([{ pin: "D39", color: "green" }], "VIN"),
+    route: [
+      { x: 838, y: 390, h: 1.75 }, { x: 838, y: 390, h: 2.48 },
+      { x: 838, y: 250, h: 2.48 }, { x: 300, y: 250, h: 2.48 },
+      { x: 300, y: 68, h: 2.48 }, { x: 300, y: 68, h: 0.92 },
+    ],
+  },
+  {
+    id: "contact", type: "contact", roomId: "entree", roomLabel: "Entrée",
+    label: "PORTE", subtitle: "D32 · GND", mount: "Dormant · porte d’entrée",
+    plan: { x: 575, y: 488 }, height: 1.35, mountOffset: 0.17, rotation: Math.PI,
+    wires: [
+      { pin: "D32", color: "green" }, { pin: "GND", color: "black" },
+    ],
+    route: [
+      { x: 575, y: 488, h: 1.35 }, { x: 575, y: 450, h: 2.48 },
+      { x: 300, y: 450, h: 2.48 }, { x: 300, y: 68, h: 2.48 },
+      { x: 300, y: 68, h: 0.92 },
+    ],
+  },
+];
+
+export const SENSOR_CABLE_ROUTES = Object.fromEntries(
+  DISTRIBUTED_SENSORS.map((sensor) => [sensor.id, sensor.route]),
+);
+
+export function sensorFrontVector(sensor) {
+  return { x: Math.sin(sensor.rotation), z: Math.cos(sensor.rotation) };
+}
+
+export function sensorWorldPosition(sensor, frontOffset = sensor.mountOffset ?? 0.08) {
+  const front = sensorFrontVector(sensor);
+  return {
+    x: planX(sensor.plan.x) + front.x * frontOffset,
+    y: FLOOR_HEIGHT + sensor.height,
+    z: planZ(sensor.plan.y) + front.z * frontOffset,
+  };
+}
+
+// Les lampes du plan sont également rattachées à une zone, y compris les
+// deux zones extérieures qui n'ont pas de rectangle dans VILLA_PLAN_ROOMS.
+export const PLAN_LIGHT_FIXTURES = [
+  { id: "salon-lampe", roomId: "salon", x: 448, y: 168 },
+  { id: "cuisine-lampe", roomId: "cuisine", x: 781, y: 174 },
+  { id: "entree-lampe", roomId: "entree", x: 625, y: 414 },
+  { id: "salle-de-bain-lampe", roomId: "salleDeBain", x: 802, y: 397 },
+  { id: "chambre-lampe", roomId: "chambre", x: -25, y: 125 },
+  { id: "bureau-lampe", roomId: "bureau", x: -25, y: 330 },
+  { id: "gite-lampe", roomId: "gite", x: 988, y: 125 },
+  { id: "garage-lampe", roomId: "garage", x: 988, y: 330 },
+  {
+    id: "piscine-lampe", roomId: "piscine",
+    x: POOL_PLAN_POSITION.x + POOL_PLAN_POSITION.width / 2,
+    y: POOL_PLAN_POSITION.y + POOL_PLAN_POSITION.height / 2,
+  },
+  { id: "jardin-lampe", roomId: "jardin", x: 575, y: 650 },
+];
