@@ -62,9 +62,9 @@ binary = "chip.wasm"
 ```
 
 Les LED et les relais du diagramme sont des charges de simulation en 3,3 V, pas
-une installation secteur. La compilation Arduino, le chargement du chip local et
-le test des neuf relais dans Wokwi restent à effectuer sur une machine disposant
-de ces outils ; seuls le JSON et ses références sont validés automatiquement ici.
+une installation secteur. La compilation Arduino est validée par le workflow
+GitHub Actions. Le chargement du chip local et le test des neuf relais dans Wokwi
+restent à effectuer sur une machine disposant de ces outils.
 
 ## Boutons de commande cliquables
 
@@ -118,5 +118,6 @@ la porte reste prioritaire sur son état physique.
 
 Si le second expander est absent, les boutons locaux sont signalés dans le port
 série et les autres fonctions du firmware continuent de fonctionner. Les tests
-automatiques vérifient le JSON et le modèle Python ; un test de clic dans Wokwi
-et une compilation Arduino restent nécessaires avant utilisation sur matériel.
+automatiques vérifient le JSON et le modèle Python ; la compilation Arduino est
+contrôlée en CI. Un test de clic dans Wokwi et une validation sur le matériel
+restent nécessaires avant utilisation sur le terrain.

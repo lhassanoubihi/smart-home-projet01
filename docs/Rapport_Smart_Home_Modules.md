@@ -157,7 +157,7 @@ Les badges acceptent maintenant `active` et `location` dans `PATCH /api/cards/{i
 
 `diagram.json` contient les capteurs historiques, le relais de pompe, deux `chip-mcp23017`, neuf relais et leurs charges LED basse tension avec résistances, plus quatorze boutons de commande. Les connexions I²C utilisent `TX2`/`D15`. Le premier expander (`0x20`) utilise `GPA0…GPA7` puis `GPB0` pour les neuf relais ; le second (`0x21`) utilise `GPA0…GPA6` et `GPB0…GPB6` (canaux Adafruit `0…6` et `8…14`) pour les boutons. Le chip externe est épinglé dans `dependencies`; `wokwi.toml` conserve les chemins Arduino attendus. Le JSON et les références de composants sont validés par `tests/test_firmware_diagram.py` et `tests/test_wokwi_local_commands.py`.
 
-**Limite :** le firmware n’a pas été compilé dans ce sandbox, faute d’Arduino CLI et des secrets Wokwi. La compilation et le test du circuit restent une étape de validation sur le poste de développement.
+**Limite :** la compilation Arduino est validée par GitHub Actions avec des paramètres factices. Le chargement du chip et les clics dans Wokwi restent à valider sur le poste de développement ; aucun secret de production n’est utilisé par ce contrôle.
 
 ## 7. MQTT et HiveMQ
 
