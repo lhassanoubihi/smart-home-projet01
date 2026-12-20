@@ -27,19 +27,19 @@ jobs:
           arduino-cli core install esp32:esp32@3.0.7 \
             --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
       - name: Install MQTT library
-        run: arduino-cli lib install "256dpi/MQTT@2.5.3"
+        run: arduino-cli lib install "MQTT"
       - name: Install ArduinoJson library
-        run: arduino-cli lib install "bblanchon/ArduinoJson@7.3.0"
+        run: arduino-cli lib install "ArduinoJson"
       - name: Install DHT library
-        run: arduino-cli lib install "adafruit/DHT sensor library@1.4.6"
+        run: arduino-cli lib install "DHT sensor library"
       - name: Install MFRC522 library
-        run: arduino-cli lib install "GithubCommunity/MFRC522@1.4.12"
+        run: arduino-cli lib install "MFRC522"
       - name: Install ESP32Servo library
-        run: arduino-cli lib install "madhephaestus/ESP32Servo@3.0.7"
+        run: arduino-cli lib install "ESP32Servo"
       - name: Install MCP23017 library
-        run: arduino-cli lib install "adafruit/Adafruit MCP23017 Library@2.3.2"
+        run: arduino-cli lib install "Adafruit MCP23017 Library"
       - name: Install BusIO library
-        run: arduino-cli lib install "adafruit/Adafruit BusIO@1.16.1"
+        run: arduino-cli lib install "Adafruit BusIO"
       - name: Compile sketch with non-production test settings
         run: |
           cat > firmware/secrets.h <<'EOF'
