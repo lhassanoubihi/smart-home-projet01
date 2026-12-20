@@ -29,6 +29,27 @@ représentation 3D. Les trajets comportent des points de gaine ; les fils sont
 identifiés par `cable-<module>-<index>-<broche>` dans la scène. Les codes couleur
 conservent la convention rouge = alimentation, noir = masse, vert = signal.
 
+## Expérience capteurs du tableau de bord
+
+`frontend/src/esp32Sensors.js` associe chaque module de `DISTRIBUTED_SENSORS`
+à sa grandeur mesurée, sa signification et son icône. Il ne duplique pas les
+coordonnées : les repères 3D utilisent `sensorWorldPosition` et le plan utilise
+les mêmes positions que le câblage.
+
+- `Esp32SensorCatalog.jsx` présente les huit modules dans sept lieux, avec la
+  valeur reçue, l'état **Actif/Inactif**, la fixation, les broches et ce que le
+  capteur mesure. Le MQ-2 est bien associé à la cuisine et à D35.
+- `HouseScene3D.jsx` projette huit repères cliquables au-dessus de la maquette.
+  Le contrôle **Repères capteurs** masque/affiche ces icônes sans supprimer les
+  câbles ou les modules physiques. La préférence est conservée localement.
+- `FloorPlan.jsx` offre les mêmes modules sélectionnables dans la vue 2D. Le
+  masquage des repères y retire les icônes de modules, pas les trajets de fils.
+- Un état booléen à zéro (`porte fermée`, `aucune présence`) est une mesure
+  valide. **Inactif** signifie qu'aucune mesure exploitable n'est reçue ou que
+  le contrôleur est hors ligne ; ce n'est pas un diagnostic matériel.
+- Les valeurs absentes ou filtrées par les droits du compte restent `—`. En démo,
+  le bandeau et le pied de liste indiquent explicitement la simulation locale.
+
 ## Éclairage des pièces
 
 Le salon utilise la sortie historique `GPIO2` et les identifiants `led` /
@@ -50,8 +71,10 @@ pytest -q tests/test_room_lighting.py tests/test_assistant.py tests/test_firmwar
 
 Le test JavaScript vérifie les huit modules répartis sur sept emplacements,
 les 24 connexions, les trajets jusqu’au boîtier et la présence d’une lampe pour
-chacune des dix zones. Le rendu SSR du plan vérifie également 8 modules SVG et
-24 fils. Le test Python vérifie l’indépendance des commandes et la telemetry MQTT.
+chacune des dix zones. Les tests `esp32-sensors` vérifient en outre le MQ-2 en
+cuisine, les états à zéro, les huit repères 3D et leur masquage. Le rendu SSR du
+plan vérifie également 8 modules SVG, 24 fils et leur sélection. Le test Python
+vérifie l’indépendance des commandes et la telemetry MQTT.
 
 ## Limites matérielles
 

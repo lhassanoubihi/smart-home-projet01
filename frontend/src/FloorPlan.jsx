@@ -20,6 +20,7 @@ import {
   VILLA_PLAN_ROOMS,
 } from "./villaLayout";
 import { LIGHT_ROOM_BY_ID, getRoomLightStates, isLightOn, mergeLightActuators } from "./lighting";
+import { ESP32_SENSOR_BY_ID, getEsp32SensorState } from "./esp32Sensors";
 import "./plan-villa.css";
 
 const PLAN_ROOMS = VILLA_PLAN_ROOMS;
@@ -145,18 +146,23 @@ function BedFurniture({ centerX, centerY, width = 1.75, depth = 2 }) {
   );
 }
 
-function DistributedHardware() {
+function DistributedHardware({
+  measurements = {},
+  connected = true,
+  selectedId = null,
+  markersVisible = true,
+  onSelectSensor,
+}) {
   const wireCount = DISTRIBUTED_SENSORS.reduce((total, sensor) => total + sensor.wires.length, 0);
   return (
     <g
       className="plan-distributed-hardware"
-      role="img"
+      role="group"
       aria-label={`${DISTRIBUTED_SENSORS.length} capteurs distribués et ${wireCount} fils vers le boîtier ESP32`}
       data-sensor-count={DISTRIBUTED_SENSORS.length}
       data-wire-count={wireCount}
-      pointerEvents="none"
     >
-      <g className="plan-sensor-cables">
+      <g className="plan-sensor-cables" pointerEvents="none">
         {DISTRIBUTED_SENSORS.map((sensor) => (
           <g key={sensor.id} data-sensor={sensor.id}>
             {sensor.wires.map((wire, wireIndex) => (
@@ -172,24 +178,54 @@ function DistributedHardware() {
           </g>
         ))}
       </g>
-      <g className="plan-sensor-modules">
-        {DISTRIBUTED_SENSORS.map((sensor) => (
-          <g key={sensor.id} data-sensor-module={sensor.id}>
-            <g transform={`translate(${sensor.plan.x} ${sensor.plan.y}) rotate(${Number(sensor.rotation || 0) * 180 / Math.PI})`}>
-              <rect x="-12" y="-8" width="24" height="16" rx="3" />
-              <circle cx="0" cy="10" r="3" />
-              <title>{`${sensor.roomLabel} · ${sensor.label} · ${sensor.subtitle}`}</title>
-            </g>
-            <text x={sensor.plan.x} y={sensor.plan.y - 15} textAnchor="middle">{sensor.label}</text>
-          </g>
-        ))}
-      </g>
-      <g className="plan-sensor-controller" transform={`translate(${SENSOR_CONTROLLER.plan.x} ${SENSOR_CONTROLLER.plan.y})`}>
+      {markersVisible && (
+        <g className="plan-sensor-modules">
+          {DISTRIBUTED_SENSORS.map((sensor) => {
+            const definition = ESP32_SENSOR_BY_ID[sensor.id];
+            const state = getEsp32SensorState(definition, measurements, { online: connected });
+            const selected = selectedId === sensor.id;
+            const select = (event) => {
+              event.stopPropagation();
+              onSelectSensor?.(sensor.id);
+            };
+            return (
+              <g
+                key={sensor.id}
+                data-sensor-module={sensor.id}
+                data-sensor={sensor.id}
+                data-room={sensor.roomId}
+                data-state={state.active ? "active" : "inactive"}
+                className={`plan-sensor-module ${selected ? "selected" : ""} ${state.active ? "active" : "inactive"}`}
+                role={onSelectSensor ? "button" : undefined}
+                tabIndex={onSelectSensor ? 0 : undefined}
+                aria-label={onSelectSensor ? `${definition.measurementLabel}, ${sensor.roomLabel}, ${state.status}` : undefined}
+                aria-pressed={onSelectSensor ? selected : undefined}
+                onClick={onSelectSensor ? select : undefined}
+                onKeyDown={onSelectSensor ? (event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    select(event);
+                  }
+                } : undefined}
+              >
+                <circle className="plan-sensor-select-ring" cx={sensor.plan.x} cy={sensor.plan.y} r="19" />
+                <g transform={`translate(${sensor.plan.x} ${sensor.plan.y}) rotate(${Number(sensor.rotation || 0) * 180 / Math.PI})`}>
+                  <rect x="-12" y="-8" width="24" height="16" rx="3" />
+                  <circle cx="0" cy="10" r="3" />
+                  <title>{`${sensor.roomLabel} · ${sensor.label} · ${sensor.subtitle}`}</title>
+                </g>
+                <text x={sensor.plan.x} y={sensor.plan.y - 15} textAnchor="middle">{sensor.label}</text>
+              </g>
+            );
+          })}
+        </g>
+      )}
+      <g className="plan-sensor-controller" transform={`translate(${SENSOR_CONTROLLER.plan.x} ${SENSOR_CONTROLLER.plan.y})`} pointerEvents="none">
         <rect x="-29" y="-11" width="58" height="22" rx="4" />
         <text x="0" y="4" textAnchor="middle">ESP32</text>
         <title>{SENSOR_CONTROLLER.label}</title>
       </g>
-      <text className="plan-hardware-caption" x={SENSOR_CONTROLLER.plan.x} y="42" textAnchor="middle">8 CAPTEURS · 24 FILS</text>
+      <text className="plan-hardware-caption" x={SENSOR_CONTROLLER.plan.x} y="42" textAnchor="middle" pointerEvents="none">8 CAPTEURS · 24 FILS</text>
     </g>
   );
 }
@@ -205,6 +241,10 @@ export default function FloorPlan({
   allowedActuators,
   optimisticActuators = {},
   onCommand,
+  sensorOnline = true,
+  sensorMarkersVisible = true,
+  selectedSensorId = null,
+  onSelectSensor,
 }) {
   const initialView = typeof window !== "undefined"
     && window.matchMedia("(max-width: 620px)").matches
@@ -527,7 +567,13 @@ export default function FloorPlan({
         </g>
       </g>
 
-      <DistributedHardware />
+      <DistributedHardware
+        measurements={measurements}
+        connected={sensorOnline}
+        selectedId={selectedSensorId}
+        markersVisible={sensorMarkersVisible}
+        onSelectSensor={onSelectSensor}
+      />
 
       <g className="plan-lighting" pointerEvents="none">
         {PLAN_ROOMS.map((planRoom) => (

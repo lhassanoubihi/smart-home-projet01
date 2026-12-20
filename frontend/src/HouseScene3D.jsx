@@ -7,11 +7,17 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { Cpu, DoorOpen, Fan, Info, KeyRound, Layers, Lightbulb, Maximize2, Sprout } from "lucide-react";
+import { Cpu, DoorOpen, Eye, EyeOff, Fan, Info, KeyRound, Layers, Lightbulb, Maximize2, Sprout, X } from "lucide-react";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
 import { CAMERA_PRESETS, createHouseScene, getHardwareCameraPreset, getSensorCameraPreset } from "./houseScene";
 import { getRoomLightStates, isLightOn, mergeLightActuators } from "./lighting";
+import SensorIcon from "./SensorIcon";
+import {
+  ESP32_SENSORS,
+  getEsp32SensorMarkerPosition,
+  getEsp32SensorState,
+} from "./esp32Sensors";
 import "./scene-overlays.css";
 
 const OVERLAY_STORAGE_KEY = "smart-home-scene-overlays";
@@ -99,9 +105,16 @@ export default function HouseScene3D({
   onCameraChange,
   presentation = false,
   theme = "light",
+  sensorMarkersVisible,
+  onSensorMarkersChange,
+  selectedSensorId = null,
+  onSelectSensor,
+  onFocusSensor,
+  sensorOnline = true,
 }) {
   const mountRef = useRef(null);
   const sceneRef = useRef(null);
+  const markerRefs = useRef(new Map());
   const experienceRef = useRef("model");
   const movementRef = useRef({ forward: false, backward: false, left: false, right: false });
   const touchWalkRef = useRef(false);
@@ -109,7 +122,7 @@ export default function HouseScene3D({
   const lookPositionRef = useRef({ x: 0, y: 0 });
   const cameraGoalRef = useRef(null);
   const propsRef = useRef({});
-  propsRef.current = { deviceState, optimisticActuators, measurements, theme };
+  propsRef.current = { deviceState, optimisticActuators, measurements, theme, sensorOnline, onSelectSensor };
 
   const [experience, setExperience] = useState("model");
   const [isLocked, setIsLocked] = useState(false);
@@ -121,9 +134,14 @@ export default function HouseScene3D({
       && (navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches),
   );
   const [activeCamera, setActiveCamera] = useState("overview");
-  const [roofRemoved, setRoofRemoved] = useState(false);
+  // La vue principale s'ouvre comme une maquette Haven pour rendre les modules
+  // lisibles. La visite immersive et l'écran de connexion conservent leur toit.
+  const [roofRemoved, setRoofRemoved] = useState(() => !presentation);
   const [visibleOverlays, setVisibleOverlays] = useState(getInitialOverlays);
+  const [internalSensorMarkersVisible, setInternalSensorMarkersVisible] = useState(true);
+  const markersVisible = sensorMarkersVisible ?? internalSensorMarkersVisible;
   propsRef.current.visibleOverlays = visibleOverlays;
+  propsRef.current.sensorMarkersVisible = markersVisible;
   const roofRemovedRef = useRef(false);
   const activeCameraRef = useRef("overview");
   roofRemovedRef.current = roofRemoved;
@@ -144,13 +162,16 @@ export default function HouseScene3D({
     let fanVelocity = 0;
     let initialViewSized = false;
     let canvas;
+    let viewportWidth = 0;
+    let viewportHeight = 0;
     let onPointerDown;
     let onPointerMove;
     let onPointerUp;
 
     try {
       const house = createHouseScene();
-      // La vue globale est une villa fermée ; les pièces utilisent la coupe interne.
+      // La vue principale utilise la coupe interne pour lire les capteurs ;
+      // le toit peut être rétabli avec le contrôle dédié.
       syncHouseVisibility(house, {
         exterior: true,
         roofRemoved: presentation ? false : roofRemovedRef.current,
@@ -208,6 +229,8 @@ export default function HouseScene3D({
         if (disposed) return;
         const { width, height } = mount.getBoundingClientRect();
         if (!width || !height) return;
+        viewportWidth = width;
+        viewportHeight = height;
         renderer.setSize(width, height, false);
         const aspect = width / height;
         camera.aspect = aspect;
@@ -329,6 +352,30 @@ export default function HouseScene3D({
 
       sceneRef.current = { house, camera, walkCamera, orbitControls, walkControls, renderer };
 
+      const projectedMarker = new Vector3();
+      const updateSensorMarkers = (activeCamera, show) => {
+        if (!viewportWidth || !viewportHeight) return;
+        activeCamera.updateMatrixWorld();
+        ESP32_SENSORS.forEach((sensor) => {
+          const node = markerRefs.current.get(sensor.id);
+          if (!node) return;
+          const position = getEsp32SensorMarkerPosition(sensor);
+          projectedMarker.set(position.x, position.y, position.z).project(activeCamera);
+          const onScreen = show
+            && projectedMarker.z >= -1 && projectedMarker.z <= 1
+            && projectedMarker.x >= -1.08 && projectedMarker.x <= 1.08
+            && projectedMarker.y >= -1.08 && projectedMarker.y <= 1.08;
+          const x = (projectedMarker.x * 0.5 + 0.5) * viewportWidth;
+          const y = (-projectedMarker.y * 0.5 + 0.5) * viewportHeight;
+          node.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`;
+          node.style.visibility = onScreen ? "visible" : "hidden";
+          node.style.opacity = onScreen ? "1" : "0";
+          node.style.pointerEvents = onScreen ? "auto" : "none";
+          node.tabIndex = onScreen ? 0 : -1;
+          node.setAttribute("aria-hidden", onScreen ? "false" : "true");
+        });
+      };
+
       renderer.setAnimationLoop((time) => {
         const delta = frameTime ? Math.min((time - frameTime) / 1000, 0.05) : 0;
         frameTime = time;
@@ -408,9 +455,11 @@ export default function HouseScene3D({
             if (progress >= 1) cameraGoalRef.current = null;
           }
           orbitControls.update();
+          updateSensorMarkers(camera, state.sensorMarkersVisible !== false);
           renderer.render(scene, camera);
         } else {
           movePlayer(delta);
+          updateSensorMarkers(walkCamera, false);
           renderer.render(scene, walkCamera);
         }
       });
@@ -511,7 +560,9 @@ export default function HouseScene3D({
           ? getHardwareCameraPreset(resources.camera.aspect)
           : CAMERA_PRESETS[id] || CAMERA_PRESETS.overview;
     const exterior = id === "overview" || id === "piscine" || id === "jardin";
-    const nextRoofRemoved = !exterior;
+    // En vue globale, les repères restent lisibles dans la coupe ouverte.
+    // L'utilisateur peut toujours rétablir le toit avec son contrôle dédié.
+    const nextRoofRemoved = id === "overview" && markersVisible ? true : !exterior;
     roofRemovedRef.current = nextRoofRemoved;
     setRoofRemoved(nextRoofRemoved);
     syncHouseVisibility(resources.house, {
@@ -528,6 +579,12 @@ export default function HouseScene3D({
     resources.orbitControls.autoRotate = false;
     setActiveCamera(id);
     onCameraChange?.(id);
+  }
+
+  function toggleSensorMarkers() {
+    const next = !markersVisible;
+    if (onSensorMarkersChange) onSensorMarkersChange(next);
+    else setInternalSensorMarkersVisible(next);
   }
 
   function toggleRoof() {
@@ -595,6 +652,10 @@ export default function HouseScene3D({
   const doorOpen = optimisticActuators.door ?? isOn(actuators.door);
   const pumpOn = optimisticActuators.pump ?? isOn(actuators.pump);
   const canControl = (actuator) => allowedActuators ? allowedActuators.has(actuator) : true;
+  const selectedSensor = ESP32_SENSORS.find((sensor) => sensor.id === selectedSensorId) || null;
+  const selectedSensorState = selectedSensor
+    ? getEsp32SensorState(selectedSensor, measurements, { online: sensorOnline })
+    : null;
 
   return (
     <div className={`house-scene-3d ${experience === "walk" ? "walking" : ""} ${presentation ? "presentation" : ""}`} ref={mountRef}>
@@ -635,6 +696,51 @@ export default function HouseScene3D({
         </button>
       )}
 
+      {!presentation && experience === "model" && markersVisible && (
+        <div className="esp32-scene-markers" aria-label="Repères des capteurs ESP32 dans la villa">
+          {ESP32_SENSORS.map((sensor) => {
+            const state = getEsp32SensorState(sensor, measurements, { online: sensorOnline });
+            return (
+              <button
+                type="button"
+                key={sensor.id}
+                ref={(node) => {
+                  if (node) markerRefs.current.set(sensor.id, node);
+                  else markerRefs.current.delete(sensor.id);
+                }}
+                className={`esp32-scene-marker ${selectedSensorId === sensor.id ? "selected" : ""} ${state.active ? "active" : "inactive"}`}
+                data-sensor-marker={sensor.id}
+                data-sensor={sensor.id}
+                data-room={sensor.roomId}
+                aria-label={`${sensor.measurementLabel}, ${sensor.roomLabel}, ${state.status}`}
+                aria-pressed={selectedSensorId === sensor.id}
+                title={`${sensor.meaning} ${sensor.mount}`}
+                onClick={() => onSelectSensor?.(sensor.id)}
+              >
+                <span className="esp32-marker-pin"><SensorIcon sensor={sensor} size={16} /><i aria-hidden="true" /></span>
+                <span className="esp32-marker-label">{sensor.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {!presentation && experience === "model" && selectedSensor && selectedSensorState && (
+        <aside className="esp32-scene-selection" aria-label={`Capteur sélectionné : ${selectedSensor.measurementLabel}`}>
+          <button type="button" className="esp32-scene-selection-close" aria-label="Fermer la fiche du capteur" onClick={() => onSelectSensor?.(null)}><X size={13} /></button>
+          <div className="esp32-scene-selection-heading">
+            <span className={`esp32-sensor-icon ${selectedSensor.tone}`}><SensorIcon sensor={selectedSensor} size={18} /></span>
+            <div><span>{selectedSensor.roomLabel} · {selectedSensor.label}</span><strong>{selectedSensor.measurementLabel}</strong></div>
+            <span className={`esp32-selection-status ${selectedSensorState.active ? "active" : "inactive"}`}><i />{selectedSensorState.status}</span>
+          </div>
+          <p>{selectedSensor.meaning}</p>
+          <div className="esp32-scene-selection-reading">
+            <strong>{selectedSensorState.value}</strong>
+            {onFocusSensor && <button type="button" onClick={() => onFocusSensor(selectedSensor)}>Voir la pièce <span aria-hidden="true">→</span></button>}
+          </div>
+        </aside>
+      )}
+
       {!presentation && experience === "model" && (
         <div className="scene-overlay-controls" aria-label="Affichage des accessoires 3D">
           <button type="button" role="switch" aria-checked={visibleOverlays.badge} aria-label="Afficher le badge RFID" className={visibleOverlays.badge ? "visible" : ""} onClick={() => setVisibleOverlays((current) => ({ ...current, badge: !current.badge }))}>
@@ -645,6 +751,9 @@ export default function HouseScene3D({
           </button>
           <button type="button" role="switch" aria-checked={visibleOverlays.hardware} aria-label="Afficher l’ESP32, les capteurs et leurs câbles" className={visibleOverlays.hardware ? "visible" : ""} onClick={() => setVisibleOverlays((current) => ({ ...current, hardware: !current.hardware }))}>
             <Cpu size={13} /><span>Capteurs distribués</span><b>{visibleOverlays.hardware ? "Affiché" : "Masqué"}</b>
+          </button>
+          <button type="button" role="switch" aria-checked={markersVisible} aria-label={markersVisible ? "Masquer les repères des capteurs" : "Afficher les repères des capteurs"} className={markersVisible ? "visible" : ""} onClick={toggleSensorMarkers}>
+            {markersVisible ? <Eye size={13} /> : <EyeOff size={13} />}<span>Repères capteurs</span><b>{markersVisible ? "Affichés" : "Masqués"}</b>
           </button>
         </div>
       )}
