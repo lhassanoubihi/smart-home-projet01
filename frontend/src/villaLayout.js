@@ -131,9 +131,9 @@ export const DISTRIBUTED_SENSORS = [
   },
   {
     id: "soil", type: "soil", roomId: "jardin", roomLabel: "Jardin",
-    label: "SOL", subtitle: "D36 · 3V3", mount: "Massif · jardin",
+    label: "SOL", subtitle: "GPIO36/VP · 3V3", mount: "Massif · jardin",
     plan: { x: -120, y: 650 }, height: 0.32, rotation: 0,
-    wires: powerWires([{ pin: "D36", color: "green" }]),
+    wires: powerWires([{ pin: "VP", color: "green" }]),
     route: [
       { x: -120, y: 650, h: 0.32 }, { x: -120, y: 510, h: 0.32 },
       { x: -120, y: 510, h: 2.48 }, { x: 300, y: 510, h: 2.48 },
@@ -142,9 +142,9 @@ export const DISTRIBUTED_SENSORS = [
   },
   {
     id: "pm25", type: "pm25", roomId: "salleDeBain", roomLabel: "Salle de bain",
-    label: "PM2.5", subtitle: "D39 · VIN", mount: "Cloison · salle de bain",
+    label: "PM2.5", subtitle: "GPIO39/VN · VIN", mount: "Cloison · salle de bain",
     plan: { x: 838, y: 390 }, height: 1.75, mountOffset: 0.17, rotation: -Math.PI / 2,
-    wires: powerWires([{ pin: "D39", color: "green" }], "VIN"),
+    wires: powerWires([{ pin: "VN", color: "green" }], "VIN"),
     route: [
       { x: 838, y: 390, h: 1.75 }, { x: 838, y: 390, h: 2.48 },
       { x: 838, y: 250, h: 2.48 }, { x: 300, y: 250, h: 2.48 },

@@ -20,7 +20,7 @@ La chaîne logicielle est synchronisée : `sketch.ino`, `diagram.json`, `wokwi.t
 | Qualité de l’air | `pm25`, alerte `air_quality`, seuils 35/25 µg/m³ | test simulateur PM2.5 |
 | Assistant vocal | reconnaissance française et synthèse locale du navigateur | interface conditionnelle ; compatibilité navigateur à tester |
 | Gestion admin complète | CRUD logique des comptes, rôles, activation, mot de passe, modules | test d’intégration ajouté |
-| Synchronisation Wokwi/HiveMQ | broches D36/D39/D16, relais, topics et modèle HiveMQ | JSON valide ; compilation Wokwi à faire localement |
+| Synchronisation Wokwi/HiveMQ | broches GPIO36/VP, GPIO39/VN et GPIO16/RX2, relais, topics et modèle HiveMQ | JSON valide ; compilation Wokwi à faire localement |
 | Présentation et guides | `PRESENTATION.md`, `GUIDE.md`, rapport Markdown/PDF | livrables du dossier `docs/` |
 | Déploiement | build Pages via PR vers `main` | workflow configuré ; vérification publique après merge |
 
@@ -136,10 +136,11 @@ Les badges acceptent maintenant `active` et `location` dans `PATCH /api/cards/{i
 
 | Fonction | Broche | Commentaire |
 |---|---|---|
-| Humidité du sol | D36 | entrée analogique, pourcentage calculé |
-| PM2.5 | D39 | proxy analogique Wokwi, à remplacer par driver réel si disponible |
-| Relais pompe | D16 | sortie numérique |
-| Relais des neuf autres zones | MCP23017, SDA D17 / SCL D24 | `GPA0…GPA7` puis `GPB0`, adresse `0x20` |
+| Humidité du sol | GPIO36 / VP | potentiomètre Wokwi, pourcentage calculé |
+| PM2.5 | GPIO39 / VN | proxy analogique Wokwi, à remplacer par driver réel si disponible |
+| Relais pompe | GPIO16 / RX2 | sortie numérique |
+| Relais des neuf autres zones | MCP23017, SDA GPIO17 / TX2, SCL GPIO15 / D15 | `GPA0…GPA7` puis `GPB0`, adresse `0x20` |
+| Boutons locaux | MCP23017, adresse `0x21` | quatorze entrées active-bas, canaux `0…6` et `8…14` |
 | RFID | D5/D18/D23/D19/D22 | comportement existant conservé |
 | Capteurs historiques | D4/D34/D35/D27/D26/D33/D32 | inchangés |
 
@@ -154,9 +155,9 @@ Les badges acceptent maintenant `active` et `location` dans `PATCH /api/cards/{i
 
 ### 6.3 Diagramme
 
-`diagram.json` contient les capteurs historiques, le relais de pompe, un `chip-mcp23017`, neuf relais et leurs charges LED basse tension avec résistances. Les connexions I²C utilisent D17/D24 et les canaux `GPA0…GPA7`/`GPB0`. Le chip externe est épinglé dans `dependencies`; `wokwi.toml` conserve les chemins Arduino attendus. Le JSON et les références de composants sont validés par `tests/test_firmware_diagram.py`.
+`diagram.json` contient les capteurs historiques, le relais de pompe, deux `chip-mcp23017`, neuf relais et leurs charges LED basse tension avec résistances, plus quatorze boutons de commande. Les connexions I²C utilisent `TX2`/`D15`. Le premier expander (`0x20`) utilise `GPA0…GPA7` puis `GPB0` pour les neuf relais ; le second (`0x21`) utilise `GPA0…GPA6` et `GPB0…GPB6` (canaux Adafruit `0…6` et `8…14`) pour les boutons. Le chip externe est épinglé dans `dependencies`; `wokwi.toml` conserve les chemins Arduino attendus. Le JSON et les références de composants sont validés par `tests/test_firmware_diagram.py` et `tests/test_wokwi_local_commands.py`.
 
-**Limite :** le firmware n’a pas été compilé dans ce sandbox, faute d’Arduino CLI et des secrets Wokwi. La compilation et le test du circuit restent une étape de validation sur le poste de développement.
+**Limite :** la compilation Arduino est validée par GitHub Actions avec des paramètres factices. Le chargement du chip et les clics dans Wokwi restent à valider sur le poste de développement ; aucun secret de production n’est utilisé par ce contrôle.
 
 ## 7. MQTT et HiveMQ
 

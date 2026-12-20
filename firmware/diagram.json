@@ -122,20 +122,20 @@
    "attrs": {}
   },
   {
-   "type": "wokwi-soil-moisture-sensor",
+   "type": "wokwi-potentiometer",
    "id": "soil",
    "left": -520,
    "top": -290,
-   "attrs": {}
+   "attrs": {
+    "value": "500"
+   }
   },
   {
    "type": "wokwi-gas-sensor",
    "id": "pm25",
    "left": -520,
    "top": -140,
-   "attrs": {
-    "label": "PM2.5 simulation"
-   }
+   "attrs": {}
   },
   {
    "type": "wokwi-relay-module",
@@ -159,8 +159,7 @@
    "left": 560,
    "top": 330,
    "attrs": {
-    "transistor": "npn",
-    "label": "Cuisine"
+    "transistor": "npn"
    }
   },
   {
@@ -189,8 +188,7 @@
    "left": 710,
    "top": 330,
    "attrs": {
-    "transistor": "npn",
-    "label": "Salle de bain"
+    "transistor": "npn"
    }
   },
   {
@@ -219,8 +217,7 @@
    "left": 860,
    "top": 330,
    "attrs": {
-    "transistor": "npn",
-    "label": "Entree"
+    "transistor": "npn"
    }
   },
   {
@@ -249,8 +246,7 @@
    "left": 560,
    "top": 500,
    "attrs": {
-    "transistor": "npn",
-    "label": "Chambre"
+    "transistor": "npn"
    }
   },
   {
@@ -279,8 +275,7 @@
    "left": 710,
    "top": 500,
    "attrs": {
-    "transistor": "npn",
-    "label": "Bureau"
+    "transistor": "npn"
    }
   },
   {
@@ -309,8 +304,7 @@
    "left": 860,
    "top": 500,
    "attrs": {
-    "transistor": "npn",
-    "label": "Gite"
+    "transistor": "npn"
    }
   },
   {
@@ -339,8 +333,7 @@
    "left": 560,
    "top": 670,
    "attrs": {
-    "transistor": "npn",
-    "label": "Garage"
+    "transistor": "npn"
    }
   },
   {
@@ -369,8 +362,7 @@
    "left": 710,
    "top": 670,
    "attrs": {
-    "transistor": "npn",
-    "label": "Jardin"
+    "transistor": "npn"
    }
   },
   {
@@ -399,8 +391,7 @@
    "left": 860,
    "top": 670,
    "attrs": {
-    "transistor": "npn",
-    "label": "Piscine"
+    "transistor": "npn"
    }
   },
   {
@@ -421,6 +412,167 @@
    "attrs": {
     "color": "white",
     "label": "Piscine"
+   }
+  },
+  {
+   "type": "chip-mcp23017",
+   "id": "command_input_expander",
+   "left": 1500,
+   "top": -360,
+   "attrs": {}
+  },
+  {
+   "type": "wokwi-pushbutton",
+   "id": "cmd_light_salon",
+   "left": 1150,
+   "top": -100,
+   "attrs": {
+    "color": "yellow",
+    "label": "Salon",
+    "bounce": "0"
+   }
+  },
+  {
+   "type": "wokwi-pushbutton",
+   "id": "cmd_light_cuisine",
+   "left": 1320,
+   "top": -100,
+   "attrs": {
+    "color": "yellow",
+    "label": "Cuisine",
+    "bounce": "0"
+   }
+  },
+  {
+   "type": "wokwi-pushbutton",
+   "id": "cmd_light_salle_de_bain",
+   "left": 1150,
+   "top": 20,
+   "attrs": {
+    "color": "yellow",
+    "label": "S. de bain",
+    "bounce": "0"
+   }
+  },
+  {
+   "type": "wokwi-pushbutton",
+   "id": "cmd_light_entree",
+   "left": 1320,
+   "top": 20,
+   "attrs": {
+    "color": "yellow",
+    "label": "Entree",
+    "bounce": "0"
+   }
+  },
+  {
+   "type": "wokwi-pushbutton",
+   "id": "cmd_light_chambre",
+   "left": 1150,
+   "top": 140,
+   "attrs": {
+    "color": "yellow",
+    "label": "Chambre",
+    "bounce": "0"
+   }
+  },
+  {
+   "type": "wokwi-pushbutton",
+   "id": "cmd_light_bureau",
+   "left": 1320,
+   "top": 140,
+   "attrs": {
+    "color": "yellow",
+    "label": "Bureau",
+    "bounce": "0"
+   }
+  },
+  {
+   "type": "wokwi-pushbutton",
+   "id": "cmd_light_gite",
+   "left": 1150,
+   "top": 260,
+   "attrs": {
+    "color": "yellow",
+    "label": "Gite",
+    "bounce": "0"
+   }
+  },
+  {
+   "type": "wokwi-pushbutton",
+   "id": "cmd_light_garage",
+   "left": 1320,
+   "top": 260,
+   "attrs": {
+    "color": "yellow",
+    "label": "Garage",
+    "bounce": "0"
+   }
+  },
+  {
+   "type": "wokwi-pushbutton",
+   "id": "cmd_light_jardin",
+   "left": 1150,
+   "top": 380,
+   "attrs": {
+    "color": "yellow",
+    "label": "Jardin",
+    "bounce": "0"
+   }
+  },
+  {
+   "type": "wokwi-pushbutton",
+   "id": "cmd_light_piscine",
+   "left": 1320,
+   "top": 380,
+   "attrs": {
+    "color": "yellow",
+    "label": "Piscine",
+    "bounce": "0"
+   }
+  },
+  {
+   "type": "wokwi-pushbutton",
+   "id": "cmd_fan",
+   "left": 1150,
+   "top": 500,
+   "attrs": {
+    "color": "blue",
+    "label": "Ventilateur",
+    "bounce": "0"
+   }
+  },
+  {
+   "type": "wokwi-pushbutton",
+   "id": "cmd_door",
+   "left": 1320,
+   "top": 500,
+   "attrs": {
+    "color": "red",
+    "label": "Porte",
+    "bounce": "0"
+   }
+  },
+  {
+   "type": "wokwi-pushbutton",
+   "id": "cmd_buzzer",
+   "left": 1150,
+   "top": 620,
+   "attrs": {
+    "color": "red",
+    "label": "Buzzer",
+    "bounce": "0"
+   }
+  },
+  {
+   "type": "wokwi-pushbutton",
+   "id": "cmd_pump",
+   "left": 1320,
+   "top": 620,
+   "attrs": {
+    "color": "green",
+    "label": "Pompe",
+    "bounce": "0"
    }
   }
  ],
@@ -673,13 +825,13 @@
   ],
   [
    "soil:GND",
-   "esp:GND.3",
+   "esp:GND.1",
    "black",
    []
   ],
   [
-   "soil:AO",
-   "esp:D36",
+   "soil:SIG",
+   "esp:VP",
    "green",
    []
   ],
@@ -691,13 +843,13 @@
   ],
   [
    "pm25:GND",
-   "esp:GND.3",
+   "esp:GND.1",
    "black",
    []
   ],
   [
    "pm25:AOUT",
-   "esp:D39",
+   "esp:VN",
    "green",
    []
   ],
@@ -709,24 +861,24 @@
   ],
   [
    "pump_relay:GND",
-   "esp:GND.3",
+   "esp:GND.1",
    "black",
    []
   ],
   [
    "pump_relay:IN",
-   "esp:D16",
+   "esp:RX2",
    "green",
    []
   ],
   [
-   "esp:D17",
+   "esp:TX2",
    "room_relay_expander:SDA",
    "blue",
    []
   ],
   [
-   "esp:D24",
+   "esp:D15",
    "room_relay_expander:SCL",
    "yellow",
    []
@@ -738,25 +890,25 @@
    []
   ],
   [
-   "esp:GND.4",
+   "esp:GND.2",
    "room_relay_expander:GND",
    "black",
    []
   ],
   [
-   "esp:GND.4",
+   "esp:GND.2",
    "room_relay_expander:A0",
    "black",
    []
   ],
   [
-   "esp:GND.4",
+   "esp:GND.2",
    "room_relay_expander:A1",
    "black",
    []
   ],
   [
-   "esp:GND.4",
+   "esp:GND.2",
    "room_relay_expander:A2",
    "black",
    []
@@ -774,7 +926,7 @@
    []
   ],
   [
-   "esp:GND.3",
+   "esp:GND.1",
    "room_relay_cuisine:GND",
    "black",
    []
@@ -799,7 +951,7 @@
   ],
   [
    "room_led_cuisine:C",
-   "esp:GND.3",
+   "esp:GND.1",
    "black",
    []
   ],
@@ -816,7 +968,7 @@
    []
   ],
   [
-   "esp:GND.3",
+   "esp:GND.1",
    "room_relay_salle_de_bain:GND",
    "black",
    []
@@ -841,7 +993,7 @@
   ],
   [
    "room_led_salle_de_bain:C",
-   "esp:GND.3",
+   "esp:GND.1",
    "black",
    []
   ],
@@ -858,7 +1010,7 @@
    []
   ],
   [
-   "esp:GND.3",
+   "esp:GND.1",
    "room_relay_entree:GND",
    "black",
    []
@@ -883,7 +1035,7 @@
   ],
   [
    "room_led_entree:C",
-   "esp:GND.3",
+   "esp:GND.1",
    "black",
    []
   ],
@@ -900,7 +1052,7 @@
    []
   ],
   [
-   "esp:GND.3",
+   "esp:GND.1",
    "room_relay_chambre:GND",
    "black",
    []
@@ -925,7 +1077,7 @@
   ],
   [
    "room_led_chambre:C",
-   "esp:GND.3",
+   "esp:GND.1",
    "black",
    []
   ],
@@ -942,7 +1094,7 @@
    []
   ],
   [
-   "esp:GND.3",
+   "esp:GND.1",
    "room_relay_bureau:GND",
    "black",
    []
@@ -967,7 +1119,7 @@
   ],
   [
    "room_led_bureau:C",
-   "esp:GND.3",
+   "esp:GND.1",
    "black",
    []
   ],
@@ -984,7 +1136,7 @@
    []
   ],
   [
-   "esp:GND.3",
+   "esp:GND.1",
    "room_relay_gite:GND",
    "black",
    []
@@ -1009,7 +1161,7 @@
   ],
   [
    "room_led_gite:C",
-   "esp:GND.3",
+   "esp:GND.1",
    "black",
    []
   ],
@@ -1026,7 +1178,7 @@
    []
   ],
   [
-   "esp:GND.3",
+   "esp:GND.1",
    "room_relay_garage:GND",
    "black",
    []
@@ -1051,7 +1203,7 @@
   ],
   [
    "room_led_garage:C",
-   "esp:GND.3",
+   "esp:GND.1",
    "black",
    []
   ],
@@ -1068,7 +1220,7 @@
    []
   ],
   [
-   "esp:GND.3",
+   "esp:GND.1",
    "room_relay_jardin:GND",
    "black",
    []
@@ -1093,7 +1245,7 @@
   ],
   [
    "room_led_jardin:C",
-   "esp:GND.3",
+   "esp:GND.1",
    "black",
    []
   ],
@@ -1110,7 +1262,7 @@
    []
   ],
   [
-   "esp:GND.3",
+   "esp:GND.1",
    "room_relay_piscine:GND",
    "black",
    []
@@ -1135,8 +1287,230 @@
   ],
   [
    "room_led_piscine:C",
-   "esp:GND.3",
+   "esp:GND.1",
    "black",
+   []
+  ],
+  [
+   "esp:TX2",
+   "command_input_expander:SDA",
+   "blue",
+   []
+  ],
+  [
+   "esp:D15",
+   "command_input_expander:SCL",
+   "yellow",
+   []
+  ],
+  [
+   "esp:3V3",
+   "command_input_expander:VDD",
+   "red",
+   []
+  ],
+  [
+   "esp:GND.2",
+   "command_input_expander:GND",
+   "black",
+   []
+  ],
+  [
+   "esp:3V3",
+   "command_input_expander:A0",
+   "red",
+   []
+  ],
+  [
+   "esp:GND.2",
+   "command_input_expander:A1",
+   "black",
+   []
+  ],
+  [
+   "esp:GND.2",
+   "command_input_expander:A2",
+   "black",
+   []
+  ],
+  [
+   "esp:3V3",
+   "command_input_expander:RESET",
+   "red",
+   []
+  ],
+  [
+   "command_input_expander:GPA0",
+   "cmd_light_salon:1.l",
+   "green",
+   []
+  ],
+  [
+   "cmd_light_salon:2.l",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "command_input_expander:GPA1",
+   "cmd_light_cuisine:1.l",
+   "green",
+   []
+  ],
+  [
+   "cmd_light_cuisine:2.l",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "command_input_expander:GPA2",
+   "cmd_light_salle_de_bain:1.l",
+   "green",
+   []
+  ],
+  [
+   "cmd_light_salle_de_bain:2.l",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "command_input_expander:GPA3",
+   "cmd_light_entree:1.l",
+   "green",
+   []
+  ],
+  [
+   "cmd_light_entree:2.l",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "command_input_expander:GPA4",
+   "cmd_light_chambre:1.l",
+   "green",
+   []
+  ],
+  [
+   "cmd_light_chambre:2.l",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "command_input_expander:GPA5",
+   "cmd_light_bureau:1.l",
+   "green",
+   []
+  ],
+  [
+   "cmd_light_bureau:2.l",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "command_input_expander:GPA6",
+   "cmd_light_gite:1.l",
+   "green",
+   []
+  ],
+  [
+   "cmd_light_gite:2.l",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "command_input_expander:GPB0",
+   "cmd_light_garage:1.l",
+   "green",
+   []
+  ],
+  [
+   "cmd_light_garage:2.l",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "command_input_expander:GPB1",
+   "cmd_light_jardin:1.l",
+   "green",
+   []
+  ],
+  [
+   "cmd_light_jardin:2.l",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "command_input_expander:GPB2",
+   "cmd_light_piscine:1.l",
+   "green",
+   []
+  ],
+  [
+   "cmd_light_piscine:2.l",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "command_input_expander:GPB3",
+   "cmd_fan:1.l",
+   "green",
+   []
+  ],
+  [
+   "cmd_fan:2.l",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "command_input_expander:GPB4",
+   "cmd_door:1.l",
+   "green",
+   []
+  ],
+  [
+   "cmd_door:2.l",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "command_input_expander:GPB5",
+   "cmd_buzzer:1.l",
+   "green",
+   []
+  ],
+  [
+   "cmd_buzzer:2.l",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "command_input_expander:GPB6",
+   "cmd_pump:1.l",
+   "green",
+   []
+  ],
+  [
+   "cmd_pump:2.l",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "esp:3V3",
+   "room_relay_expander:RESET",
+   "red",
    []
   ]
  ],

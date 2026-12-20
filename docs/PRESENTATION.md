@@ -52,9 +52,9 @@ Navigateur React / PWA
         └─ MQTT/TLS QoS 1
               └─ ESP32 / simulateur Python / Wokwi
                     ├─ 8 capteurs distribués dans les pièces, câblés jusqu'au boîtier
-                    ├─ sol D36, PM2.5 D39 (proxy Wokwi), RFID MFRC522
+                    ├─ sol GPIO36/VP, PM2.5 GPIO39/VN (proxy Wokwi), RFID MFRC522
                     ├─ salon LED D2 + MCP23017 I2C pour les 9 autres zones
-                    └─ ventilateur, servo, buzzer, relais pompe D16
+                    └─ ventilateur, servo, buzzer, relais pompe GPIO16/RX2
 ```
 
 Les topics partagés sont `telemetry`, `status`, `commands`, `ack`, `cards`, `rfid`, `alerts` et `predictions`. Les nouveaux capteurs voyagent dans le telemetry existant ; aucune ACL supplémentaire n’est nécessaire.

@@ -1,0 +1,82 @@
+name: Build ESP32 firmware
+
+on:
+  pull_request:
+    paths:
+      - "firmware/**"
+      - ".github/workflows/firmware-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+        with:
+          version: "1.x"
+      - name: Install ESP32 platform
+        run: |
+          arduino-cli core update-index \
+            --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.0.7 \
+            --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+      - name: Install MQTT library
+        run: arduino-cli lib install "MQTT"
+      - name: Install ArduinoJson library
+        run: arduino-cli lib install "ArduinoJson"
+      - name: Install DHT library
+        run: arduino-cli lib install "DHT sensor library"
+      - name: Install MFRC522 library
+        run: arduino-cli lib install "MFRC522"
+      - name: Install ESP32Servo library
+        run: arduino-cli lib install "ESP32Servo"
+      - name: Install MCP23017 library
+        run: arduino-cli lib install "Adafruit MCP23017 Arduino Library"
+      - name: Install BusIO library
+        run: arduino-cli lib install "Adafruit BusIO"
+      - name: Compile sketch with non-production test settings
+        run: |
+          cat > firmware/secrets.h <<'EOF'
+          #define GROUP_ID "groupe01"
+          #define DEVICE_ID "esp32-ci"
+          #define WIFI_SSID "ci-only"
+          #define WIFI_PASS "ci-only"
+          #define WIFI_CHANNEL 1
+          #define MQTT_HOST "example.invalid"
+          #define MQTT_PORT 8883
+          #define MQTT_USER "ci-only"
+          #define MQTT_PASS "ci-only"
+          #define CA_CERT ""
+          EOF
+          rm -rf /tmp/smart-home-firmware-sketch
+          mkdir -p /tmp/smart-home-firmware-sketch
+          # Arduino CLI requires the main .ino basename to match its folder.
+          cp firmware/sketch.ino /tmp/smart-home-firmware-sketch/smart-home-firmware-sketch.ino
+          cp firmware/secrets.h /tmp/smart-home-firmware-sketch/
+          set +e
+          arduino-cli compile --fqbn esp32:esp32:esp32 --warnings all \
+            /tmp/smart-home-firmware-sketch > /tmp/smart-home-compile.log 2>&1
+          status=$?
+          cat /tmp/smart-home-compile.log
+          if [ "$status" -ne 0 ]; then
+            # The raw Actions log redirect is not always accessible from API
+            # clients; expose the actual compiler diagnostics as annotations.
+            if grep -Eiq 'error|fatal|undefined reference|no matching function|not found|no such file|cannot|unknown flag' \
+              /tmp/smart-home-compile.log; then
+              grep -Ei 'error|fatal|undefined reference|no matching function|not found|no such file|cannot|unknown flag' \
+                /tmp/smart-home-compile.log | while IFS= read -r line; do
+                echo "::error::$line"
+              done
+            else
+              tail -n 40 /tmp/smart-home-compile.log | while IFS= read -r line; do
+                echo "::error::COMPILE LOG: $line"
+              done
+            fi
+            exit "$status"
+          fi

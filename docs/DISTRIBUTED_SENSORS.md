@@ -19,8 +19,8 @@ données ; ils ne définissent pas un second emplacement divergent.
 | PIR | Entrée, cloison latérale, hauteur 1,35 m | D27, VIN, GND | 3 |
 | HC-SR04 | Bureau, mur latéral, hauteur 1,25 m | D26, D33, VIN, GND | 4 |
 | MQ-2 | Cuisine, cloison latérale, hauteur 1,35 m | D35, VIN, GND | 3 |
-| Sonde de sol | Jardin, massif, hauteur 0,32 m | D36, 3V3, GND | 3 |
-| PM2.5 | Salle de bain, cloison, hauteur 1,75 m | D39, VIN, GND | 3 |
+| Sonde de sol (potentiomètre Wokwi) | Jardin, massif, hauteur 0,32 m | GPIO36 / VP, 3V3, GND | 3 |
+| PM2.5 (proxy analogique Wokwi) | Salle de bain, cloison, hauteur 1,75 m | GPIO39 / VN, VIN, GND | 3 |
 | Contact magnétique | Porte d’entrée, dormant, hauteur 1,35 m | D32, GND | 2 |
 | **Total** | **8 modules dans 7 emplacements** | | **24** |
 
