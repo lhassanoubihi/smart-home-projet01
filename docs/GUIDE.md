@@ -12,7 +12,7 @@ npm run dev -- --host 0.0.0.0
 
 Ouvrir l’adresse Vite affichée (normalement `http://localhost:5173`) puis choisir **Explorer la démo 3D**. Les mesures du jardin, de PM2.5, l’énergie et les commandes de la pompe sont clairement identifiés comme simulés. Le thème Light/Dark reste persistant dans `smart-home-theme`.
 
-Dans la maquette 3D, les boutons **Badge RFID** et **Carte info** affichent ou masquent chacun leur objet. Leur choix est conservé dans `smart-home-scene-overlays`.
+Dans la maquette 3D, les boutons **Badge RFID**, **Carte info** et **ESP32 + capteurs** affichent ou masquent chacun leur objet. Le bouton de caméra **ESP32** rapproche le panneau technique du salon : carte DevKit, huit capteurs, supports, gaine et 24 fils colorés. Leur choix est conservé dans `smart-home-scene-overlays`.
 
 ## 2. Pile locale avec ESP32 virtuel Python
 

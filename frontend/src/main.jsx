@@ -1078,6 +1078,9 @@ function App() {
                         focusRequest={sceneFocusSignal}
                         focusArea={sceneFocusArea}
                         onCameraChange={(id) => {
+                          // La vue technique est un zoom local dans le salon,
+                          // pas une section du dock ni une pièce du plan 2D.
+                          if (id === "electronique") return;
                           setActiveSection(id);
                           if (AREA_NAV.some((area) => area.id === id)) {
                             setSelectedRoom(planRoomForArea(id));

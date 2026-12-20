@@ -31,7 +31,7 @@ Les valeurs de capteurs et prédictions ne s'affichent que lorsqu'elles sont ren
 - **Jardin automatisé** : humidité du sol (`soil_moisture`), hystérésis d’arrosage et commande `pump` via un relais.
 - **Qualité de l’air** : particules `pm25` et alerte `air_quality`, en plus de l’indice de gaz historique.
 - **Assistant IA texte et voix** : commandes et questions sur l’état de la villa, avec reconnaissance française du navigateur et synthèse vocale locale. Le transcrit est envoyé à notre API authentifiée ; aucune donnée audio n’est envoyée à cette API. Gemini reste configuré uniquement côté backend. Voir [docs/ASSISTANT.md](docs/ASSISTANT.md) pour le catalogue exhaustif et le parcours MQTT.
-- **3D** : badge RFID et carte d’information sont deux objets indépendants, avec interrupteurs d’affichage persistants dans `smart-home-scene-overlays`.
+- **3D** : badge RFID, carte d’information et panneau technique ESP32 avec huit capteurs, supports et câblage sont indépendants, avec interrupteurs d’affichage persistants dans `smart-home-scene-overlays`. La vue **ESP32** permet de les examiner rapprochés.
 - **Administration** : les comptes admin peuvent créer des utilisateurs, changer leurs rôles, activer/désactiver leurs comptes, réinitialiser leur mot de passe et activer chaque module par utilisateur. Le dernier administrateur actif ne peut pas être retiré. Le retrait est logique pour conserver le journal.
 
 Les permissions sont appliquées par l’API (`/api/auth/me`, `/api/modules`, mesures et commandes), pas seulement masquées dans React. Les anciennes télémesures restent compatibles : `soil_moisture` et `pm25` sont omises si l’émetteur ne les fournit pas. Les valeurs de la démo sont toujours explicitement simulées.
