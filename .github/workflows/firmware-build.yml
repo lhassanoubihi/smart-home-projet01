@@ -37,7 +37,7 @@ jobs:
       - name: Install ESP32Servo library
         run: arduino-cli lib install "ESP32Servo"
       - name: Install MCP23017 library
-        run: arduino-cli lib install "Adafruit MCP23017 Library"
+        run: arduino-cli lib install "Adafruit MCP23017 Arduino Library"
       - name: Install BusIO library
         run: arduino-cli lib install "Adafruit BusIO"
       - name: Compile sketch with non-production test settings
