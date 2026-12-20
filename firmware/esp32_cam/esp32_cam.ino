@@ -144,7 +144,7 @@ esp_err_t statusHandler(httpd_req_t *request) {
     cameraSensorId(),
     pirRaw ? "true" : "false",
     motionActive ? "true" : "false",
-    static_cast<unsigned long>(millis()),
+    static_cast<unsigned long>(millis())
   );
   if (length < 0 || static_cast<size_t>(length) >= sizeof(body)) {
     return httpd_resp_send_500(request);
@@ -174,7 +174,7 @@ esp_err_t captureHandler(httpd_req_t *request) {
   httpd_resp_set_hdr(request, "Access-Control-Allow-Origin", "*");
   httpd_resp_set_hdr(request, "Cache-Control", "no-store");
   const esp_err_t result = httpd_resp_send(
-    request, reinterpret_cast<const char *>(frame->buf), frame->len,
+    request, reinterpret_cast<const char *>(frame->buf), frame->len
   );
   esp_camera_fb_return(frame);
   return result;
@@ -203,13 +203,13 @@ esp_err_t streamHandler(httpd_req_t *request) {
       partHeader,
       sizeof(partHeader),
       "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n",
-      static_cast<unsigned int>(frame->len),
+      static_cast<unsigned int>(frame->len)
     );
     esp_err_t result = ESP_OK;
     if (headerLength <= 0 ||
         httpd_resp_send_chunk(request, partHeader, headerLength) != ESP_OK ||
         httpd_resp_send_chunk(
-          request, reinterpret_cast<const char *>(frame->buf), frame->len,
+          request, reinterpret_cast<const char *>(frame->buf), frame->len
         ) != ESP_OK ||
         httpd_resp_send_chunk(request, "\r\n", 2) != ESP_OK) {
       result = ESP_FAIL;
