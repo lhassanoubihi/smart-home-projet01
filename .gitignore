@@ -13,6 +13,7 @@ backups/
 *.sqlite3
 *.log
 firmware/secrets.h
+firmware/**/secrets.h
 __pycache__/
 .venv/
 venv/

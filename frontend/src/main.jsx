@@ -34,7 +34,6 @@ import {
   UserRound,
   Wifi,
   WifiOff,
-  Waves,
   Wind,
   X,
   Zap,
@@ -87,7 +86,6 @@ const VILLA_ROOMS = [
 const AREA_NAV = [
   ...ROOMS,
   ...VILLA_ROOMS,
-  { id: "piscine", label: "Piscine", Icon: Waves },
 ];
 
 const planRoomForArea = (id) => {

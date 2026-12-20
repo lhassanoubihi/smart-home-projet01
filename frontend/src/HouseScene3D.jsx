@@ -396,8 +396,8 @@ export default function HouseScene3D({
         if (house.environment) {
           const lightMode = state.theme === "light";
           if (lightMode) {
-            // The reference light theme keeps a dark olive viewport while the
-            // villa itself remains brightly lit. Dark mode is deeper still.
+            // Haven's light theme uses a warm, pale sky around the bright
+            // architectural model. Dark mode remains deeper and cooler.
             house.scene.background?.copy(house.environment.lightBackground);
             house.environment.sun.intensity = 1.65 + daylight * 1.1;
             house.environment.hemisphere.intensity = 1.15 + daylight * 0.85;
@@ -407,7 +407,7 @@ export default function HouseScene3D({
             house.environment.hemisphere.color.set("#fffdf7");
             house.environment.hemisphere.groundColor.set("#66765a");
             house.environment.fill.color.set("#e6f0f2");
-            house.materials.grass.color.set("#71805a");
+            house.materials.grass.color.set("#8ea173");
           } else {
             house.scene.background?.copy(house.environment.darkNightBackground).lerp(house.environment.darkDayBackground, daylight);
             house.environment.sun.intensity = 0.32 + daylight * 0.85;
@@ -510,7 +510,7 @@ export default function HouseScene3D({
 
   useEffect(() => {
     if (!loaded || !sceneRef.current) return;
-    const exterior = activeCameraRef.current === "overview" || activeCameraRef.current === "piscine" || activeCameraRef.current === "jardin";
+    const exterior = activeCameraRef.current === "overview" || activeCameraRef.current === "jardin";
     syncHouseVisibility(sceneRef.current.house, { exterior, roofRemoved });
   }, [loaded, roofRemoved]);
 
@@ -559,7 +559,7 @@ export default function HouseScene3D({
         : id === "electronique"
           ? getHardwareCameraPreset(resources.camera.aspect)
           : CAMERA_PRESETS[id] || CAMERA_PRESETS.overview;
-    const exterior = id === "overview" || id === "piscine" || id === "jardin";
+    const exterior = id === "overview" || id === "jardin";
     // En vue globale, les repères restent lisibles dans la coupe ouverte.
     // L'utilisateur peut toujours rétablir le toit avec son contrôle dédié.
     const nextRoofRemoved = id === "overview" && markersVisible ? true : !exterior;
@@ -593,7 +593,7 @@ export default function HouseScene3D({
     setRoofRemoved(nextRemoved);
     const resources = sceneRef.current;
     if (!resources) return;
-    const exterior = activeCameraRef.current === "overview" || activeCameraRef.current === "piscine" || activeCameraRef.current === "jardin";
+    const exterior = activeCameraRef.current === "overview" || activeCameraRef.current === "jardin";
     syncHouseVisibility(resources.house, { exterior, roofRemoved: nextRemoved });
   }
 
@@ -634,7 +634,7 @@ export default function HouseScene3D({
     setTouchWalkActive(false);
     setIsLocked(false);
     movementRef.current = { forward: false, backward: false, left: false, right: false };
-    const exterior = activeCameraRef.current === "overview" || activeCameraRef.current === "piscine" || activeCameraRef.current === "jardin";
+    const exterior = activeCameraRef.current === "overview" || activeCameraRef.current === "jardin";
     syncHouseVisibility(resources.house, {
       exterior,
       roofRemoved: roofRemovedRef.current,
@@ -765,7 +765,6 @@ export default function HouseScene3D({
           <button type="button" className={activeCamera === "cuisine" ? "selected" : ""} onClick={() => moveCamera("cuisine")}>Cuisine</button>
           <button type="button" className={activeCamera === "salleDeBain" ? "selected" : ""} onClick={() => moveCamera("salleDeBain")}>Salle de bain</button>
           <button type="button" className={activeCamera === "entree" ? "selected" : ""} onClick={() => moveCamera("entree")}>Entrée</button>
-          <button type="button" className={activeCamera === "piscine" ? "selected" : ""} onClick={() => moveCamera("piscine")}>Piscine</button>
           <button type="button" className={activeCamera === "jardin" ? "selected" : ""} onClick={() => moveCamera("jardin")}>Jardin</button>
           <button type="button" className={activeCamera === "capteurs" ? "selected" : ""} onClick={() => moveCamera("capteurs")} title="Voir les capteurs dans les pièces, leurs fixations et leurs câbles"><Cpu size={13} /><span>Capteurs + câbles</span></button>
           <button type="button" className={activeCamera === "chambre" ? "selected" : ""} onClick={() => moveCamera("chambre")}>Chambre</button>

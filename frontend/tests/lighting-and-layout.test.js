@@ -7,6 +7,7 @@ import { createServer } from "vite";
 
 import {
   LIGHT_ROOMS,
+  VISIBLE_LIGHT_ROOMS,
   getRoomLightStates,
   mergeLightActuators,
 } from "../src/lighting.js";
@@ -22,6 +23,7 @@ import { applyDemoCommand, createDemoSnapshot } from "../src/demo.js";
 import {
   DISTRIBUTED_SENSORS,
   PLAN_LIGHT_FIXTURES,
+  VISIBLE_PLAN_LIGHT_FIXTURES,
   SENSOR_CONTROLLER,
   sensorWorldPosition,
 } from "../src/villaLayout.js";
@@ -36,6 +38,11 @@ test("the lighting catalog has ten unique, independently addressable zones", () 
   const legacyFallback = getRoomLightStates({}, true);
   assert.equal(legacyFallback.salon, true);
   assert.equal(legacyFallback.cuisine, false);
+  // La piscine reste dans le catalogue MQTT historique, mais pas dans la
+  // maquette Haven sans bassin.
+  assert.equal(VISIBLE_LIGHT_ROOMS.length, 9);
+  assert.equal(VISIBLE_LIGHT_ROOMS.some((room) => room.id === "piscine"), false);
+  assert.equal(LIGHT_ROOMS.some((room) => room.actuator === "light_piscine"), true);
 });
 
 test("legacy led and optimistic salon updates never overwrite another room", () => {
@@ -156,12 +163,18 @@ test("eight sensors are distributed with mounting data and 24 wired connections"
   }
 });
 
-test("the interactive plan exposes one lamp fixture for every lighting zone", () => {
+test("the interactive plan exposes visible lamps and retains historical MQTT fixtures", () => {
   assert.equal(PLAN_LIGHT_FIXTURES.length, 10);
   assert.deepEqual(
     new Set(PLAN_LIGHT_FIXTURES.map((fixture) => fixture.roomId)),
     new Set(LIGHT_ROOMS.map((room) => room.id)),
   );
+  assert.equal(VISIBLE_PLAN_LIGHT_FIXTURES.length, 9);
+  assert.deepEqual(
+    new Set(VISIBLE_PLAN_LIGHT_FIXTURES.map((fixture) => fixture.roomId)),
+    new Set(VISIBLE_LIGHT_ROOMS.map((room) => room.id)),
+  );
+  assert.equal(VISIBLE_PLAN_LIGHT_FIXTURES.some((fixture) => fixture.roomId === "piscine"), false);
 });
 
 test("the SVG plan renders every distributed sensor, cable and the controller", async (t) => {
@@ -180,7 +193,8 @@ test("the SVG plan renders every distributed sensor, cable and the controller", 
 
   assert.equal((html.match(/class="plan-sensor-wire"/g) || []).length, 24);
   assert.equal((html.match(/data-sensor-module=/g) || []).length, 8);
-  assert.equal((html.match(/class="plan-lamp-fixture/g) || []).length, 10);
+  assert.equal((html.match(/class="plan-lamp-fixture/g) || []).length, 9);
+  assert.doesNotMatch(html, /plan-pool|Afficher la piscine|>PISCINE</);
   assert.match(html, /data-sensor-count="8"/);
   assert.match(html, /data-wire-count="24"/);
   assert.match(html, /class="plan-sensor-controller"/);
