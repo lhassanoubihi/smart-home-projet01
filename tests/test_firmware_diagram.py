@@ -93,5 +93,7 @@ def test_firmware_and_simulator_share_the_ten_room_actuator_names():
     for actuator in ROOM_LIGHT_ACTUATORS:
         assert f'"{actuator}"' in source, actuator
     libraries = (ROOT / "firmware" / "libraries.txt").read_text(encoding="utf-8")
-    assert "Adafruit MCP23017 Library" in libraries
-    assert "Adafruit BusIO" in libraries
+    library_names = libraries.splitlines()
+    assert "Adafruit MCP23017 Arduino Library" in library_names
+    assert "Adafruit MCP23017 Library" not in library_names
+    assert "Adafruit BusIO" in library_names
