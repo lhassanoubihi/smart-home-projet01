@@ -24,7 +24,6 @@ import {
   Lightbulb,
   Moon,
   RefreshCw,
-  Ruler,
   ShieldCheck,
   Sofa,
   Sparkles,
@@ -45,6 +44,7 @@ import HistoryCard from "./HistoryCard";
 import BadgesCard from "./BadgesCard";
 import ModulesPanel from "./ModulesPanel";
 import RoomLightsCard from "./RoomLightsCard";
+import Esp32SensorCatalog from "./Esp32SensorCatalog";
 import { LIGHT_ROOMS, LIGHT_ROOM_ACTUATORS, isRoomLightActuator } from "./lighting";
 import { apiRequest } from "./api";
 import { getConsumptionPeriod } from "./energy.js";
@@ -65,6 +65,7 @@ import confusionMatrix from "../../ml/confusion_test.png";
 import "./styles.css";
 import "./theme.css";
 import "./light-theme.css";
+import "./esp32-sensors.css";
 
 const HouseScene3D = lazy(() => import("./HouseScene3D"));
 
@@ -93,16 +94,6 @@ const planRoomForArea = (id) => {
   if (id === "overview") return "overview";
   return AREA_NAV.some((area) => area.id === id) ? id : "salon";
 };
-
-const SENSORS = [
-  { id: "temperature", label: "Température", unit: "°C", Icon: Thermometer, tint: "amber" },
-  { id: "humidity", label: "Humidité", unit: "%", Icon: Droplets, tint: "blue" },
-  { id: "light", label: "Luminosité", unit: "lux", Icon: Sun, tint: "gold" },
-  { id: "presence", label: "Présence", unit: "", Icon: Activity, tint: "green" },
-  { id: "gas", label: "Indice de gaz", unit: "/100", Icon: Wind, tint: "mint" },
-  { id: "distance", label: "Distance", unit: "cm", Icon: Ruler, tint: "violet" },
-  { id: "door_open", label: "Contact porte", unit: "", Icon: DoorOpen, tint: "slate" },
-];
 
 const DEVICES = [
   { id: "led", label: "Éclairage", room: "Salon", Icon: Lightbulb, kind: "toggle" },
@@ -169,23 +160,6 @@ function formatValue(value, unit = "") {
   if (unit) return `${text} ${unit}`;
   if (typeof value === "number" && (value === 0 || value === 1)) return value ? "Détectée" : "Aucune";
   return text;
-}
-
-function formatSensorReading(id, reading, fallbackUnit = "") {
-  if (!reading || reading.value === null || reading.value === undefined || reading.value === "") return "—";
-  const value = reading.value;
-  if (id === "presence" || id === "door_open") {
-    const numeric = Number(value);
-    if (value === true || numeric === 1) return id === "presence" ? "Détectée" : "Ouverte";
-    if (value === false || numeric === 0) return id === "presence" ? "Absente" : "Fermée";
-    return String(value);
-  }
-  if (id === "gas") {
-    const numeric = Number(value);
-    if (!Number.isFinite(numeric)) return "—";
-    return `${Number.isInteger(numeric) ? numeric : numeric.toFixed(1)} /100`;
-  }
-  return formatValue(value, reading.unit || fallbackUnit);
 }
 
 function energyNumber(value, digits = 2) {
@@ -342,6 +316,11 @@ function App() {
   const [roomFocusSignal, setRoomFocusSignal] = useState(0);
   const [sceneFocusSignal, setSceneFocusSignal] = useState(0);
   const [sceneFocusArea, setSceneFocusArea] = useState("overview");
+  const [selectedSensorId, setSelectedSensorId] = useState("mq2");
+  const [sensorMarkersVisible, setSensorMarkersVisible] = useState(() => {
+    try { return localStorage.getItem("smart-home-sensor-markers") !== "false"; }
+    catch { return true; }
+  });
   const [commandBusy, setCommandBusy] = useState("");
   const commandBusyRef = useRef("");
   const updateCommandBusy = (value) => {
@@ -365,6 +344,11 @@ function App() {
   useEffect(() => {
     syncTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    try { localStorage.setItem("smart-home-sensor-markers", String(sensorMarkersVisible)); }
+    catch { /* The control still works when storage is unavailable. */ }
+  }, [sensorMarkersVisible]);
 
   const toggleTheme = useCallback(() => {
     const nextTheme = theme === "dark" ? "light" : "dark";
@@ -651,6 +635,18 @@ function App() {
   function focusRoom(roomId) {
     setSelectedRoom(roomId);
     setRoomFocusSignal((value) => value + 1);
+  }
+
+  function focusSensor(sensor) {
+    if (!sensor) return;
+    setSelectedSensorId(sensor.id);
+    setSelectedRoom(sensor.roomId);
+    setRoomFocusSignal((value) => value + 1);
+    setSceneFocusArea(sensor.roomId);
+    setSceneFocusSignal((value) => value + 1);
+    setSceneView("3d");
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById("house-view")?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
   }
 
   async function handleLogin(event) {
@@ -1102,6 +1098,12 @@ function App() {
                         optimisticActuators={sceneActuatorOverrides}
                         theme={theme}
                         measurements={measurements}
+                        sensorOnline={session.demo || device.online === true}
+                        sensorMarkersVisible={sensorMarkersVisible}
+                        onSensorMarkersChange={setSensorMarkersVisible}
+                        selectedSensorId={selectedSensorId}
+                        onSelectSensor={setSelectedSensorId}
+                        onFocusSensor={focusSensor}
                         allowedActuators={allowedActuators}
                         commandBusy={commandBusy}
                         onCommand={sendCommand}
@@ -1149,6 +1151,10 @@ function App() {
                       allowedActuators={allowedActuators}
                       optimisticActuators={sceneActuatorOverrides}
                       onCommand={sendCommand}
+                      sensorOnline={session.demo || device.online === true}
+                      sensorMarkersVisible={sensorMarkersVisible}
+                      selectedSensorId={selectedSensorId}
+                      onSelectSensor={setSelectedSensorId}
                     />
                   </>
                 )}
@@ -1164,28 +1170,15 @@ function App() {
               </div>
             </section>
 
-            <section className="sensor-section" id="climate">
-              <div className="section-heading"><div><p className="eyebrow">ENVIRONNEMENT INTÉRIEUR</p><h2>Capteurs</h2></div><span className="section-caption">{session.demo ? "Données simulées" : "Mesures récentes"}</span></div>
-              <div className="sensor-grid">
-                {SENSORS.map(({ id, label, unit, Icon, tint }) => {
-                  const reading = measurements[id];
-                  const value = formatSensorReading(id, reading, unit);
-                  return (
-                    <article className="sensor-card glass-card" key={id} data-sensor={id} title={`${label} : ${value}`}>
-                      <span className={`sensor-icon ${tint}`}><Icon size={17} strokeWidth={1.7} /></span>
-                      <div className="sensor-copy"><span>{label}</span><strong>{value}</strong></div>
-                      <span className="sensor-time">
-                        {session.demo
-                          ? "SIMULÉ"
-                          : reading
-                            ? <time dateTime={reading.timestamp}>{formatTime(reading.timestamp) || "API"}</time>
-                            : "En attente"}
-                      </span>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
+            <Esp32SensorCatalog
+              measurements={measurements}
+              connected={session.demo || device.online === true}
+              demo={Boolean(session.demo)}
+              selectedId={selectedSensorId}
+              markersVisible={sensorMarkersVisible}
+              onToggleMarkers={setSensorMarkersVisible}
+              onSelect={focusSensor}
+            />
 
             <HistoryCard
               session={session}

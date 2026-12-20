@@ -113,6 +113,28 @@
 :root[data-theme="dark"] .plan-sensor-modules text,
 :root[data-theme="dark"] .plan-hardware-caption { fill: #a5d8bd; }
 
+.plan-sensor-module { cursor: pointer; outline: none; }
+.plan-sensor-modules .plan-sensor-select-ring {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 2;
+  pointer-events: all;
+}
+.plan-sensor-module:hover .plan-sensor-select-ring {
+  fill: rgba(75, 155, 114, 0.10);
+  stroke: rgba(75, 155, 114, 0.55);
+}
+.plan-sensor-module.selected .plan-sensor-select-ring {
+  fill: rgba(217, 155, 69, 0.14);
+  stroke: #d99b45;
+}
+.plan-sensor-module.inactive { opacity: .62; }
+.plan-sensor-module.inactive.selected { opacity: 1; }
+.plan-sensor-module:focus-visible .plan-sensor-select-ring {
+  stroke: #d99b45;
+  stroke-width: 3;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .floor-plan-svg * { animation: none !important; transition: none !important; }
 }
