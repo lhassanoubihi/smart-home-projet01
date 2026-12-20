@@ -13,8 +13,8 @@ Les dix zones exposent également les identifiants `light_salon`, `light_cuisine
 Pour piloter les neuf zones hors salon, ajouter un **MCP23017** et une carte de
 relais 16 canaux :
 
-- SDA : GPIO17 ;
-- SCL : GPIO24 ;
+- SDA : GPIO17 (connecteur Wokwi `TX2`) ;
+- SCL : GPIO15 (connecteur Wokwi `D15`) ;
 - adresse I²C : `0x20` ;
 - alimentation et masses selon la fiche technique de la carte de relais.
 
@@ -65,3 +65,56 @@ Les LED et les relais du diagramme sont des charges de simulation en 3,3 V, pas
 une installation secteur. La compilation Arduino, le chargement du chip local et
 le test des neuf relais dans Wokwi restent à effectuer sur une machine disposant
 de ces outils ; seuls le JSON et ses références sont validés automatiquement ici.
+
+## Boutons de commande cliquables
+
+Les LED et les relais sont des **sorties** dans Wokwi : cliquer sur leur image ne
+peut pas envoyer une commande. Le diagramme ajoute donc un panneau de 14 boutons
+étiquetés (`cmd_<actionneur>`) pour représenter les commandes physiques. Dans la
+simulation en cours d'exécution, cliquer sur un bouton de ce panneau inverse
+l'état de l'actionneur correspondant. Le bouton historique `btn` continue à
+basculer uniquement AUTO/MANU sur GPIO21.
+
+Les boutons sont des entrées active-bas avec `INPUT_PULLUP` sur un second
+`MCP23017`, à l'adresse I²C `0x21` (`A0=3V3`, `A1=A2=GND`, `RESET=3V3`). Le
+`RESET` du premier expander (`0x20`) est également relié à `3V3`. Le
+firmware utilise l'API actuelle `Adafruit_MCP23X17` et `begin_I2C()` de la
+bibliothèque Adafruit MCP23017. Ils
+partagent SDA GPIO17 (`TX2`) et SCL GPIO15 (`D15`) avec le premier expander
+(`0x20`). Sur le connecteur `wokwi-esp32-devkit-v1`, le sol GPIO36 est `VP`, le
+PM2.5 GPIO39 est `VN` et la pompe GPIO16 est `RX2` ; les masses disponibles sont
+`GND.1` et `GND.2`. Le composant de sol Wokwi est un potentiomètre analogique
+sur `SIG`/`VP`, car le type `wokwi-soil-moisture-sensor` n’est pas fourni par le
+simulateur ; la lecture `analogRead`, son inversion et les seuils d’arrosage du
+firmware restent identiques. La mapping des boutons est la suivante :
+
+| Bouton | Actionneur | Broche du second expander | Canal Adafruit |
+|---|---|---|---|
+| Salon | `light_salon` | GPA0 | 0 |
+| Cuisine | `light_cuisine` | GPA1 | 1 |
+| Salle de bain | `light_salle_de_bain` | GPA2 | 2 |
+| Entrée | `light_entree` | GPA3 | 3 |
+| Chambre | `light_chambre` | GPA4 | 4 |
+| Bureau | `light_bureau` | GPA5 | 5 |
+| Gîte | `light_gite` | GPA6 | 6 |
+| Garage | `light_garage` | GPB0 | 8 |
+| Jardin | `light_jardin` | GPB1 | 9 |
+| Piscine | `light_piscine` | GPB2 | 10 |
+| Ventilateur | `fan` | GPB3 | 11 |
+| Porte | `door` | GPB4 | 12 |
+| Buzzer | `buzzer` | GPB5 | 13 |
+| Pompe | `pump` | GPB6 | 14 |
+
+GPA7 et GPB7 ne sont pas utilisés comme entrées, conformément à la fiche
+MCP23017. Chaque pression stable est debouncée pendant 30 ms et déclenche une
+seule commande. Les commandes locales passent par la même fonction
+`handleCommand` que le MQTT, avec un identifiant local unique ; elles ne donnent
+pas au compte ESP32 le droit d'écrire sur `iot/groupe01/commands`. Après une
+commande acceptée, une telemetry est demandée immédiatement pour synchroniser le
+tableau de bord. Les alertes gaz conservent leur priorité et le contact
+magnétique de la porte reste prioritaire sur son état physique.
+
+Si le second expander est absent, les boutons locaux sont signalés dans le port
+série et les autres fonctions du firmware continuent de fonctionner. Les tests
+automatiques vérifient le JSON et le modèle Python ; un test de clic dans Wokwi
+et une compilation Arduino restent nécessaires avant utilisation sur matériel.

@@ -179,7 +179,7 @@ function addSensorModule(parent, materials, hardwareMaterials, definition) {
 
 const ESP_PIN_INDEXES = {
   "3V3": 0, VIN: 1, GND: 2, D4: 3, D34: 4, D35: 5,
-  D27: 6, D26: 7, D33: 8, D32: 9, D36: 10, D39: 11,
+  D27: 6, D26: 7, D33: 8, D32: 9, VP: 10, VN: 11,
 };
 
 function controllerPinLocal(pin) {

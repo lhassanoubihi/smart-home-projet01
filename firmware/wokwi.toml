@@ -2,9 +2,11 @@
 version = 1
 # Compile sketch.ino avec Arduino CLI avant le lancement Wokwi.
 # Le fichier diagram.json voisin décrit le circuit et les nouvelles broches :
-# sol D36, PM2.5 D39 (proxy analogique), relais de pompe D16 et neuf relais
-# MCP23017. La dépendance du chip est résolue par l’éditeur Wokwi en ligne ;
-# pour wokwi-cli local, suivre la section « Diagramme Wokwi » de ROOM_LIGHTING.md.
+# sol GPIO36/VP, PM2.5 GPIO39/VN (proxy analogique), pompe GPIO16/RX2,
+# I2C GPIO17/TX2 et GPIO15/D15, neuf relais MCP23017 et le panneau de 14
+# boutons sur un second MCP23017 (0x21).
+# La dépendance du chip est résolue par l’éditeur Wokwi en ligne ; pour
+# wokwi-cli local, suivre la section « Diagramme Wokwi » de ROOM_LIGHTING.md.
 firmware = "build/sketch.ino.bin"
 elf = "build/sketch.ino.elf"
 # Pour wokwi-cli local, copier chip.wasm et chip.json de la version v0.0.1

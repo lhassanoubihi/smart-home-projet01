@@ -2,7 +2,8 @@
 Sert aux tests automatiques et a la demo sans Wokwi. Ce n'est PAS l'execution du firmware C++.
 
 Interactif : python simulator/device_sim.py --interactive
-  commandes : light 20 | temp 30 | gas 80 | pir 1 | door 1 | badge 01:02:03:04 | off (coupure brutale)
+  commandes : light 20 | temp 30 | gas 80 | pir 1 | door 1 | badge 01:02:03:04
+              click light_salon | click fan | click door | click buzzer | click pump | off
 """
 import argparse, json, os, random, secrets, sys, threading, time
 import paho.mqtt.client as mqtt
@@ -13,6 +14,9 @@ ROOM_LIGHT_ACTUATORS = (
     "light_chambre", "light_bureau", "light_gite", "light_garage",
     "light_jardin", "light_piscine",
 )
+# Ordre des boutons du panneau Wokwi ; les channels I2C sont verifies par
+# tests/test_firmware_diagram.py.
+LOCAL_BUTTON_ACTUATORS = ROOM_LIGHT_ACTUATORS + ("fan", "door", "buzzer", "pump")
 
 class Device:
     def __init__(self, group="groupe01", host="localhost", port=8883, ca=None, password="", period=5.0):
@@ -111,6 +115,30 @@ class Device:
         ack("done")
         self.telemetry()
 
+    def press_local(self, actuator):
+        """Simule une pression stable sur un bouton du panneau Wokwi.
+
+        Comme dans triggerLocalButton du firmware, la pression inverse l'etat
+        courant puis passe par command(), avec un identifiant local unique et
+        sans timestamp d'expiration. Ce n'est pas une execution du C++.
+        """
+        if actuator not in LOCAL_BUTTON_ACTUATORS:
+            raise ValueError(f"actionneur local inconnu: {actuator}")
+        with self.lock:
+            if actuator in ROOM_LIGHT_ACTUATORS:
+                current = self.led if actuator == "light_salon" else self.room_lights[actuator]
+                value = "off" if current else "on"
+            elif actuator == "door":
+                current = self.door_command_open or time.time() < self.door_until
+                value = "closed" if current else "open"
+            elif actuator == "buzzer":
+                current = self.gas_alarm or self.buzzer
+                value = "off" if current else "on"
+            else:
+                current = self.fan if actuator == "fan" else self.pump
+                value = "off" if current else "on"
+            return self.command({"id": self.msg_id(), "actuator": actuator, "value": value})
+
     def open_door(self, persistent=False):
         self.door_until = 0.0 if persistent else time.time() + 5
         if persistent:
@@ -192,6 +220,7 @@ if __name__ == "__main__":
             if not p: continue
             if p[0] == "off": dev.crash(); break
             if len(p) == 2 and p[0] == "badge": print("acces" if dev.badge(p[1].upper()) else "refus")
+            elif len(p) == 2 and p[0] == "click": dev.press_local(p[1])
             elif len(p) == 2 and p[0] in keys: dev.values[keys[p[0]]] = float(p[1])
             else: print("inconnu")
     else:

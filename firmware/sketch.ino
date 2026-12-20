@@ -5,7 +5,8 @@
  * servo, buzzer et pompe via relais.
  * Capteurs distribues dans les pieces, cables vers le boitier ESP32.
  * RFID MFRC522, MQTT bidirectionnel avec TLS, regles locales prioritaires.
- * Broches supplementaires : sol D36, PM2.5 D39, pompe D16.
+ * Broches supplementaires : sol GPIO36 (VP Wokwi), PM2.5 GPIO39 (VN Wokwi),
+ * pompe GPIO16 (RX2 Wokwi). Le bus I2C utilise GPIO17 (TX2) et GPIO15 (D15).
  */
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -17,7 +18,7 @@
 #include <ESP32Servo.h>
 #include <Preferences.h>
 #include <Wire.h>
-#include <Adafruit_MCP23017.h>
+#include <Adafruit_MCP23X17.h>
 #include <time.h>
 #include "secrets.h"
 
@@ -29,7 +30,8 @@ const int PIN_RFID_SS = 5, PIN_RFID_RST = 22;
 const int PIN_SOIL = 36, PIN_PM25 = 39, PIN_PUMP = 16;
 
 // Extension optionnelle pour les neuf zones hors salon : MCP23017 en I2C,
-// SDA GPIO17 et SCL GPIO24, adresse 0x20. Le salon reste sur PIN_LED.
+// SDA GPIO17 (TX2 Wokwi) et SCL GPIO15 (D15 Wokwi), adresse 0x20.
+// Le salon reste sur PIN_LED.
 // Sans expander, les commandes des autres zones sont explicitement refusées.
 const int ROOM_LIGHT_COUNT = 10;
 const char *ROOM_LIGHT_ACTUATORS[ROOM_LIGHT_COUNT] = {
@@ -37,7 +39,7 @@ const char *ROOM_LIGHT_ACTUATORS[ROOM_LIGHT_COUNT] = {
   "light_chambre", "light_bureau", "light_gite", "light_garage",
   "light_jardin", "light_piscine"
 };
-const int ROOM_I2C_SDA = 17, ROOM_I2C_SCL = 24;
+const int ROOM_I2C_SDA = 17, ROOM_I2C_SCL = 15;
 
 // ---------- Seuils (identiques a simulator/device_sim.py) ----------
 const float LUX_DARK = 100.0;
@@ -54,10 +56,30 @@ Servo door;
 WiFiClientSecure net;
 MQTTClient mqtt(1024);
 Preferences prefs;
-Adafruit_MCP23017 roomRelay;
+Adafruit_MCP23X17 roomRelay;
+Adafruit_MCP23X17 commandInputs;
 bool roomRelayReady = false;
+bool commandInputsReady = false;
 bool roomLights[ROOM_LIGHT_COUNT] = {false};
 bool lastRoomRelayState[ROOM_LIGHT_COUNT - 1] = {false};
+
+// Les boutons physiques Wokwi sont des entrees locales sur un second
+// MCP23017 (adresse 0x21). Cela evite de consommer les GPIO deja utilises
+// par les capteurs et les sorties. Sur le MCP23017, GPA7 et GPB7 sont reserves aux
+// sorties ; les quatorze entrees utilisees sont GPA0-6 et GPB0-6.
+struct LocalButtonDefinition { const char *actuator; int channel; };
+const LocalButtonDefinition LOCAL_BUTTONS[] = {
+  {"light_salon", 0}, {"light_cuisine", 1}, {"light_salle_de_bain", 2},
+  {"light_entree", 3}, {"light_chambre", 4}, {"light_bureau", 5},
+  {"light_gite", 6}, {"light_garage", 8}, {"light_jardin", 9},
+  {"light_piscine", 10}, {"fan", 11}, {"door", 12},
+  {"buzzer", 13}, {"pump", 14}
+};
+const int LOCAL_BUTTON_COUNT = sizeof(LOCAL_BUTTONS) / sizeof(LOCAL_BUTTONS[0]);
+bool lastLocalButtonState[LOCAL_BUTTON_COUNT];
+bool localButtonCandidate[LOCAL_BUTTON_COUNT];
+unsigned long localButtonChangedAt[LOCAL_BUTTON_COUNT];
+const unsigned long LOCAL_BUTTON_DEBOUNCE_MS = 30;
 
 struct Sensors { float temp, hum, lux, gas, distance, soilMoisture, pm25; bool presence, doorOpen; } s;
 bool ledOn = false, fanOn = false, buzzerOn = false, pumpOn = false, manualMode = false, gasAlarm = false, airAlarm = false;
@@ -222,7 +244,7 @@ int roomLightIndex(const String &actuator) {
 
 void setupRoomLights() {
   Wire.begin(ROOM_I2C_SDA, ROOM_I2C_SCL);
-  roomRelayReady = roomRelay.begin(0x20);
+  roomRelayReady = roomRelay.begin_I2C(0x20);
   if (!roomRelayReady) {
     Serial.println("MCP23017 absent : seule la lumiere du salon est disponible");
     return;
@@ -336,6 +358,81 @@ void handleCommand(const String &payload) {
   sendAck(id, "done", "");
 }
 
+// ---------- Boutons locaux du diagramme Wokwi ----------
+void setupCommandInputs() {
+  commandInputsReady = commandInputs.begin_I2C(0x21);
+  if (!commandInputsReady) {
+    Serial.println("MCP23017 commandes absent : boutons locaux indisponibles");
+    return;
+  }
+  unsigned long now = millis();
+  for (int i = 0; i < LOCAL_BUTTON_COUNT; i++) {
+    commandInputs.pinMode(LOCAL_BUTTONS[i].channel, INPUT_PULLUP);
+    lastLocalButtonState[i] = false;
+    localButtonCandidate[i] = false;
+    localButtonChangedAt[i] = now;
+  }
+}
+
+void triggerLocalButton(int index) {
+  String actuator = LOCAL_BUTTONS[index].actuator;
+  String value;
+  int roomIndex = roomLightIndex(actuator);
+  if (roomIndex >= 0) {
+    bool current = roomIndex == 0 ? ledOn : roomLights[roomIndex];
+    value = current ? "off" : "on";
+  } else if (actuator == "door") {
+    // Le contact magnetique reste prioritaire : ce bouton inverse la commande
+    // de servo, sans masquer une ouverture physique detectee.
+    bool current = doorCommandOpen || doorUntil != 0;
+    value = current ? "closed" : "open";
+  } else if (actuator == "buzzer") {
+    bool current = gasAlarm || buzzerOn;
+    value = current ? "off" : "on";
+  } else {
+    bool current = actuator == "fan" ? fanOn : pumpOn;
+    value = current ? "off" : "on";
+  }
+
+  // Un identifiant local unique evite les doublons QoS 1 sans usurper un
+  // identifiant de commande du serveur. Le timestamp est volontairement absent :
+  // une pression physique n'expire pas comme une commande reseau.
+  JsonDocument command;
+  command["id"] = newMsgId();
+  command["actuator"] = actuator;
+  command["value"] = value;
+  String payload;
+  serializeJson(command, payload);
+  handleCommand(payload);
+  // Seule la commande locale force la telemetry suivante ; les commandes
+  // MQTT conservent leur cadence historique.
+  lastTelemetry = 0;
+}
+
+void pollLocalButtons() {
+  if (!commandInputsReady) return;
+  // Deux lectures de port suffisent pour les quatorze boutons. Cela evite
+  // quatorze transactions I2C et un changement d'entree pendant chaque lecture.
+  uint8_t portA = commandInputs.readGPIO(0);
+  uint8_t portB = commandInputs.readGPIO(1);
+  unsigned long now = millis();
+  for (int i = 0; i < LOCAL_BUTTON_COUNT; i++) {
+    int channel = LOCAL_BUTTONS[i].channel;
+    uint8_t port = channel < 8 ? portA : portB;
+    uint8_t mask = 1 << (channel % 8);
+    bool sample = (port & mask) == 0;  // active-bas avec INPUT_PULLUP
+    if (sample != localButtonCandidate[i]) {
+      localButtonCandidate[i] = sample;
+      localButtonChangedAt[i] = now;
+    }
+    if (localButtonCandidate[i] != lastLocalButtonState[i] &&
+        now - localButtonChangedAt[i] >= LOCAL_BUTTON_DEBOUNCE_MS) {
+      lastLocalButtonState[i] = localButtonCandidate[i];
+      if (lastLocalButtonState[i]) triggerLocalButton(i);
+    }
+  }
+}
+
 void handleCards(const String &payload) {
   JsonDocument d;
   if (deserializeJson(d, payload)) return;
@@ -409,6 +506,7 @@ void setup() {
   pinMode(PIN_SOIL, INPUT); pinMode(PIN_PM25, INPUT); pinMode(PIN_PUMP, OUTPUT);
   digitalWrite(PIN_PUMP, LOW);
   setupRoomLights();
+  setupCommandInputs();
   dht.begin();
   SPI.begin(); rfid.PCD_Init();
   door.setPeriodHertz(50); door.attach(PIN_SERVO, 500, 2400); door.write(0);
@@ -433,6 +531,7 @@ void loop() {
   bool btn = digitalRead(PIN_BTN_MODE);          // bouton local AUTO / MANUEL
   if (lastBtn == HIGH && btn == LOW && millis() - lastPress > 300) { lastPress = millis(); setMode(!manualMode); buzzerOn = false; beep(80); }
   lastBtn = btn;
+  pollLocalButtons();
 
   readSensors();
   applyRules();

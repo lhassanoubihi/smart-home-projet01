@@ -37,7 +37,7 @@ def test_diagram_has_nine_independent_relay_channels_and_low_voltage_loads():
     data = diagram()
     connections = data["connections"]
     chip_pins = {
-        "VDD", "GND", "SDA", "SCL", "A0", "A1", "A2",
+        "VDD", "GND", "SDA", "SCL", "A0", "A1", "A2", "RESET",
         *(f"GPA{index}" for index in range(8)), "GPB0",
     }
     relay_pins = {"VCC", "GND", "IN", "COM", "NO"}
@@ -52,8 +52,9 @@ def test_diagram_has_nine_independent_relay_channels_and_low_voltage_loads():
                 assert pin in {"1", "2"}, endpoint
             elif part_id.startswith("room_led_"):
                 assert pin in {"A", "C"}, endpoint
-    assert ["esp:D17", "room_relay_expander:SDA", "blue", []] in connections
-    assert ["esp:D24", "room_relay_expander:SCL", "yellow", []] in connections
+    # Aliases du connecteur wokwi-esp32-devkit-v1 : GPIO17=TX2, GPIO15=D15.
+    assert ["esp:TX2", "room_relay_expander:SDA", "blue", []] in connections
+    assert ["esp:D15", "room_relay_expander:SCL", "yellow", []] in connections
     expected_channels = [
         ("cuisine", "GPA0"),
         ("salle_de_bain", "GPA1"),
