@@ -201,3 +201,9 @@ export const PLAN_LIGHT_FIXTURES = [
   },
   { id: "jardin-lampe", roomId: "jardin", x: 575, y: 650 },
 ];
+
+// Les anciennes données de la piscine restent exportées pour les clients qui
+// utilisent encore light_piscine, mais elle n'est pas dans la maquette Haven.
+export const VISIBLE_PLAN_LIGHT_FIXTURES = PLAN_LIGHT_FIXTURES.filter(
+  (fixture) => fixture.roomId !== "piscine",
+);

@@ -14,6 +14,14 @@ Ouvrir l’adresse Vite affichée (normalement `http://localhost:5173`) puis cho
 
 Dans la maquette 3D, les boutons **Badge RFID**, **Carte info** et **ESP32 + capteurs** affichent ou masquent chacun leur objet. Le bouton de caméra **Capteurs + câbles** ouvre une vue d’ensemble des huit modules fixés dans les pièces, avec leurs supports, gaines et 24 fils colorés jusqu’au boîtier ESP32. Le boîtier ne contient plus les capteurs. Leur choix est conservé dans `smart-home-scene-overlays`.
 
+## 1 bis. Caméra ESP32-CAM et PIR
+
+Une carte **AI Thinker ESP32-CAM** peut être ajoutée séparément avec un capteur
+photo OV2640 et un PIR HC-SR501 sur GPIO13. Le firmware, le câblage, les endpoints
+HTTP et les limites de sécurité sont documentés dans
+[`firmware/esp32_cam/README.md`](../firmware/esp32_cam/README.md). Ce module ne
+modifie ni le sketch ESP32 DevKit ni le broker existant.
+
 ## 2. Pile locale avec ESP32 virtuel Python
 
 Prérequis Linux/WSL : PostgreSQL, Mosquitto, OpenSSL et Python 3.

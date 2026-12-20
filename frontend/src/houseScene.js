@@ -26,7 +26,6 @@ import { LIGHT_ROOMS } from "./lighting";
 import {
   FLOOR_HEIGHT,
   PLAN_SCALE,
-  POOL_POSITION,
   VILLA_LEFT_PLAN,
   VILLA_PLAN_ROOMS,
   VILLA_RIGHT_PLAN,
@@ -34,8 +33,6 @@ import {
   planX,
   planZ,
 } from "./villaLayout";
-
-export { POOL_POSITION } from "./villaLayout";
 
 // Camera presets live beside the geometry so the larger villa keeps its room
 // navigation aligned with the actual cutaway and walkthrough coordinates.
@@ -45,7 +42,6 @@ export const CAMERA_PRESETS = {
   cuisine: { position: [7.8, 5.5, 4.8], target: [3.25, 0.85, -1.8] },
   salleDeBain: { position: [9.2, 5.8, 7.8], target: [4.5, 0.85, 1.8] },
   entree: { position: [5.8, 4.8, 8.2], target: [1.75, 0.85, 1.8] },
-  piscine: { position: [2, 7, 17], target: [POOL_POSITION.x, 0, POOL_POSITION.z] },
   jardin: { position: [0, 10, 22], target: [0, 0, 5.8] },
   capteurs: { position: [15, 13, 20], target: [0, 1.1, 0] },
   electronique: {
@@ -178,58 +174,26 @@ function makeGrassTexture() {
   return texture;
 }
 
-function makeWaterTexture() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Impossible de préparer la texture de la piscine.");
-  const gradient = context.createLinearGradient(0, 0, 256, 256);
-  gradient.addColorStop(0, "#77c6d2");
-  gradient.addColorStop(0.5, "#3d9fb5");
-  gradient.addColorStop(1, "#79c9d2");
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, 256, 256);
-  for (let index = 0; index < 28; index += 1) {
-    const y = index * 10 + 4;
-    context.strokeStyle = index % 2 ? "rgb(230 255 255 / 24%)" : "rgb(19 99 125 / 18%)";
-    context.lineWidth = 1.2;
-    context.beginPath();
-    context.moveTo(0, y);
-    context.bezierCurveTo(55, y - 5, 105, y + 5, 160, y);
-    context.bezierCurveTo(205, y - 4, 230, y + 3, 256, y);
-    context.stroke();
-  }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
-  texture.repeat.set(2, 1);
-  texture.anisotropy = 4;
-  return texture;
-}
-
 function createMaterials() {
   const woodTexture = makeWoodTexture();
   const tileTexture = makeTileTexture();
 
   return {
-    slab: new MeshStandardMaterial({ color: "#aaa69d", roughness: 0.92 }),
-    grass: new MeshStandardMaterial({ map: makeGrassTexture(), color: "#b2bda4", roughness: 1 }),
-    poolWater: new MeshStandardMaterial({ map: makeWaterTexture(), color: "#a5e1e5", roughness: 0.18, metalness: 0.12, transparent: true, opacity: 0.9 }),
-    poolTile: new MeshStandardMaterial({ color: "#c5e1df", roughness: 0.48 }),
-    deck: new MeshStandardMaterial({ color: "#c5ae91", roughness: 0.88 }),
-    ceiling: new MeshStandardMaterial({ color: "#f3f0e8", roughness: 0.94, side: DoubleSide }),
+    slab: new MeshStandardMaterial({ color: "#c8b7a2", roughness: 0.92 }),
+    grass: new MeshStandardMaterial({ map: makeGrassTexture(), color: "#9caf92", roughness: 1 }),
+    waterDrop: new MeshStandardMaterial({ color: "#79bab3", roughness: 0.18, metalness: 0.12, transparent: true, opacity: 0.82 }),
+    deck: new MeshStandardMaterial({ color: "#c8a47d", roughness: 0.88 }),
+    ceiling: new MeshStandardMaterial({ color: "#f1ece1", roughness: 0.94, side: DoubleSide }),
     curtain: new MeshStandardMaterial({ color: "#d8d2c5", roughness: 0.96 }),
     screen: new MeshStandardMaterial({ color: "#26332f", emissive: "#14231e", emissiveIntensity: 0.35, roughness: 0.28 }),
     woodFloor: new MeshStandardMaterial({ map: woodTexture, roughness: 0.76 }),
     tileFloor: new MeshStandardMaterial({ map: tileTexture, roughness: 0.62 }),
     entryFloor: new MeshStandardMaterial({ color: "#b79b7c", roughness: 0.82 }),
-    wall: new MeshStandardMaterial({ color: "#f0eee7", roughness: 0.9 }),
-    outerWall: new MeshStandardMaterial({ color: "#e9e3d8", roughness: 0.88 }),
-    roof: new MeshStandardMaterial({ color: "#53615e", roughness: 0.72, metalness: 0.08 }),
-    trim: new MeshStandardMaterial({ color: "#fffaf0", roughness: 0.76 }),
-    darkTrim: new MeshStandardMaterial({ color: "#263b3a", roughness: 0.45, metalness: 0.22 }),
+    wall: new MeshStandardMaterial({ color: "#e9e2d6", roughness: 0.9 }),
+    outerWall: new MeshStandardMaterial({ color: "#e9e2d6", roughness: 0.88 }),
+    roof: new MeshStandardMaterial({ color: "#24402f", roughness: 0.72, metalness: 0.08 }),
+    trim: new MeshStandardMaterial({ color: "#f1ece1", roughness: 0.76 }),
+    darkTrim: new MeshStandardMaterial({ color: "#24402f", roughness: 0.45, metalness: 0.22 }),
     solarPanel: new MeshStandardMaterial({ color: "#173b52", roughness: 0.24, metalness: 0.48 }),
     solarFrame: new MeshStandardMaterial({ color: "#a9b8b5", roughness: 0.32, metalness: 0.68 }),
     solarGrid: new MeshStandardMaterial({ color: "#6e9aad", roughness: 0.3, metalness: 0.35 }),
@@ -241,19 +205,19 @@ function createMaterials() {
       opacity: 0.34,
       side: DoubleSide,
     }),
-    oak: new MeshStandardMaterial({ color: "#b8895d", roughness: 0.56 }),
-    paleOak: new MeshStandardMaterial({ color: "#d0b38c", roughness: 0.64 }),
-    walnut: new MeshStandardMaterial({ color: "#76553d", roughness: 0.58 }),
-    ivory: new MeshStandardMaterial({ color: "#f1eee7", roughness: 0.7 }),
-    fabric: new MeshStandardMaterial({ color: "#b4b2a7", roughness: 0.94 }),
-    cushion: new MeshStandardMaterial({ color: "#ded7ca", roughness: 0.96 }),
-    rug: new MeshStandardMaterial({ color: "#b8c2bc", roughness: 1 }),
-    counter: new MeshStandardMaterial({ color: "#d9d8d1", roughness: 0.4 }),
+    oak: new MeshStandardMaterial({ color: "#a97c55", roughness: 0.56 }),
+    paleOak: new MeshStandardMaterial({ color: "#c8a47d", roughness: 0.64 }),
+    walnut: new MeshStandardMaterial({ color: "#8a6347", roughness: 0.58 }),
+    ivory: new MeshStandardMaterial({ color: "#f7f1e7", roughness: 0.7 }),
+    fabric: new MeshStandardMaterial({ color: "#bdc7b3", roughness: 0.94 }),
+    cushion: new MeshStandardMaterial({ color: "#e2d5c3", roughness: 0.96 }),
+    rug: new MeshStandardMaterial({ color: "#e4eadf", roughness: 1 }),
+    counter: new MeshStandardMaterial({ color: "#40584a", roughness: 0.4 }),
     stone: new MeshStandardMaterial({ color: "#bfc2bd", roughness: 0.42 }),
     ceramic: new MeshStandardMaterial({ color: "#f5f7f4", roughness: 0.22 }),
     metal: new MeshStandardMaterial({ color: "#899492", roughness: 0.3, metalness: 0.72 }),
-    green: new MeshStandardMaterial({ color: "#667e62", roughness: 0.84 }),
-    darkGreen: new MeshStandardMaterial({ color: "#405d4c", roughness: 0.88 }),
+    green: new MeshStandardMaterial({ color: "#56704f", roughness: 0.84 }),
+    darkGreen: new MeshStandardMaterial({ color: "#3f644e", roughness: 0.88 }),
     pink: new MeshStandardMaterial({ color: "#d998a5", roughness: 0.8 }),
     lamp: new MeshStandardMaterial({
       color: "#ffe2a3",
@@ -807,7 +771,7 @@ function addIrrigationIndicator(scene, materials) {
   group.add(pipe);
   const droplets = [];
   for (let index = 0; index < 5; index += 1) {
-    const drop = new Mesh(new SphereGeometry(0.045, 10, 8), materials.poolWater);
+    const drop = new Mesh(new SphereGeometry(0.045, 10, 8), materials.waterDrop);
     const baseY = 0.58 + (index % 3) * 0.12;
     drop.position.set(x + (index - 2) * 0.11, baseY, z + 0.12);
     drop.userData.baseY = baseY;
@@ -885,75 +849,9 @@ function addTree(scene, materials, x, z, scale = 1) {
   });
 }
 
-function addLounger(scene, materials, x, z, rotation = 0) {
-  const group = new Group();
-  group.position.set(x, -0.04, z);
-  group.rotation.y = rotation;
-  const frame = new Mesh(new RoundedBoxGeometry(0.62, 0.09, 1.34, 2, 0.04), materials.paleOak);
-  frame.position.y = 0.1;
-  frame.castShadow = true;
-  group.add(frame);
-  const pad = new Mesh(new RoundedBoxGeometry(0.54, 0.08, 1.18, 3, 0.035), materials.fabric);
-  pad.position.y = 0.17;
-  pad.castShadow = true;
-  group.add(pad);
-  const back = new Mesh(new RoundedBoxGeometry(0.54, 0.08, 0.58, 3, 0.035), materials.cushion);
-  back.position.set(0, 0.34, -0.47);
-  back.rotation.x = -0.42;
-  back.castShadow = true;
-  group.add(back);
-  scene.add(group);
-}
-
-function addPoolAndGarden(scene, materials, lights) {
-  const { x, z, width, depth } = POOL_POSITION;
-  addBox(scene, [], { x, y: -0.18, z, width: width + 2.4, height: 0.12, depth: depth + 1.5, material: materials.deck, radius: 0.08, castShadow: false });
-  addBox(scene, [], { x, y: -0.17, z, width, height: 0.02, depth, material: materials.poolTile, castShadow: false });
-  const water = new Mesh(new PlaneGeometry(width, depth), materials.poolWater);
-  water.rotation.x = -Math.PI / 2;
-  water.position.set(x, -0.025, z);
-  water.receiveShadow = true;
-  scene.add(water);
-
-  const poolBulb = new Mesh(new SphereGeometry(0.08, 12, 8), materials.lamp.clone());
-  poolBulb.position.set(x, 0.02, z);
-  scene.add(poolBulb);
-  const poolLight = new PointLight(0x9ddfff, 0, 3.8, 2);
-  poolLight.position.set(x, 0.12, z);
-  scene.add(poolLight);
-  poolBulb.userData = { roomId: "piscine", actuator: "light_piscine" };
-  lights.push({ light: poolLight, bulb: poolBulb, actuator: "light_piscine", roomId: "piscine" });
-
-  // Margelles en pierre claire, avec une bordure légèrement surélevée.
-  [-1, 1].forEach((side) => {
-    addBox(scene, [], { x: x + side * (width / 2 + 0.09), y: -0.1, z, width: 0.18, height: 0.14, depth: depth + 0.36, material: materials.stone, radius: 0.025 });
-    addBox(scene, [], { x, y: -0.1, z: z + side * (depth / 2 + 0.09), width: width + 0.36, height: 0.14, depth: 0.18, material: materials.stone, radius: 0.025 });
-  });
-  [0, 1, 2].forEach((step) => {
-    addBox(scene, [], { x: x - width / 2 + 0.48, y: -0.145 + step * 0.035, z: z - depth / 2 + 0.3 + step * 0.28, width: 0.72, height: 0.035, depth: 0.32, material: materials.poolTile, radius: 0.02, castShadow: false });
-  });
-
-  addLounger(scene, materials, x + width / 2 + 0.72, z - 0.55);
-  addLounger(scene, materials, x + width / 2 + 0.72, z + 0.72);
-  const table = new Mesh(new CylinderGeometry(0.28, 0.28, 0.06, 20), materials.stone);
-  table.position.set(x + width / 2 + 0.72, 0.42, z + 0.08);
-  table.castShadow = true;
-  scene.add(table);
-  const tableLeg = new Mesh(new CylinderGeometry(0.045, 0.06, 0.42, 12), materials.metal);
-  tableLeg.position.set(x + width / 2 + 0.72, 0.18, z + 0.08);
-  scene.add(tableLeg);
-
-  const umbrellaX = x - width / 2 - 0.65;
-  const umbrellaZ = z + depth / 2 + 0.55;
-  const pole = new Mesh(new CylinderGeometry(0.025, 0.025, 2.05, 10), materials.metal);
-  pole.position.set(umbrellaX, 0.96, umbrellaZ);
-  pole.castShadow = true;
-  scene.add(pole);
-  const canopy = new Mesh(new ConeGeometry(0.95, 0.28, 12), materials.ivory);
-  canopy.position.set(umbrellaX, 2.02, umbrellaZ);
-  canopy.castShadow = true;
-  scene.add(canopy);
-
+function addGarden(scene, materials, lights) {
+  // La version Haven de la maquette ne dessine pas de piscine. Le jardin,
+  // les borns et l'arrosage conservent leurs emplacements et leurs commandes.
   // Une basse clôture et des haies donnent un vrai extérieur au lieu d'un sol infini.
   addBox(scene, [], { x: 0, y: -0.18, z: -4.15, width: 24.2, height: 0.42, depth: 0.18, material: materials.stone, radius: 0.025 });
   [-11.7, 11.7].forEach((fenceX) => addBox(scene, [], { x: fenceX, y: -0.18, z: -0.15, width: 0.18, height: 0.42, depth: 7.85, material: materials.stone, radius: 0.025 }));
@@ -990,7 +888,7 @@ function addPoolAndGarden(scene, materials, lights) {
 }
 
 function addLandscape(scene, materials, lights) {
-  addPoolAndGarden(scene, materials, lights);
+  addGarden(scene, materials, lights);
   const pathX = planX(575);
   for (let index = 0; index < 7; index += 1) {
     const stone = new Mesh(new RoundedBoxGeometry(1.12, 0.055, 0.48, 2, 0.06), materials.stone);
@@ -1243,6 +1141,42 @@ function makeMarkerLabel(title, subtitle, accent = "#f5b34d") {
   return texture;
 }
 
+function addSecurityCamera(scene, materials) {
+  const camera = new Group();
+  camera.name = "esp32-cam-pir-module-separe";
+  camera.position.set(planX(575) - 1.35, 2.42, planZ(488) + 0.18);
+  camera.rotation.y = -0.12;
+
+  const body = new Mesh(new RoundedBoxGeometry(0.36, 0.22, 0.18, 3, 0.045), materials.ivory);
+  body.castShadow = true;
+  camera.add(body);
+  const lens = new Mesh(new CylinderGeometry(0.072, 0.072, 0.12, 16), materials.black);
+  lens.rotation.x = Math.PI / 2;
+  lens.position.set(0, 0, 0.14);
+  lens.castShadow = true;
+  camera.add(lens);
+  const glass = new Mesh(new SphereGeometry(0.052, 12, 8), materials.glass);
+  glass.position.set(0, 0, 0.205);
+  camera.add(glass);
+  const pir = new Mesh(new SphereGeometry(0.058, 12, 8), materials.ceramic);
+  pir.position.set(0.23, -0.075, 0.035);
+  pir.scale.z = 0.55;
+  camera.add(pir);
+  const led = new Mesh(new SphereGeometry(0.022, 10, 8), new MeshBasicMaterial({ color: "#84d39f" }));
+  led.position.set(-0.13, 0.065, 0.1);
+  camera.add(led);
+
+  const label = new Mesh(
+    new PlaneGeometry(0.82, 0.28),
+    new MeshBasicMaterial({ map: makeMarkerLabel("ESP32-CAM", "OV2640 + PIR · séparé", "#4b9b72") }),
+  );
+  label.position.set(0, -0.29, 0.02);
+  camera.add(label);
+  camera.userData = { module: "ESP32-CAM", cameraSensor: "OV2640", motionSensor: "PIR GPIO13", connected: false };
+  scene.add(camera);
+  return camera;
+}
+
 function createAccessoryMarkers(materials) {
   const badgeMarker = new Group();
   badgeMarker.name = "rfid-badge-marker";
@@ -1309,7 +1243,7 @@ export function createHouseScene() {
     fill,
     dayBackground: new Color("#dce7e1"),
     nightBackground: new Color("#14232d"),
-    lightBackground: new Color("#4e5236"),
+    lightBackground: new Color("#e8ebdf"),
     darkDayBackground: new Color("#26331f"),
     darkNightBackground: new Color("#111a18"),
   };
@@ -1323,6 +1257,7 @@ export function createHouseScene() {
   ground.receiveShadow = true;
   scene.add(ground);
   addLandscape(scene, materials, lights);
+  addSecurityCamera(scene, materials);
 
   const villaMinX = planX(VILLA_LEFT_PLAN);
   const villaMaxX = planX(VILLA_RIGHT_PLAN);

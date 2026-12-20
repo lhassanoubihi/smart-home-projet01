@@ -11,10 +11,9 @@ import {
 import {
   DISTRIBUTED_SENSORS,
   FULL_VIEW,
-  PLAN_LIGHT_FIXTURES,
   PLAN_SCALE,
-  POOL_PLAN_POSITION,
   ROOM_VIEWS,
+  VISIBLE_PLAN_LIGHT_FIXTURES,
   SENSOR_CABLE_ROUTES,
   SENSOR_CONTROLLER,
   VILLA_PLAN_ROOMS,
@@ -367,7 +366,7 @@ export default function FloorPlan({
       preserveAspectRatio="xMidYMid meet"
     >
       <title>Plan de la villa interactif en vue de dessus</title>
-      <desc>Salon, cuisine, salle de bain, entrée, chambre, bureau, gîte, garage, piscine et jardin avec les commandes des appareils connectés.</desc>
+      <desc>Salon, cuisine, salle de bain, entrée, chambre, bureau, gîte, garage et jardin avec les commandes des appareils connectés. La maquette Haven ne comprend pas de piscine.</desc>
       <defs>
         <pattern id="wood-floor" width="72" height="38" patternUnits="userSpaceOnUse">
           <rect width="72" height="38" fill="#efe4d4" />
@@ -394,9 +393,6 @@ export default function FloorPlan({
           <rect width="48" height="48" fill="#e6eee0" />
           <circle cx="9" cy="12" r="2" fill="#d2e0c7" /><circle cx="35" cy="34" r="2.5" fill="#d2e0c7" />
         </pattern>
-        <linearGradient id="pool-water" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#c8edef" /><stop offset="1" stopColor="#8fcbd3" />
-        </linearGradient>
         <radialGradient id="warm-lamp-glow">
           <stop offset="0" stopColor="#ffc85e" stopOpacity=".78" />
           <stop offset=".48" stopColor="#ffd687" stopOpacity=".4" />
@@ -417,7 +413,7 @@ export default function FloorPlan({
 
       <rect x="-300" y="-100" width="1700" height="1050" fill="#f3f5f2" />
 
-      {/* Extérieur : les mêmes emplacements que addPoolAndGarden dans la 3D. */}
+      {/* Extérieur : le jardin conserve les emplacements des capteurs et de l'arrosage. */}
       <g
         className={`plan-room plan-garden-zone ${room === "jardin" ? "focused" : ""}`}
         role="button"
@@ -435,28 +431,7 @@ export default function FloorPlan({
         <rect className="room-light-shade" x="-175" y="500" width="1313" height="280" rx="18" opacity={roomLightStates.jardin ? 0.015 : 0.2} />
         <rect className="room-focus-outline" x="-172" y="503" width="1307" height="274" rx="16" opacity={room === "jardin" ? 1 : 0} />
         <path className="plan-garden-path" d="M575 488C575 548 430 548 397 615" />
-        <g
-          className={`plan-room plan-pool-zone ${room === "piscine" ? "focused" : ""}`}
-          role="button"
-          tabIndex="0"
-          aria-label="Afficher la piscine"
-          onClick={(event) => { event.stopPropagation(); onRoomSelect?.("piscine"); }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              event.stopPropagation();
-              onRoomSelect?.("piscine");
-            }
-          }}
-        >
-          <rect className="plan-pool-edge" x={POOL_PLAN_POSITION.x - 12} y={POOL_PLAN_POSITION.y - 12} width={POOL_PLAN_POSITION.width + 24} height={POOL_PLAN_POSITION.height + 24} rx="12" />
-          <rect className="plan-pool" x={POOL_PLAN_POSITION.x} y={POOL_PLAN_POSITION.y} width={POOL_PLAN_POSITION.width} height={POOL_PLAN_POSITION.height} rx="8" fill="url(#pool-water)" />
-          <rect className="room-light-shade" x={POOL_PLAN_POSITION.x} y={POOL_PLAN_POSITION.y} width={POOL_PLAN_POSITION.width} height={POOL_PLAN_POSITION.height} rx="8" opacity={roomLightStates.piscine ? 0.015 : 0.2} />
-          <path className="plan-pool-ripple" d={`M${POOL_PLAN_POSITION.x + 25} ${POOL_PLAN_POSITION.y + 35}h${POOL_PLAN_POSITION.width - 50}M${POOL_PLAN_POSITION.x + 45} ${POOL_PLAN_POSITION.y + 65}h${POOL_PLAN_POSITION.width - 90}`} />
-          <rect className="room-focus-outline" x={POOL_PLAN_POSITION.x - 8} y={POOL_PLAN_POSITION.y - 8} width={POOL_PLAN_POSITION.width + 16} height={POOL_PLAN_POSITION.height + 16} rx="10" opacity={room === "piscine" ? 1 : 0} />
-        </g>
         <text className="room-title" x="-150" y="535">JARDIN</text>
-        <text className="plan-pool-label" x={POOL_PLAN_POSITION.x + POOL_PLAN_POSITION.width / 2} y={POOL_PLAN_POSITION.y + POOL_PLAN_POSITION.height / 2 + 4} textAnchor="middle">PISCINE</text>
         {[-130, 30, 760, 1040].map((x) => <circle className="plan-hedge" key={x} cx={x} cy="742" r="22" />)}
       </g>
 
@@ -591,7 +566,7 @@ export default function FloorPlan({
       </g>
 
       <g className="plan-lamps">
-        {PLAN_LIGHT_FIXTURES.map((fixture) => (
+        {VISIBLE_PLAN_LIGHT_FIXTURES.map((fixture) => (
           <LampFixture
             key={fixture.id}
             x={fixture.x} y={fixture.y} roomId={fixture.roomId}
@@ -639,7 +614,6 @@ export default function FloorPlan({
       {roomLightControl("bureau", -155, 440, 112)}
       {roomLightControl("gite", 858, 220, 112)}
       {roomLightControl("garage", 858, 440, 112)}
-      {roomLightControl("piscine", 410, 580, 154)}
       {roomLightControl("jardin", 760, 650, 154)}
       <PlanControl x={450} y={650} width={154} label={pumpOn ? "Arrêter l’arrosage" : "Lancer l’arrosage"} Icon={Sprout} active={pumpOn} selected={selected === "pump"} disabled={!canControl("pump")} onClick={togglePump} />
 

@@ -13,6 +13,11 @@ export const LIGHT_ROOMS = [
   { id: "piscine", label: "Piscine", actuator: "light_piscine", phrase: "de la piscine", aliases: ["piscine"] },
 ];
 
+// Le catalogue MQTT conserve la zone historique de la piscine pour les
+// anciennes commandes. La maquette Haven sans piscine n'affiche que les
+// neuf autres zones, sans supprimer la compatibilite API/MQTT.
+export const VISIBLE_LIGHT_ROOMS = LIGHT_ROOMS.filter((room) => room.id !== "piscine");
+
 export const LIGHT_ROOM_BY_ID = Object.fromEntries(LIGHT_ROOMS.map((room) => [room.id, room]));
 export const LIGHT_ROOM_ACTUATORS = LIGHT_ROOMS.map((room) => room.actuator);
 export const LIGHT_ACTUATOR_SET = new Set(LIGHT_ROOM_ACTUATORS);
