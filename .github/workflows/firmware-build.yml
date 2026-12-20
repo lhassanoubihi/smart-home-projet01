@@ -101,5 +101,19 @@ jobs:
           rm -rf /tmp/smart-home-esp32-cam
           mkdir -p /tmp/smart-home-esp32-cam/esp32_cam
           cp firmware/esp32_cam/esp32_cam.ino /tmp/smart-home-esp32-cam/esp32_cam/esp32_cam.ino
+          set +e
           arduino-cli compile --fqbn esp32:esp32:esp32cam --warnings all \
-            /tmp/smart-home-esp32-cam/esp32_cam
+            /tmp/smart-home-esp32-cam/esp32_cam > /tmp/smart-home-camera-compile.log 2>&1
+          status=$?
+          cat /tmp/smart-home-camera-compile.log
+          if [ "$status" -ne 0 ]; then
+            # Keep compiler diagnostics available through check-run annotations.
+            grep -Ei 'error|fatal|undefined reference|no matching function|not found|no such file|cannot|unknown flag' \
+              /tmp/smart-home-camera-compile.log | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            tail -n 60 /tmp/smart-home-camera-compile.log | while IFS= read -r line; do
+              echo "::error::COMPILE LOG: $line"
+            done
+            exit "$status"
+          fi
