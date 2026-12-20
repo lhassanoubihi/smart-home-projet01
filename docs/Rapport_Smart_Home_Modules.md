@@ -139,7 +139,7 @@ Les badges acceptent maintenant `active` et `location` dans `PATCH /api/cards/{i
 | Humidité du sol | GPIO36 / VP | potentiomètre Wokwi, pourcentage calculé |
 | PM2.5 | GPIO39 / VN | proxy analogique Wokwi, à remplacer par driver réel si disponible |
 | Relais pompe | GPIO16 / RX2 | sortie numérique |
-| Relais des neuf autres zones | MCP23017, SDA GPIO17 / TX2, SCL GPIO15 / D15 | `GPA0…GPA6` puis `GPB0…GPB6`, adresse `0x20` |
+| Relais des neuf autres zones | MCP23017, SDA GPIO17 / TX2, SCL GPIO15 / D15 | `GPA0…GPA7` puis `GPB0`, adresse `0x20` |
 | Boutons locaux | MCP23017, adresse `0x21` | quatorze entrées active-bas, canaux `0…6` et `8…14` |
 | RFID | D5/D18/D23/D19/D22 | comportement existant conservé |
 | Capteurs historiques | D4/D34/D35/D27/D26/D33/D32 | inchangés |

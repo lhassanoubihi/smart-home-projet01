@@ -56,7 +56,9 @@ jobs:
           EOF
           rm -rf /tmp/smart-home-firmware-sketch
           mkdir -p /tmp/smart-home-firmware-sketch
-          cp firmware/sketch.ino firmware/secrets.h /tmp/smart-home-firmware-sketch/
+          # Arduino CLI requires the main .ino basename to match its folder.
+          cp firmware/sketch.ino /tmp/smart-home-firmware-sketch/smart-home-firmware-sketch.ino
+          cp firmware/secrets.h /tmp/smart-home-firmware-sketch/
           set +e
           arduino-cli compile --fqbn esp32:esp32:esp32 --warnings all \
             /tmp/smart-home-firmware-sketch > /tmp/smart-home-compile.log 2>&1
