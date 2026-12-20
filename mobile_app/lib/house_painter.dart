@@ -152,14 +152,36 @@ class HousePainter extends CustomPainter {
     face(const [Offset(122, 185), Offset(158, 202), Offset(158, 211), Offset(122, 194)], const Color(0xFFC5AA86));
     face(const [Offset(222, 157), Offset(263, 137), Offset(263, 148), Offset(222, 168)], const Color(0xFFD0B38C));
     face(const [Offset(235, 183), Offset(273, 164), Offset(273, 177), Offset(235, 196)], const Color(0xFFF5F7F4));
+    const highlight = Color(0x33E7BD78);
     if (selectedRoom == 'salon') {
-      face(const [Offset(99, 145), Offset(184, 187), Offset(184, 211), Offset(99, 169)], const Color(0x33E7BD78));
+      face(const [Offset(99, 145), Offset(184, 187), Offset(184, 211), Offset(99, 169)], highlight);
     } else if (selectedRoom == 'cuisine') {
-      face(const [Offset(202, 133), Offset(294, 91), Offset(294, 112), Offset(202, 154)], const Color(0x33E7BD78));
+      face(const [Offset(202, 133), Offset(294, 91), Offset(294, 112), Offset(202, 154)], highlight);
     } else if (selectedRoom == 'salleDeBain') {
-      face(const [Offset(216, 184), Offset(300, 145), Offset(300, 166), Offset(216, 205)], const Color(0x33E7BD78));
-    } else {
-      face(const [Offset(157, 190), Offset(207, 215), Offset(207, 229), Offset(157, 204)], const Color(0x33E7BD78));
+      face(const [Offset(216, 184), Offset(300, 145), Offset(300, 166), Offset(216, 205)], highlight);
+    } else if (selectedRoom == 'entree') {
+      face(const [Offset(157, 190), Offset(207, 215), Offset(207, 229), Offset(157, 204)], highlight);
+    } else if (selectedRoom == 'chambre') {
+      face(const [Offset(99, 128), Offset(184, 169), Offset(184, 190), Offset(99, 149)], highlight);
+    } else if (selectedRoom == 'bureau') {
+      face(const [Offset(99, 169), Offset(184, 211), Offset(184, 229), Offset(99, 187)], highlight);
+    } else if (selectedRoom == 'gite') {
+      face(const [Offset(202, 105), Offset(294, 64), Offset(294, 85), Offset(202, 126)], highlight);
+    } else if (selectedRoom == 'garage') {
+      face(const [Offset(230, 150), Offset(300, 112), Offset(300, 133), Offset(230, 171)], highlight);
+    } else if (selectedRoom == 'jardin') {
+      canvas.drawOval(
+        const Rect.fromLTWH(55, 225, 120, 35),
+        Paint()..color = highlight,
+      );
+    } else if (selectedRoom == 'piscine') {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(220, 225, 70, 35),
+          const Radius.circular(12),
+        ),
+        Paint()..color = highlight,
+      );
     }
   }
 

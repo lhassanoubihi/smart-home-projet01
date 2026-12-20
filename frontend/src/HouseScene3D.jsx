@@ -10,7 +10,8 @@ import {
 import { Cpu, DoorOpen, Fan, Info, KeyRound, Layers, Lightbulb, Maximize2, Sprout } from "lucide-react";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
-import { CAMERA_PRESETS, createHouseScene, getHardwareCameraPreset } from "./houseScene";
+import { CAMERA_PRESETS, createHouseScene, getHardwareCameraPreset, getSensorCameraPreset } from "./houseScene";
+import { getRoomLightStates, isLightOn, mergeLightActuators } from "./lighting";
 import "./scene-overlays.css";
 
 const OVERLAY_STORAGE_KEY = "smart-home-scene-overlays";
@@ -39,7 +40,7 @@ const WALK_KEYS = {
 };
 
 function isOn(value) {
-  return value === true || value === "on" || value === "open";
+  return isLightOn(value) || value === "open";
 }
 
 function getOverviewPosition(aspect = 1) {
@@ -333,7 +334,9 @@ export default function HouseScene3D({
         frameTime = time;
         const state = propsRef.current;
         const actuators = state.deviceState?.actuators || {};
-        const lightOn = state.optimisticActuators?.led ?? isOn(actuators.led);
+        const effectiveActuators = mergeLightActuators(actuators, state.optimisticActuators || {});
+        const roomLightStates = getRoomLightStates(effectiveActuators, isLightOn(effectiveActuators.led));
+        const lightOn = roomLightStates.salon;
         const fanOn = state.optimisticActuators?.fan ?? isOn(actuators.fan);
         const doorOpen = state.optimisticActuators?.door ?? isOn(actuators.door);
         const alarmOn = state.optimisticActuators?.buzzer ?? isOn(actuators.buzzer);
@@ -372,12 +375,14 @@ export default function HouseScene3D({
           }
           house.scene.fog?.color.copy(house.scene.background);
         }
-        const lampTarget = lightOn ? (daylight < 0.35 ? 3.4 : 2.1) : 0;
-
-        house.lights.forEach(({ light, bulb }) => {
+        house.lights.forEach(({ light, bulb, actuator, roomId }) => {
+          const zoneOn = actuator
+            ? roomLightStates[roomId] ?? isLightOn(effectiveActuators[actuator])
+            : lightOn;
+          const lampTarget = zoneOn ? (daylight < 0.35 ? 3.4 : 2.1) : 0;
           light.intensity += (lampTarget - light.intensity) * (1 - Math.exp(-delta * 3.2));
           bulb.material.emissiveIntensity += (
-            (lightOn ? 1.15 : 0.18) - bulb.material.emissiveIntensity
+            (zoneOn ? 1.15 : 0.18) - bulb.material.emissiveIntensity
           ) * (1 - Math.exp(-delta * 3.2));
         });
         fanVelocity += ((fanOn ? 4.2 : 0) - fanVelocity) * (1 - Math.exp(-delta * 2.5));
@@ -500,9 +505,11 @@ export default function HouseScene3D({
     if (experienceRef.current === "walk") showModel();
     const preset = id === "overview"
       ? { ...CAMERA_PRESETS.overview, position: getOverviewPosition(resources.camera.aspect) }
-      : id === "electronique"
-        ? getHardwareCameraPreset(resources.camera.aspect)
-        : CAMERA_PRESETS[id] || CAMERA_PRESETS.overview;
+      : id === "capteurs"
+        ? getSensorCameraPreset(resources.camera.aspect)
+        : id === "electronique"
+          ? getHardwareCameraPreset(resources.camera.aspect)
+          : CAMERA_PRESETS[id] || CAMERA_PRESETS.overview;
     const exterior = id === "overview" || id === "piscine" || id === "jardin";
     const nextRoofRemoved = !exterior;
     roofRemovedRef.current = nextRoofRemoved;
@@ -581,7 +588,9 @@ export default function HouseScene3D({
   }
 
   const actuators = deviceState.actuators || {};
-  const lightOn = optimisticActuators.led ?? isOn(actuators.led);
+  const effectiveActuators = mergeLightActuators(actuators, optimisticActuators);
+  const roomLightStates = getRoomLightStates(effectiveActuators, isLightOn(effectiveActuators.led));
+  const lightOn = roomLightStates.salon;
   const fanOn = optimisticActuators.fan ?? isOn(actuators.fan);
   const doorOpen = optimisticActuators.door ?? isOn(actuators.door);
   const pumpOn = optimisticActuators.pump ?? isOn(actuators.pump);
@@ -635,7 +644,7 @@ export default function HouseScene3D({
             <Info size={13} /><span>Carte info</span><b>{visibleOverlays.information ? "Affichée" : "Masquée"}</b>
           </button>
           <button type="button" role="switch" aria-checked={visibleOverlays.hardware} aria-label="Afficher l’ESP32, les capteurs et leurs câbles" className={visibleOverlays.hardware ? "visible" : ""} onClick={() => setVisibleOverlays((current) => ({ ...current, hardware: !current.hardware }))}>
-            <Cpu size={13} /><span>ESP32 + capteurs</span><b>{visibleOverlays.hardware ? "Affiché" : "Masqué"}</b>
+            <Cpu size={13} /><span>Capteurs distribués</span><b>{visibleOverlays.hardware ? "Affiché" : "Masqué"}</b>
           </button>
         </div>
       )}
@@ -649,7 +658,7 @@ export default function HouseScene3D({
           <button type="button" className={activeCamera === "entree" ? "selected" : ""} onClick={() => moveCamera("entree")}>Entrée</button>
           <button type="button" className={activeCamera === "piscine" ? "selected" : ""} onClick={() => moveCamera("piscine")}>Piscine</button>
           <button type="button" className={activeCamera === "jardin" ? "selected" : ""} onClick={() => moveCamera("jardin")}>Jardin</button>
-          <button type="button" className={activeCamera === "electronique" ? "selected" : ""} onClick={() => moveCamera("electronique")} title="Voir le panneau ESP32, les capteurs et leurs câbles"><Cpu size={13} /><span>ESP32</span></button>
+          <button type="button" className={activeCamera === "capteurs" ? "selected" : ""} onClick={() => moveCamera("capteurs")} title="Voir les capteurs dans les pièces, leurs fixations et leurs câbles"><Cpu size={13} /><span>Capteurs + câbles</span></button>
           <button type="button" className={activeCamera === "chambre" ? "selected" : ""} onClick={() => moveCamera("chambre")}>Chambre</button>
           <button type="button" className={activeCamera === "bureau" ? "selected" : ""} onClick={() => moveCamera("bureau")}>Bureau</button>
           <button type="button" className={activeCamera === "gite" ? "selected" : ""} onClick={() => moveCamera("gite")}>Gîte</button>
@@ -659,7 +668,7 @@ export default function HouseScene3D({
 
       {!presentation && experience === "model" && (
         <div className="scene-quick-controls" aria-label="Commandes rapides">
-          <button type="button" className={lightOn ? "active" : ""} disabled={!canControl("led") || Boolean(commandBusy)} onClick={() => onCommand?.("led", lightOn ? "off" : "on")} aria-pressed={lightOn}><Lightbulb size={15} /><span>Lumière</span><i /></button>
+          <button type="button" className={lightOn ? "active" : ""} disabled={!canControl("light_salon") || Boolean(commandBusy)} onClick={() => onCommand?.("light_salon", lightOn ? "off" : "on")} aria-pressed={lightOn} aria-label={lightOn ? "Éteindre le salon" : "Allumer le salon"}><Lightbulb size={15} /><span>Salon</span><i /></button>
           <button type="button" className={fanOn ? "active" : ""} disabled={!canControl("fan") || Boolean(commandBusy)} onClick={() => onCommand?.("fan", fanOn ? "off" : "on")} aria-pressed={fanOn}><Fan size={15} /><span>Air</span><i /></button>
           <button type="button" className={doorOpen ? "active" : ""} disabled={!canControl("door") || Boolean(commandBusy)} onClick={() => onCommand?.("door", doorOpen ? "closed" : "open")} aria-pressed={doorOpen} aria-label={doorOpen ? "Fermer la porte" : "Ouvrir la porte"}><DoorOpen size={15} /><span>{doorOpen ? "Fermer" : "Ouvrir"}</span><i /></button>
           <button type="button" className={pumpOn ? "active" : ""} disabled={!canControl("pump") || Boolean(commandBusy)} onClick={() => onCommand?.("pump", pumpOn ? "off" : "on")} aria-pressed={pumpOn} aria-label={pumpOn ? "Arrêter l’arrosage" : "Lancer l’arrosage"}><Sprout size={15} /><span>{pumpOn ? "Arrosage ON" : "Arrosage"}</span><i /></button>

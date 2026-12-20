@@ -9,19 +9,33 @@ import {
   Thermometer,
 } from "lucide-react";
 import {
+  DISTRIBUTED_SENSORS,
   FULL_VIEW,
+  PLAN_LIGHT_FIXTURES,
   PLAN_SCALE,
   POOL_PLAN_POSITION,
   ROOM_VIEWS,
+  SENSOR_CABLE_ROUTES,
+  SENSOR_CONTROLLER,
   VILLA_PLAN_ROOMS,
 } from "./villaLayout";
+import { LIGHT_ROOM_BY_ID, getRoomLightStates, isLightOn, mergeLightActuators } from "./lighting";
 import "./plan-villa.css";
 
 const PLAN_ROOMS = VILLA_PLAN_ROOMS;
 const meters = (value) => value / PLAN_SCALE;
+const SENSOR_WIRE_COLORS = { red: "#c94f47", black: "#202727", green: "#4b9b72" };
+
+function sensorCablePath(sensor, wireIndex) {
+  const route = SENSOR_CABLE_ROUTES[sensor.id] || sensor.route;
+  const offset = (wireIndex - (sensor.wires.length - 1) / 2) * 2.4;
+  return route.map((point, index) => (
+    `${index ? "L" : "M"}${point.x + offset} ${point.y + offset * 0.35}`
+  )).join(" ");
+}
 
 function isOn(value) {
-  return value === true || value === "on" || value === "open";
+  return isLightOn(value) || value === "open";
 }
 
 function readingLabel(reading, unit) {
@@ -76,14 +90,15 @@ function PlanControl({
   );
 }
 
-function LampFixture({ x, y, active, onClick }) {
+function LampFixture({ x, y, active, onClick, roomId }) {
+  const room = LIGHT_ROOM_BY_ID[roomId];
   return (
     <g
       className={`plan-lamp-fixture ${active ? "lit" : ""}`}
       transform={`translate(${x} ${y})`}
       role="button"
       tabIndex="0"
-      aria-label={`Lampe ${active ? "allumée" : "éteinte"}`}
+      aria-label={`Lumière ${room?.label || roomId} ${active ? "allumée" : "éteinte"}`}
       onClick={(event) => {
         event.stopPropagation();
         onClick();
@@ -130,6 +145,55 @@ function BedFurniture({ centerX, centerY, width = 1.75, depth = 2 }) {
   );
 }
 
+function DistributedHardware() {
+  const wireCount = DISTRIBUTED_SENSORS.reduce((total, sensor) => total + sensor.wires.length, 0);
+  return (
+    <g
+      className="plan-distributed-hardware"
+      role="img"
+      aria-label={`${DISTRIBUTED_SENSORS.length} capteurs distribués et ${wireCount} fils vers le boîtier ESP32`}
+      data-sensor-count={DISTRIBUTED_SENSORS.length}
+      data-wire-count={wireCount}
+      pointerEvents="none"
+    >
+      <g className="plan-sensor-cables">
+        {DISTRIBUTED_SENSORS.map((sensor) => (
+          <g key={sensor.id} data-sensor={sensor.id}>
+            {sensor.wires.map((wire, wireIndex) => (
+              <path
+                key={`${wire.pin}-${wireIndex}`}
+                className="plan-sensor-wire"
+                d={sensorCablePath(sensor, wireIndex)}
+                stroke={SENSOR_WIRE_COLORS[wire.color] || SENSOR_WIRE_COLORS.green}
+                data-wire-index={wireIndex}
+                data-pin={wire.pin}
+              />
+            ))}
+          </g>
+        ))}
+      </g>
+      <g className="plan-sensor-modules">
+        {DISTRIBUTED_SENSORS.map((sensor) => (
+          <g key={sensor.id} data-sensor-module={sensor.id}>
+            <g transform={`translate(${sensor.plan.x} ${sensor.plan.y}) rotate(${Number(sensor.rotation || 0) * 180 / Math.PI})`}>
+              <rect x="-12" y="-8" width="24" height="16" rx="3" />
+              <circle cx="0" cy="10" r="3" />
+              <title>{`${sensor.roomLabel} · ${sensor.label} · ${sensor.subtitle}`}</title>
+            </g>
+            <text x={sensor.plan.x} y={sensor.plan.y - 15} textAnchor="middle">{sensor.label}</text>
+          </g>
+        ))}
+      </g>
+      <g className="plan-sensor-controller" transform={`translate(${SENSOR_CONTROLLER.plan.x} ${SENSOR_CONTROLLER.plan.y})`}>
+        <rect x="-29" y="-11" width="58" height="22" rx="4" />
+        <text x="0" y="4" textAnchor="middle">ESP32</text>
+        <title>{SENSOR_CONTROLLER.label}</title>
+      </g>
+      <text className="plan-hardware-caption" x={SENSOR_CONTROLLER.plan.x} y="42" textAnchor="middle">8 CAPTEURS · 24 FILS</text>
+    </g>
+  );
+}
+
 export default function FloorPlan({
   measurements = {},
   deviceState = {},
@@ -158,7 +222,8 @@ export default function FloorPlan({
     door: isOn(actuators.door),
     buzzer: isOn(actuators.buzzer),
   };
-  const lightOn = optimisticActuators.led ?? actual.led;
+  const effectiveActuators = mergeLightActuators(actuators, optimisticActuators);
+  const roomLightStates = getRoomLightStates(effectiveActuators, isLightOn(effectiveActuators.led));
   const fanOn = optimisticActuators.fan ?? actual.fan;
   const doorOpen = optimisticActuators.door ?? actual.door;
   const alarmOn = optimisticActuators.buzzer ?? actual.buzzer;
@@ -211,7 +276,22 @@ export default function FloorPlan({
     onCommand?.(actuator, value);
   }
 
-  const toggleLight = () => sendIntent("led", lightOn ? "off" : "on");
+  const toggleLight = (roomId) => {
+    const room = LIGHT_ROOM_BY_ID[roomId];
+    if (!room) return;
+    sendIntent(room.actuator, roomLightStates[roomId] ? "off" : "on");
+  };
+  const roomLightControl = (roomId, x, y, width) => {
+    const room = LIGHT_ROOM_BY_ID[roomId];
+    const active = roomLightStates[roomId];
+    return (
+      <PlanControl
+        x={x} y={y} width={width} label={room.label} detail={active ? "ON" : "OFF"}
+        Icon={Lightbulb} active={active} selected={selected === room.actuator}
+        disabled={!canControl(room.actuator)} onClick={() => toggleLight(roomId)}
+      />
+    );
+  };
   const toggleFan = () => sendIntent("fan", fanOn ? "off" : "on");
   const toggleDoor = () => sendIntent("door", doorOpen ? "closed" : "open");
   const toggleAlarm = () => sendIntent("buzzer", alarmOn ? "off" : "on");
@@ -312,6 +392,7 @@ export default function FloorPlan({
         }}
       >
         <rect className="plan-garden" x="-175" y="500" width="1313" height="280" rx="18" fill="url(#garden-floor)" />
+        <rect className="room-light-shade" x="-175" y="500" width="1313" height="280" rx="18" opacity={roomLightStates.jardin ? 0.015 : 0.2} />
         <rect className="room-focus-outline" x="-172" y="503" width="1307" height="274" rx="16" opacity={room === "jardin" ? 1 : 0} />
         <path className="plan-garden-path" d="M575 488C575 548 430 548 397 615" />
         <g
@@ -330,6 +411,7 @@ export default function FloorPlan({
         >
           <rect className="plan-pool-edge" x={POOL_PLAN_POSITION.x - 12} y={POOL_PLAN_POSITION.y - 12} width={POOL_PLAN_POSITION.width + 24} height={POOL_PLAN_POSITION.height + 24} rx="12" />
           <rect className="plan-pool" x={POOL_PLAN_POSITION.x} y={POOL_PLAN_POSITION.y} width={POOL_PLAN_POSITION.width} height={POOL_PLAN_POSITION.height} rx="8" fill="url(#pool-water)" />
+          <rect className="room-light-shade" x={POOL_PLAN_POSITION.x} y={POOL_PLAN_POSITION.y} width={POOL_PLAN_POSITION.width} height={POOL_PLAN_POSITION.height} rx="8" opacity={roomLightStates.piscine ? 0.015 : 0.2} />
           <path className="plan-pool-ripple" d={`M${POOL_PLAN_POSITION.x + 25} ${POOL_PLAN_POSITION.y + 35}h${POOL_PLAN_POSITION.width - 50}M${POOL_PLAN_POSITION.x + 45} ${POOL_PLAN_POSITION.y + 65}h${POOL_PLAN_POSITION.width - 90}`} />
           <rect className="room-focus-outline" x={POOL_PLAN_POSITION.x - 8} y={POOL_PLAN_POSITION.y - 8} width={POOL_PLAN_POSITION.width + 16} height={POOL_PLAN_POSITION.height + 16} rx="10" opacity={room === "piscine" ? 1 : 0} />
         </g>
@@ -342,7 +424,7 @@ export default function FloorPlan({
         {PLAN_ROOMS.map((planRoom) => (
           <g key={planRoom.id} className={`plan-room ${room === planRoom.id ? "focused" : ""}`} {...roomProps(planRoom)}>
             <rect className="room-floor" x={planRoom.x} y={planRoom.y} width={planRoom.width} height={planRoom.height} fill={`url(#${planRoom.texture})`} />
-            <rect className="room-light-shade" x={planRoom.x} y={planRoom.y} width={planRoom.width} height={planRoom.height} opacity={lightOn ? 0.015 : 0.2} />
+            <rect className="room-light-shade" x={planRoom.x} y={planRoom.y} width={planRoom.width} height={planRoom.height} opacity={roomLightStates[planRoom.id] ? 0.015 : 0.2} />
             <rect className="room-focus-outline" x={planRoom.x + 3} y={planRoom.y + 3} width={planRoom.width - 6} height={planRoom.height - 6} opacity={room === planRoom.id ? 1 : 0} />
             <text className="room-title" x={planRoom.x + 14} y={planRoom.y + 25}>{planRoom.label}</text>
           </g>
@@ -445,6 +527,8 @@ export default function FloorPlan({
         </g>
       </g>
 
+      <DistributedHardware />
+
       <g className="plan-lighting" pointerEvents="none">
         {PLAN_ROOMS.map((planRoom) => (
           <g clipPath={`url(#clip-${planRoom.id})`} key={planRoom.id}>
@@ -454,21 +538,21 @@ export default function FloorPlan({
               cy={planRoom.y + planRoom.height / 2}
               r={Math.max(planRoom.width, planRoom.height) * 0.48}
               fill="url(#warm-lamp-glow)"
-              opacity={lightOn ? 0.7 : 0}
+              opacity={roomLightStates[planRoom.id] ? 0.7 : 0}
             />
           </g>
         ))}
       </g>
 
       <g className="plan-lamps">
-        <LampFixture x={448} y={168} active={lightOn} onClick={toggleLight} />
-        <LampFixture x={781} y={174} active={lightOn} onClick={toggleLight} />
-        <LampFixture x={625} y={414} active={lightOn} onClick={toggleLight} />
-        <LampFixture x={802} y={397} active={lightOn} onClick={toggleLight} />
-        <LampFixture x={-25} y={125} active={lightOn} onClick={toggleLight} />
-        <LampFixture x={-25} y={330} active={lightOn} onClick={toggleLight} />
-        <LampFixture x={988} y={125} active={lightOn} onClick={toggleLight} />
-        <LampFixture x={988} y={330} active={lightOn} onClick={toggleLight} />
+        {PLAN_LIGHT_FIXTURES.map((fixture) => (
+          <LampFixture
+            key={fixture.id}
+            x={fixture.x} y={fixture.y} roomId={fixture.roomId}
+            active={roomLightStates[fixture.roomId]}
+            onClick={() => toggleLight(fixture.roomId)}
+          />
+        ))}
       </g>
 
       <g className="plan-fan">
@@ -498,16 +582,19 @@ export default function FloorPlan({
 
       <PlanControl x={140} y={112} width={108} label="Température" detail={temperature} Icon={Thermometer} interactive={false} />
       <PlanControl x={140} y={149} width={108} label="Humidité" detail={humidity} Icon={Droplets} interactive={false} />
-      <PlanControl x={369} y={86} width={119} label="Lampe" detail={lightOn ? "ON" : "OFF"} Icon={Lightbulb} active={lightOn} selected={selected === "led"} disabled={!canControl("led")} onClick={toggleLight} />
+      {roomLightControl("salon", 369, 86, 119)}
       <PlanControl x={369} y={123} width={119} label="Ventilation" detail={fanOn ? "ON" : "OFF"} Icon={Fan} active={fanOn} selected={selected === "fan"} disabled={!canControl("fan")} onClick={toggleFan} />
-      <PlanControl x={522} y={316} width={128} label="Lampe" detail={lightOn ? "ON" : "OFF"} Icon={Lightbulb} active={lightOn} selected={selected === "led"} disabled={!canControl("led")} onClick={toggleLight} />
+      {roomLightControl("cuisine", 369, 160, 119)}
+      {roomLightControl("entree", 522, 316, 128)}
       <PlanControl x={522} y={353} width={128} label={doorOpen ? "Fermer la porte" : "Ouvrir la porte"} Icon={DoorOpen} active={doorOpen} selected={selected === "door"} disabled={!canControl("door")} onClick={toggleDoor} />
       <PlanControl x={522} y={390} width={128} label="Alarme" detail={alarmOn ? "ON" : "OFF"} Icon={BellRing} active={alarmOn} selected={selected === "buzzer"} disabled={!canControl("buzzer")} onClick={toggleAlarm} />
-      <PlanControl x={676} y={316} width={152} label="Lampe" detail={lightOn ? "ON" : "OFF"} Icon={Lightbulb} active={lightOn} selected={selected === "led"} disabled={!canControl("led")} onClick={toggleLight} />
-      <PlanControl x={-155} y={220} width={112} label="Lampe" detail={lightOn ? "ON" : "OFF"} Icon={Lightbulb} active={lightOn} selected={selected === "led"} disabled={!canControl("led")} onClick={toggleLight} />
-      <PlanControl x={-155} y={440} width={112} label="Lampe" detail={lightOn ? "ON" : "OFF"} Icon={Lightbulb} active={lightOn} selected={selected === "led"} disabled={!canControl("led")} onClick={toggleLight} />
-      <PlanControl x={858} y={220} width={112} label="Lampe" detail={lightOn ? "ON" : "OFF"} Icon={Lightbulb} active={lightOn} selected={selected === "led"} disabled={!canControl("led")} onClick={toggleLight} />
-      <PlanControl x={858} y={440} width={112} label="Lampe" detail={lightOn ? "ON" : "OFF"} Icon={Lightbulb} active={lightOn} selected={selected === "led"} disabled={!canControl("led")} onClick={toggleLight} />
+      {roomLightControl("salleDeBain", 676, 316, 152)}
+      {roomLightControl("chambre", -155, 220, 112)}
+      {roomLightControl("bureau", -155, 440, 112)}
+      {roomLightControl("gite", 858, 220, 112)}
+      {roomLightControl("garage", 858, 440, 112)}
+      {roomLightControl("piscine", 410, 580, 154)}
+      {roomLightControl("jardin", 760, 650, 154)}
       <PlanControl x={450} y={650} width={154} label={pumpOn ? "Arrêter l’arrosage" : "Lancer l’arrosage"} Icon={Sprout} active={pumpOn} selected={selected === "pump"} disabled={!canControl("pump")} onClick={togglePump} />
 
       <text className="plan-caption" x="-210" y="790">PLAN DE LA VILLA · VUE DE DESSUS</text>

@@ -44,6 +44,8 @@ import FloorPlan from "./FloorPlan";
 import HistoryCard from "./HistoryCard";
 import BadgesCard from "./BadgesCard";
 import ModulesPanel from "./ModulesPanel";
+import RoomLightsCard from "./RoomLightsCard";
+import { LIGHT_ROOMS, LIGHT_ROOM_ACTUATORS, isRoomLightActuator } from "./lighting";
 import { apiRequest } from "./api";
 import { getConsumptionPeriod } from "./energy.js";
 import { primeDemoAlarmAudio, setDemoAlarmActive, stopDemoAlarmAudio } from "./demoAlarm.js";
@@ -341,6 +343,11 @@ function App() {
   const [sceneFocusSignal, setSceneFocusSignal] = useState(0);
   const [sceneFocusArea, setSceneFocusArea] = useState("overview");
   const [commandBusy, setCommandBusy] = useState("");
+  const commandBusyRef = useRef("");
+  const updateCommandBusy = (value) => {
+    commandBusyRef.current = value;
+    setCommandBusy(value);
+  };
   const [sceneActuatorOverrides, setSceneActuatorOverrides] = useState({});
   const [modePreview, setModePreview] = useState(null);
   const [activeScene, setActiveScene] = useState("");
@@ -395,6 +402,8 @@ function App() {
     setSceneActuatorOverrides({});
     setModePreview(null);
     setActiveScene("");
+    commandBusyRef.current = "";
+    setCommandBusy("");
     setBusy(false);
     setBusyAction("");
     setApiError("");
@@ -556,6 +565,8 @@ function App() {
       ? value ? "open" : "closed"
       : value ? "on" : "off";
   });
+  if (sceneActuatorOverrides.led !== undefined) actuators.light_salon = actuators.led;
+  if (sceneActuatorOverrides.light_salon !== undefined) actuators.led = actuators.light_salon;
   const displayMode = modePreview ?? deviceState.mode;
   const sceneDeviceState = { ...deviceState, mode: displayMode, actuators };
 
@@ -575,14 +586,14 @@ function App() {
     setSceneActuatorOverrides((current) => {
       let next = current;
       Object.entries(current).forEach(([actuator, value]) => {
-        if (isOn(actualActuators[actuator]) === value) {
+        if (actualActuators[actuator] !== undefined && isOn(actualActuators[actuator]) === value) {
           if (next === current) next = { ...current };
           delete next[actuator];
         }
       });
       return next;
     });
-  }, [actualActuators.led, actualActuators.fan, actualActuators.door, actualActuators.buzzer, actualActuators.pump]);
+  }, [actualActuators]);
 
   useEffect(() => {
     if (modePreview && displayMode === deviceState.mode) setModePreview(null);
@@ -599,8 +610,8 @@ function App() {
 
   const allowedActuators = useMemo(() => {
     const allowed = session?.role === "admin" || session?.role === "resident"
-      ? new Set(DEVICES.map((item) => item.id))
-      : new Set(["led"]);
+      ? new Set([...DEVICES.map((item) => item.id), ...LIGHT_ROOM_ACTUATORS])
+      : new Set(["led", "light_salon"]);
     if ((session?.role === "admin" || session?.role === "resident")
       && (session.demo || session.features?.garden)) allowed.add("pump");
     // Les droits serveur restent la source de vérité ; cette vérification
@@ -617,7 +628,11 @@ function App() {
   const airQualityLabel = !Number.isFinite(airQuality)
     ? "Mesure indisponible"
     : airQuality < 35 ? "Air sain" : airQuality < 60 ? "Air à surveiller" : "Alerte air";
-  const activeDeviceCount = ["led", "fan", "buzzer", "pump"].filter((key) => isOn(actuators[key])).length + (isOn(actuators.door) ? 1 : 0);
+  const activeDeviceCount = ["fan", "buzzer", "pump"].filter((key) => isOn(actuators[key])).length
+    + LIGHT_ROOMS.filter((room) => isOn(
+      room.id === "salon" && actuators.light_salon === undefined ? actuators.led : actuators[room.actuator],
+    )).length
+    + (isOn(actuators.door) ? 1 : 0);
   let homeStatus = "Connexion à votre maison…";
   if (latest) {
     if (isOn(actuators.buzzer)) homeStatus = session.demo ? "Alarme sonore simulée active · bip dans le navigateur" : "Une alerte sonore est active";
@@ -688,7 +703,7 @@ function App() {
   }
 
   function clearCommandPreview(actuator) {
-    if (["led", "fan", "door", "buzzer", "pump"].includes(actuator)) {
+    if (["led", "fan", "door", "buzzer", "pump"].includes(actuator) || isRoomLightActuator(actuator)) {
       setSceneActuatorOverrides((current) => {
         const next = { ...current };
         delete next[actuator];
@@ -727,7 +742,11 @@ function App() {
   }
 
   async function sendCommand(actuator, value) {
-    if (commandBusy) return false;
+    if (commandBusyRef.current) return false;
+    if (!allowedActuators.has(actuator)) {
+      setNotice({ type: "error", text: "Votre rôle ne permet pas cette commande." });
+      return false;
+    }
     if (actuator === "pump" && !session.demo && !session.features?.garden) {
       setNotice({ type: "error", text: "Le module jardin est désactivé pour ce compte." });
       return false;
@@ -737,8 +756,8 @@ function App() {
     if (session.demo && actuator === "buzzer" && value === "on") primeDemoAlarmAudio();
     setSelected(actuator);
     setActiveScene("");
-    setCommandBusy(actuator);
-    const sceneActuator = ["led", "fan", "door", "buzzer", "pump"].includes(actuator);
+    updateCommandBusy(actuator);
+    const sceneActuator = ["led", "fan", "door", "buzzer", "pump"].includes(actuator) || isRoomLightActuator(actuator);
     if (sceneActuator) {
       setSceneActuatorOverrides((current) => ({
         ...current,
@@ -787,19 +806,27 @@ function App() {
       setNotice({ type: "error", text: error.message });
       return false;
     } finally {
-      setCommandBusy("");
+      updateCommandBusy("");
     }
   }
 
   async function sendScenario(scenario) {
-    if (commandBusy) return false;
+    let sentCommands = 0;
+    const partialFailure = () => sentCommands > 0 ? { ok: false, sent: sentCommands } : false;
+    if (commandBusyRef.current) return false;
+    const deniedCommand = scenario.commands.find(({ actuator }) => !allowedActuators.has(actuator));
+    const unavailable = scenario.allowed === false || (!session.demo && (scenario.demo_only || scenario.demoOnly));
+    if (unavailable || deniedCommand || scenario.commands.some(({ actuator }) => actuator === "pump" && !session.demo && !session.features?.garden)) {
+      setNotice({ type: "error", text: "Votre rôle ou vos modules ne permettent pas ce scénario." });
+      return false;
+    }
     if (session.demo && scenario.commands.some(({ actuator, value }) => actuator === "buzzer" && value === "on")) {
       primeDemoAlarmAudio();
     }
     setActiveScene(scenario.id);
-    setCommandBusy(`scene:${scenario.id}`);
+    updateCommandBusy(`scene:${scenario.id}`);
     scenario.commands.forEach(({ actuator, value }) => {
-      if (["led", "fan", "door", "buzzer", "pump"].includes(actuator)) {
+      if (["led", "fan", "door", "buzzer", "pump"].includes(actuator) || isRoomLightActuator(actuator)) {
         setSceneActuatorOverrides((current) => ({
           ...current,
           [actuator]: actuator === "door" ? value === "open" : value === "on",
@@ -824,24 +851,27 @@ function App() {
         return true;
       } else {
         for (const command of scenario.commands) {
-          if (sessionRef.current?.token !== session.token) return false;
+          if (sessionRef.current?.token !== session.token) return partialFailure();
           await apiRequest("/api/commands", session.token, {
             method: "POST",
             body: JSON.stringify(command),
           });
+          sentCommands += 1;
         }
         setNotice({ type: "info", text: `Scénario ${scenario.label} envoyé · confirmation en cours.` });
         refresh(session.token);
         return true;
       }
     } catch (error) {
-      if (sessionRef.current !== session) return false;
+      if (sessionRef.current !== session) return partialFailure();
       setSceneActuatorOverrides({});
       setModePreview(null);
       setNotice({ type: "error", text: error.message });
-      return false;
+      // Ne pas transformer un scénario partiellement envoyé en échec « zéro ».
+      // AssistantPanel utilise ce compteur pour décrire précisément l'état.
+      return partialFailure();
     } finally {
-      setCommandBusy("");
+      updateCommandBusy("");
     }
   }
 
@@ -1078,9 +1108,9 @@ function App() {
                         focusRequest={sceneFocusSignal}
                         focusArea={sceneFocusArea}
                         onCameraChange={(id) => {
-                          // La vue technique est un zoom local dans le salon,
-                          // pas une section du dock ni une pièce du plan 2D.
-                          if (id === "electronique") return;
+                          // Les vues techniques ne sont pas des sections du dock
+                          // ni des pièces du plan 2D.
+                          if (id === "electronique" || id === "capteurs") return;
                           setActiveSection(id);
                           if (AREA_NAV.some((area) => area.id === id)) {
                             setSelectedRoom(planRoomForArea(id));
@@ -1127,7 +1157,7 @@ function App() {
               <SceneBar scenarios={session.demo ? DEMO_SCENARIOS : DEMO_SCENARIOS.filter((scenario) => !scenario.demoOnly)} activeScene={activeScene} onSelect={sendScenario} busy={commandBusy} disabled={!allowedActuators.has("mode") || Boolean(commandBusy)} />
               <div className="house-card-footer">
                 {sceneView === "3d" ? (
-                  <><span><span className="legend-dot active-dot" /> {session.demo ? "Simulation locale" : "Vue temps réel"}</span><span className="model-note">Glisser pour explorer</span></>
+                  <><span><span className="legend-dot active-dot" /> {session.demo ? "Simulation locale" : "Vue temps réel"}</span><span className="model-note">8 capteurs distribués · 24 câbles · glisser pour explorer</span></>
                 ) : (
                   <><span><span className="legend-dot active-dot" /> Plan interactif</span><span className="model-note">Sélectionner une pièce</span></>
                 )}
@@ -1278,6 +1308,14 @@ function App() {
               </div>
               <p className="device-note"><ShieldCheck size={13} /> {session.demo ? "Commandes locales simulées · alarme audible dans le navigateur · aucun MQTT." : "Les commandes respectent les droits du compte."}</p>
             </section>
+
+            <RoomLightsCard
+              actuators={actuators}
+              allowedActuators={allowedActuators}
+              commandBusy={commandBusy}
+              onCommand={sendCommand}
+              demo={session.demo}
+            />
 
             <section className="prediction-card glass-card">
               <div className="widget-heading"><div><p className="eyebrow">INTELLIGENCE MAISON</p><h2>Prédiction</h2></div><span className={`prediction-orb ${predictionAvailable ? "ready" : ""}`}><Sparkles size={16} /></span></div>

@@ -500,9 +500,17 @@ def command(body: Command, u=Depends(current_user)):
 @app.get("/api/commands/{cid}")
 def command_status(cid: str, u=Depends(current_user)):
     with db() as c:
-        r = c.execute("SELECT id,actuator,value,status,reason,created_at,acked_at FROM commands WHERE id=%s", (cid,)).fetchone()
+        r = c.execute(
+            "SELECT id,user_id,actuator,value,status,reason,created_at,acked_at "
+            "FROM commands WHERE id=%s", (cid,),
+        ).fetchone()
     if not r:
         raise HTTPException(404, "commande inconnue")
+    # Le statut contient l'historique d'une action : seul son auteur ou un
+    # administrateur peut le consulter, pas tout compte authentifié.
+    if r["user_id"] != u["id"] and u["role"] != "admin":
+        raise HTTPException(403, "commande reservee a son auteur")
+    r.pop("user_id")
     return r
 
 @app.get("/api/events")

@@ -82,6 +82,37 @@
 :root[data-theme="dark"] .garage-car-roof { fill: #53636b; stroke: #82969e; }
 :root[data-theme="dark"] .plan-furniture > rect.kitchen-counter { fill: #929992; stroke: #b5bdb5; }
 
+.plan-sensor-wire {
+  fill: none;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .62;
+}
+
+.plan-sensor-modules rect {
+  fill: #f8faf7;
+  stroke: #4b9b72;
+  stroke-width: 1.5;
+}
+
+.plan-sensor-modules circle { fill: #4b9b72; }
+.plan-sensor-modules text,
+.plan-hardware-caption {
+  fill: #397d68;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .5px;
+}
+
+.plan-sensor-controller rect { fill: #26332d; stroke: #4b9b72; stroke-width: 1.5; }
+.plan-sensor-controller text { fill: #fff; font-size: 10px; font-weight: 800; }
+
+:root[data-theme="dark"] .plan-sensor-modules rect { fill: #263b32; stroke: #77b99a; }
+:root[data-theme="dark"] .plan-sensor-modules text,
+:root[data-theme="dark"] .plan-hardware-caption { fill: #a5d8bd; }
+
 @media (prefers-reduced-motion: reduce) {
   .floor-plan-svg * { animation: none !important; transition: none !important; }
 }

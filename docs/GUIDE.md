@@ -12,7 +12,7 @@ npm run dev -- --host 0.0.0.0
 
 Ouvrir l’adresse Vite affichée (normalement `http://localhost:5173`) puis choisir **Explorer la démo 3D**. Les mesures du jardin, de PM2.5, l’énergie et les commandes de la pompe sont clairement identifiés comme simulés. Le thème Light/Dark reste persistant dans `smart-home-theme`.
 
-Dans la maquette 3D, les boutons **Badge RFID**, **Carte info** et **ESP32 + capteurs** affichent ou masquent chacun leur objet. Le bouton de caméra **ESP32** rapproche le panneau technique du salon : carte DevKit, huit capteurs, supports, gaine et 24 fils colorés. Leur choix est conservé dans `smart-home-scene-overlays`.
+Dans la maquette 3D, les boutons **Badge RFID**, **Carte info** et **ESP32 + capteurs** affichent ou masquent chacun leur objet. Le bouton de caméra **Capteurs + câbles** ouvre une vue d’ensemble des huit modules fixés dans les pièces, avec leurs supports, gaines et 24 fils colorés jusqu’au boîtier ESP32. Le boîtier ne contient plus les capteurs. Leur choix est conservé dans `smart-home-scene-overlays`.
 
 ## 2. Pile locale avec ESP32 virtuel Python
 
@@ -74,10 +74,10 @@ Wokwi ne peut pas joindre directement un broker sur votre PC sans passerelle. Ut
    arduino-cli compile --fqbn esp32:esp32:esp32 --output-dir firmware/build firmware/sketch.ino
    ```
 
-5. Vérifier que `firmware/build/sketch.ino.bin` et `.elf` existent, puis ouvrir `firmware/wokwi.toml` avec Wokwi CLI ou importer `diagram.json` sur wokwi.com.
+5. Vérifier que `firmware/build/sketch.ino.bin` et `.elf` existent, puis ouvrir `firmware/wokwi.toml` avec Wokwi CLI ou importer `diagram.json` sur wokwi.com. Le diagramme ajoute les neuf zones via un MCP23017 ; son chip externe épinglé doit être récupérable par l’éditeur en ligne. Pour Wokwi CLI, suivre la configuration `[[chip]]` dans `firmware/ROOM_LIGHTING.md`.
 6. Configurer l’API avec `MQTT_HOST`, `MQTT_PORT=8883`, `MQTT_CA` et `MQTT_BACKEND_PASSWORD` dans `.env`.
 
-Le circuit ajoute le capteur capacitif de sol sur **D36**, une entrée analogique PM2.5 sur **D39** et le relais de pompe sur **D16**. Le PM2.5 Wokwi est un **proxy analogique de simulation**, pas la certification d’un capteur PMS5003 réel ; sur matériel réel, prévoir le driver UART du capteur si disponible. Les topics restent `telemetry`, `commands`, `alerts`, `status`, `cards`, `rfid`, `ack` et `predictions`.
+Le circuit ajoute le capteur capacitif de sol sur **D36**, une entrée analogique PM2.5 sur **D39**, le relais de pompe sur **D16** et les neuf relais d’éclairage sur l’extension I²C. Les charges du diagramme sont des LED basse tension de simulation, pas un circuit secteur. Le PM2.5 Wokwi est un **proxy analogique de simulation**, pas la certification d’un capteur PMS5003 réel ; sur matériel réel, prévoir le driver UART du capteur si disponible. Les topics restent `telemetry`, `commands`, `alerts`, `status`, `cards`, `rfid`, `ack` et `predictions`.
 
 `broker/hivemq.conf` est un modèle HiveMQ TLS, pas un secret ni une configuration validée pour toutes les versions. Adapter les keystores PKCS#12 et les propriétés d’authentification à la version du serveur, fournir les mots de passe par variables d’environnement et tester les refus ACL. Ne jamais désactiver TLS pour contourner un certificat invalide.
 

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'charts.dart';
 import 'demo.dart';
 import 'house_painter.dart';
+import 'lighting.dart';
 
 const ink = Color(0xFF18332E);
 const muted = Color(0xFF71817A);
@@ -182,6 +183,7 @@ class _LoginPageState extends State<LoginPage> {
           api: api,
           role: result['role'] as String,
           username: _username.text.trim(),
+          features: decodeFeatures(result['features']),
         ),
       ));
     } catch (error) {
@@ -368,6 +370,7 @@ class HomePage extends StatefulWidget {
     this.username = 'Utilisateur',
     this.demo = false,
     this.demoHouse,
+    this.features = const <String, bool>{},
   });
 
   final SmartHomeApi? api;
@@ -375,6 +378,7 @@ class HomePage extends StatefulWidget {
   final String username;
   final bool demo;
   final DemoHouse? demoHouse;
+  final Map<String, bool> features;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -641,6 +645,8 @@ class _HomePageState extends State<HomePage> {
         _sectionTitle('Commandes', widget.role == 'invite' ? 'Accès invité' : 'ESP32'),
         const SizedBox(height: 10),
         _quickControls(),
+        const SizedBox(height: 12),
+        _roomLightingCard(),
         if (widget.demo) ...[
           const SizedBox(height: 12),
           _demoScenarios(),
@@ -751,7 +757,10 @@ class _HomePageState extends State<HomePage> {
                             showRoof: _showRoof,
                             selectedRoom: _selectedRoom,
                             doorOpen: _actuatorOn('door'),
-                            lightOn: _actuatorOn('led'),
+                            lightOn: roomLightOn(
+                              (_device['state'] as Map?)?['actuators'] as Map?,
+                              _selectedRoom,
+                            ),
                           ),
                         ),
                       ),
@@ -801,35 +810,40 @@ class _HomePageState extends State<HomePage> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              ('salon', 'Salon'),
-              ('cuisine', 'Cuisine'),
-              ('salleDeBain', 'Salle de bain'),
-              ('entree', 'Entrée'),
-            ].map((room) => ChoiceChip(
-                  label: Text(room.$2),
-                  selected: _selectedRoom == room.$1,
-                  onSelected: (_) => setState(() {
-                    _selectedRoom = room.$1;
-                    _showRoof = false;
-                  }),
-                )).toList(),
+              for (final room in ROOM_LIGHTS) ChoiceChip(
+                label: Text(room.label),
+                selected: _selectedRoom == room.id,
+                onSelected: (_) => setState(() {
+                  _selectedRoom = room.id;
+                  _showRoof = false;
+                }),
+              ),
+            ],
           ),
         ],
       );
 
-  Widget _roomDetail() => _card(child: Row(children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(color: const Color(0xFFE8F4EC), borderRadius: BorderRadius.circular(14)),
-          child: const Icon(Icons.room_outlined, color: green),
+  Widget _roomDetail() => _card(child: Column(children: [
+        Row(children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(color: const Color(0xFFE8F4EC), borderRadius: BorderRadius.circular(14)),
+            child: const Icon(Icons.room_outlined, color: green),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_roomLabel(_selectedRoom), style: const TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 16)),
+            const SizedBox(height: 4),
+            Text(_showRoof ? 'Toit visible · retirez-le pour explorer l’intérieur.' : 'Vue intérieure · utilisez le geste de zoom et les commandes ci-dessous.', style: const TextStyle(color: muted, fontSize: 12, height: 1.4)),
+          ])),
+        ]),
+        const Divider(height: 20),
+        _deviceRow(
+          roomLightActuator(_selectedRoom),
+          'Lumière · ${_roomLabel(_selectedRoom)}',
+          Icons.lightbulb_outline,
         ),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_roomLabel(_selectedRoom), style: const TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 16)),
-          const SizedBox(height: 4),
-          Text(_showRoof ? 'Toit visible · retirez-le pour explorer l’intérieur.' : 'Vue intérieure · utilisez le geste de zoom et les commandes ci-dessous.', style: const TextStyle(color: muted, fontSize: 12, height: 1.4)),
-        ])),
       ]));
 
   Widget _sensorGrid() => GridView.count(
@@ -851,7 +865,7 @@ class _HomePageState extends State<HomePage> {
       );
 
   Widget _quickControls() => _card(child: Column(children: [
-        _deviceRow('led', 'Éclairage', Icons.lightbulb_outline),
+        _deviceRow('led', 'Éclairage du salon', Icons.lightbulb_outline),
         const Divider(height: 1),
         _deviceRow('fan', 'Ventilation', Icons.air_outlined),
         const Divider(height: 1),
@@ -859,8 +873,31 @@ class _HomePageState extends State<HomePage> {
         const Divider(height: 1),
         _deviceRow('buzzer', 'Alarme sonore', Icons.notifications_active_outlined),
         const Divider(height: 1),
+        _deviceRow('pump', 'Arrosage du jardin', Icons.water_drop_outlined),
+        const Divider(height: 1),
         _deviceRow('mode', 'Mode maison', Icons.autorenew_outlined),
       ]));
+
+  Widget _roomLightingCard() {
+    final actuators = (_device['state'] as Map?)?['actuators'] as Map?;
+    final onCount = ROOM_LIGHTS
+        .where((room) => roomLightOn(actuators, room.id))
+        .length;
+    return _card(child: ExpansionTile(
+      title: const Text('Lumières par pièce', style: TextStyle(color: ink, fontWeight: FontWeight.w700)),
+      subtitle: Text('$onCount/10 zones allumées · commandes indépendantes', style: const TextStyle(color: muted, fontSize: 11)),
+      children: [
+        for (var index = 0; index < ROOM_LIGHTS.length; index++) ...[
+          if (index > 0) const Divider(height: 1),
+          _deviceRow(
+            ROOM_LIGHTS[index].actuator,
+            ROOM_LIGHTS[index].label,
+            Icons.lightbulb_outline,
+          ),
+        ],
+      ],
+    ));
+  }
 
   Widget _demoScenarios() => _card(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Scénarios de démonstration', style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 13)),
@@ -1239,14 +1276,26 @@ class _HomePageState extends State<HomePage> {
         ],
       );
 
-  bool _allowed(String actuator) => widget.demo || widget.role == 'admin' || widget.role == 'resident' || actuator == 'led';
+  bool _allowed(String actuator) {
+    if (widget.demo) return true;
+    if (widget.role == 'admin' || widget.role == 'resident') {
+      return actuator != 'pump' || widget.features['garden'] != false;
+    }
+    return actuator == 'led' || actuator == 'light_salon';
+  }
 
   bool _actuatorOn(String actuator) {
     if (actuator == 'mode') return ((_device['state'] as Map?)?['mode']?.toString() ?? 'auto') == 'auto';
     final state = _device['state'] as Map?;
     final actuators = state?['actuators'] as Map?;
-    final value = actuators?[actuator];
-    return value == true || value == 'on' || value == 'open';
+    // Le bouton historique `led` reste un alias du salon, pas une commande
+    // globale des dix zones. Les deux noms partagent le même repli telemetry.
+    for (final room in ROOM_LIGHTS) {
+      if (room.actuator == actuator || (actuator == 'led' && room.id == 'salon')) {
+        return roomLightOn(actuators, room.id);
+      }
+    }
+    return isOn(actuators?[actuator]);
   }
 
   String _value(String key, String unit) {
@@ -1271,18 +1320,22 @@ class _HomePageState extends State<HomePage> {
     return number(raw) == 1 || raw == true ? 'Ouverte' : 'Fermée';
   }
 
-  String _roomLabel(String id) => {
-        'salon': 'Salon',
-        'cuisine': 'Cuisine',
-        'salleDeBain': 'Salle de bain',
-        'entree': 'Entrée',
-      }[id] ?? id;
+  String _roomLabel(String id) => roomLightLabel(id);
 
   String _eventTime(dynamic value) {
     final date = DateTime.tryParse(value?.toString() ?? '');
     if (date == null) return '';
     return '${date.toLocal().hour.toString().padLeft(2, '0')}:${date.toLocal().minute.toString().padLeft(2, '0')}';
   }
+}
+
+Map<String, bool> decodeFeatures(dynamic value) {
+  if (value is! Map) return const <String, bool>{};
+  final result = <String, bool>{};
+  for (final entry in value.entries) {
+    result[entry.key.toString()] = entry.value == true;
+  }
+  return result;
 }
 
 double? number(dynamic value) {

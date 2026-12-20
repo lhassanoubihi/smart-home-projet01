@@ -1,5 +1,6 @@
 import { createSolarEstimate } from "./solar.js";
 import { createConsumptionProfile } from "./energy.js";
+import { LIGHT_ROOMS, roomLightLabel } from "./lighting.js";
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const round = (value, digits = 1) => Number(value.toFixed(digits));
@@ -22,6 +23,20 @@ const VALUE_LABELS = {
   auto: "automatique",
   manual: "manuel",
 };
+
+function makeRoomLightStates(salonOn = "on") {
+  return Object.fromEntries(LIGHT_ROOMS.map((room) => [
+    room.actuator,
+    room.id === "salon" ? salonOn : "off",
+  ]));
+}
+
+function syncRoomLights(internal) {
+  LIGHT_ROOMS.forEach((room) => {
+    if (room.id === "salon") internal.actuators.light_salon = internal.actuators.led;
+    else internal.actuators[room.actuator] ||= "off";
+  });
+}
 
 function solarLight(date) {
   const hour = date.getHours() + date.getMinutes() / 60 + date.getSeconds() / 3600;
@@ -90,7 +105,7 @@ function seedEvents(now) {
 }
 
 function createInternalState(now) {
-  const actuators = { led: "on", fan: "off", door: "closed", buzzer: "off", pump: "off" };
+  const actuators = { led: "on", fan: "off", door: "closed", buzzer: "off", pump: "off", ...makeRoomLightStates("on") };
   const temperature = 23.4;
   return {
     version: 1,
@@ -189,6 +204,7 @@ export function advanceDemoSnapshot(previous, now = new Date()) {
   internal.soilMoisture = Number.isFinite(internal.soilMoisture) ? internal.soilMoisture : 42;
   internal.pm25 = Number.isFinite(internal.pm25) ? internal.pm25 : 8;
   internal.actuators.pump ||= "off";
+  syncRoomLights(internal);
   const elapsed = clamp((now.getTime() - internal.lastUpdate) / 1000, 0, 90);
   internal.tick += 1;
   internal.lastUpdate = now.getTime();
@@ -209,6 +225,7 @@ export function advanceDemoSnapshot(previous, now = new Date()) {
   if (internal.mode === "auto") {
     const recentPresence = now.getTime() - internal.lastMotion < 30000;
     internal.actuators.led = recentPresence && internal.light < 100 ? "on" : "off";
+    internal.actuators.light_salon = internal.actuators.led;
     if (internal.temperature >= 28 || internal.gas >= 60) internal.actuators.fan = "on";
     if (internal.temperature <= 26 && internal.gas < 50) internal.actuators.fan = "off";
   }
@@ -256,6 +273,7 @@ export function applyDemoCommand(previous, actuator, value, now = new Date()) {
   internal.soilMoisture = Number.isFinite(internal.soilMoisture) ? internal.soilMoisture : 42;
   internal.pm25 = Number.isFinite(internal.pm25) ? internal.pm25 : 8;
   internal.actuators.pump ||= "off";
+  syncRoomLights(internal);
 
   if (internal.gas >= 60 && actuator === "fan" && value === "off") {
     const reason = "Ventilation bloquée : règle locale d’alerte air prioritaire";
@@ -266,15 +284,22 @@ export function applyDemoCommand(previous, actuator, value, now = new Date()) {
     return result;
   }
 
+  const roomLight = LIGHT_ROOMS.find((room) => room.actuator === actuator);
   if (actuator === "mode") {
     internal.mode = value;
     if (value === "auto") internal.actuators.buzzer = "off";
+  } else if (roomLight) {
+    internal.actuators[actuator] = value;
+    if (roomLight.id === "salon") internal.actuators.led = value;
+    internal.mode = "manual";
   } else {
     internal.actuators[actuator] = value;
+    if (actuator === "led") internal.actuators.light_salon = value;
     if (["led", "fan", "buzzer"].includes(actuator)) internal.mode = "manual";
   }
+  syncRoomLights(internal);
 
-  const label = ACTUATOR_LABELS[actuator] || actuator;
+  const label = roomLight ? roomLightLabel(actuator) : ACTUATOR_LABELS[actuator] || actuator;
   const stateLabel = VALUE_LABELS[value] || value;
   addEvent(internal, actuator === "door" ? "door" : "commande", `${label} ${stateLabel} depuis le tableau de bord`, now);
   const result = materialize(internal, now);
@@ -390,5 +415,5 @@ export const DEMO_SCENARIOS = [
 
 export const DEMO_PREVIEW_STATE = {
   mode: "manual",
-  actuators: { led: "on", fan: "off", door: "closed", buzzer: "off" },
+  actuators: { led: "on", fan: "off", door: "closed", buzzer: "off", ...makeRoomLightStates("on") },
 };

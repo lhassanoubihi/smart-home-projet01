@@ -31,7 +31,7 @@ ul{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto}li{border-b
 <section class="tiles" id="tiles"></section>
 <div class="two">
 <section class="card"><h2>Prédiction de présence à 15 min</h2><div class="v" id="proba">–</div><div id="sugg"></div><div id="pmeta" style="color:var(--mut);font-size:13px"></div></section>
-<section class="card"><h2>Commandes</h2><div id="cmds"></div><div id="ack" style="color:var(--mut)"></div></section>
+<section class="card"><h2>Commandes</h2><p style="color:var(--mut);font-size:13px">Dix zones indépendantes. `led` est seulement l’alias historique du salon.</p><div id="cmds"></div><div id="ack" style="color:var(--mut)"></div></section>
 </div>
 <section class="card"><h2>Historique</h2><div class="row">
 <select id="sensor"></select><select id="period"><option value="1">1 heure</option><option value="6">6 heures</option><option value="24">24 heures</option><option value="168">7 jours</option></select></div>
@@ -42,22 +42,23 @@ ul{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto}li{border-b
 </div>
 </main></div>
 <script>
-const $=id=>document.getElementById(id);let token=null,role=null,timer=null,tick=0;
+const $=id=>document.getElementById(id);let token=null,role=null,features={},timer=null,tick=0;
 const S={temperature:["Température","°C",1],humidity:["Humidité","%",0],light:["Lumière","lux",0],presence:["Présence","",0],
 distance:["Distance","cm",0],gas:["Gaz (indice simulé)","/100",0],door_open:["Porte","",0]};
-const CMD=[["led","Lumière",["on","off"]],["fan","Ventilateur",["on","off"]],["buzzer","Buzzer",["on","off"]],["door","Porte",["open"]],["mode","Mode",["auto","manual"]]];
-const LBL={on:"Allumer",off:"Éteindre",open:"Ouvrir",auto:"Auto",manual:"Manuel"};
+const ROOM_CMD=[["light_salon","Salon"],["light_cuisine","Cuisine"],["light_salle_de_bain","Salle de bain"],["light_entree","Entrée"],["light_chambre","Chambre"],["light_bureau","Bureau"],["light_gite","Gîte"],["light_garage","Garage"],["light_jardin","Jardin"],["light_piscine","Piscine"]];
+const CMD=[...ROOM_CMD.map(([a,name])=>[a,name,["on","off"]]),["led","Salon · alias historique",["on","off"]],["fan","Ventilateur",["on","off"]],["buzzer","Buzzer",["on","off"]],["door","Porte",["open","closed"]],["pump","Arrosage",["on","off"]],["mode","Mode",["auto","manual"]]];
+const LBL={on:"Allumer",off:"Éteindre",open:"Ouvrir",closed:"Fermer",auto:"Auto",manual:"Manuel"};
 for(const k in S)$("sensor").add(new Option(S[k][0],k));
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
 async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{"Content-Type":"application/json",...(token&&{Authorization:"Bearer "+token})}});
  const j=await r.json().catch(()=>({}));if(r.status===401&&token)logout();if(!r.ok)throw new Error(typeof j.detail==="string"?j.detail:"erreur "+r.status);return j}
 $("login").onsubmit=async e=>{e.preventDefault();try{const j=await api("/api/auth/login",{method:"POST",body:JSON.stringify({username:$("u").value,password:$("p").value})});
- token=j.token;role=j.role;$("p").value="";$("err").textContent="";$("login").hidden=true;$("app").hidden=false;$("role").textContent="rôle : "+role;
+ token=j.token;role=j.role;features=j.features||{};$("p").value="";$("err").textContent="";$("login").hidden=true;$("app").hidden=false;$("role").textContent="rôle : "+role;
  $("cardsbox").hidden=role!=="admin";buildCmds();tick=0;refresh();timer=setInterval(refresh,2000)}catch(x){$("err").textContent=x.message}};
 function logout(){token=null;clearInterval(timer);$("app").hidden=true;$("login").hidden=false}
 $("out").onclick=logout;
 function buildCmds(){$("cmds").replaceChildren(...CMD.map(([a,name,vals])=>{const d=el("div",null,"row");d.append(el("b",name));
- for(const v of vals){const b=el("button",LBL[v]);b.id="c-"+a+"-"+v;b.disabled=role==="invite"&&a!=="led";b.onclick=()=>send(a,v);d.append(b)}return d}))}
+ for(const v of vals){const b=el("button",LBL[v]);b.id="c-"+a+"-"+v;b.disabled=(role==="invite"&&!["led","light_salon"].includes(a))||(a==="pump"&&features.garden===false);b.onclick=()=>send(a,v);d.append(b)}return d}))}
 async function send(actuator,value){try{const j=await api("/api/commands",{method:"POST",body:JSON.stringify({actuator,value})});$("ack").textContent="Commande envoyée…";
  for(let i=0;i<12;i++){await new Promise(r=>setTimeout(r,500));const s=await api("/api/commands/"+j.id);
   if(s.status!=="sent"){$("ack").textContent={done:"✔ Confirmée par l'appareil",rejected:"✖ Refusée : "+s.reason,expired:"✖ Pas de réponse de l'appareil"}[s.status];return}}

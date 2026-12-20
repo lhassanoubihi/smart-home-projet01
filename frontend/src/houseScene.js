@@ -22,6 +22,7 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { createHardwarePanel, HARDWARE_PANEL_POSITION } from "./hardwareScene";
+import { LIGHT_ROOMS } from "./lighting";
 import {
   FLOOR_HEIGHT,
   PLAN_SCALE,
@@ -46,6 +47,7 @@ export const CAMERA_PRESETS = {
   entree: { position: [5.8, 4.8, 8.2], target: [1.75, 0.85, 1.8] },
   piscine: { position: [2, 7, 17], target: [POOL_POSITION.x, 0, POOL_POSITION.z] },
   jardin: { position: [0, 10, 22], target: [0, 0, 5.8] },
+  capteurs: { position: [15, 13, 20], target: [0, 1.1, 0] },
   electronique: {
     // Reste dans le salon, devant le canapé, pour voir tout le panneau.
     position: [HARDWARE_PANEL_POSITION.x + 0.35, 1.8, 0],
@@ -69,8 +71,7 @@ export const CAMERA_PRESETS = {
   },
 };
 
-export function getHardwareCameraPreset(aspect = 16 / 9) {
-  const preset = CAMERA_PRESETS.electronique;
+function adaptiveCameraPreset(preset, aspect) {
   const target = new Vector3(...preset.target);
   const position = new Vector3(...preset.position);
   const safeAspect = Number.isFinite(aspect) && aspect > 0 ? aspect : 16 / 9;
@@ -79,6 +80,14 @@ export function getHardwareCameraPreset(aspect = 16 / 9) {
   const distanceScale = Math.max(1, 1.35 / safeAspect);
   position.sub(target).multiplyScalar(distanceScale).add(target);
   return { ...preset, position: position.toArray(), target: target.toArray() };
+}
+
+export function getHardwareCameraPreset(aspect = 16 / 9) {
+  return adaptiveCameraPreset(CAMERA_PRESETS.electronique, aspect);
+}
+
+export function getSensorCameraPreset(aspect = 16 / 9) {
+  return adaptiveCameraPreset(CAMERA_PRESETS.capteurs, aspect);
 }
 
 function makeWoodTexture() {
@@ -457,6 +466,13 @@ function addPlant(scene, materials, x, z, scale = 1) {
   }
 }
 
+function roomAtWorld(x, z) {
+  return VILLA_PLAN_ROOMS.find((room) => (
+    x >= planX(room.x) && x <= planX(room.x + room.width)
+    && z >= planZ(room.y) && z <= planZ(room.y + room.height)
+  ))?.id;
+}
+
 function addPendant(scene, materials, lights, x, z, color = 0xffd591) {
   const wire = new Mesh(new CylinderGeometry(0.012, 0.012, 0.3, 8), materials.darkTrim);
   wire.position.set(x, FLOOR_HEIGHT + 2.46, z);
@@ -468,14 +484,18 @@ function addPendant(scene, materials, lights, x, z, color = 0xffd591) {
   shade.castShadow = true;
   scene.add(shade);
 
-  const bulb = new Mesh(new SphereGeometry(0.07, 16, 12), materials.lamp);
+  const bulbMaterial = materials.lamp.clone();
+  const bulb = new Mesh(new SphereGeometry(0.07, 16, 12), bulbMaterial);
   bulb.position.set(x, FLOOR_HEIGHT + 2.18, z);
   scene.add(bulb);
 
   const light = new PointLight(color, 0, 4.4, 2);
   light.position.set(x, FLOOR_HEIGHT + 2.15, z);
   scene.add(light);
-  lights.push({ light, bulb });
+  const roomId = roomAtWorld(x, z);
+  const actuator = LIGHT_ROOMS.find((room) => room.id === roomId)?.actuator || null;
+  bulb.userData = { roomId, actuator };
+  lights.push({ light, bulb, actuator, roomId });
 }
 
 function addFan(scene, materials, x, z) {
@@ -885,7 +905,7 @@ function addLounger(scene, materials, x, z, rotation = 0) {
   scene.add(group);
 }
 
-function addPoolAndGarden(scene, materials) {
+function addPoolAndGarden(scene, materials, lights) {
   const { x, z, width, depth } = POOL_POSITION;
   addBox(scene, [], { x, y: -0.18, z, width: width + 2.4, height: 0.12, depth: depth + 1.5, material: materials.deck, radius: 0.08, castShadow: false });
   addBox(scene, [], { x, y: -0.17, z, width, height: 0.02, depth, material: materials.poolTile, castShadow: false });
@@ -894,6 +914,15 @@ function addPoolAndGarden(scene, materials) {
   water.position.set(x, -0.025, z);
   water.receiveShadow = true;
   scene.add(water);
+
+  const poolBulb = new Mesh(new SphereGeometry(0.08, 12, 8), materials.lamp.clone());
+  poolBulb.position.set(x, 0.02, z);
+  scene.add(poolBulb);
+  const poolLight = new PointLight(0x9ddfff, 0, 3.8, 2);
+  poolLight.position.set(x, 0.12, z);
+  scene.add(poolLight);
+  poolBulb.userData = { roomId: "piscine", actuator: "light_piscine" };
+  lights.push({ light: poolLight, bulb: poolBulb, actuator: "light_piscine", roomId: "piscine" });
 
   // Margelles en pierre claire, avec une bordure légèrement surélevée.
   [-1, 1].forEach((side) => {
@@ -947,16 +976,21 @@ function addPoolAndGarden(scene, materials) {
       const post = new Mesh(new CylinderGeometry(0.035, 0.045, 0.38, 10), materials.darkTrim);
       post.position.set(lightX, 0.02, lightZ);
       scene.add(post);
-      const globe = new Mesh(new SphereGeometry(0.075, 12, 8), materials.lamp);
+      const globe = new Mesh(new SphereGeometry(0.075, 12, 8), materials.lamp.clone());
       globe.position.set(lightX, 0.25, lightZ);
       scene.add(globe);
       if (index === 2) globe.scale.setScalar(0.85);
+      const gardenLight = new PointLight(0xffd591, 0, 2.8, 2);
+      gardenLight.position.set(lightX, 0.34, lightZ);
+      scene.add(gardenLight);
+      globe.userData = { roomId: "jardin", actuator: "light_jardin" };
+      lights.push({ light: gardenLight, bulb: globe, actuator: "light_jardin", roomId: "jardin" });
     });
   });
 }
 
-function addLandscape(scene, materials) {
-  addPoolAndGarden(scene, materials);
+function addLandscape(scene, materials, lights) {
+  addPoolAndGarden(scene, materials, lights);
   const pathX = planX(575);
   for (let index = 0; index < 7; index += 1) {
     const stone = new Mesh(new RoundedBoxGeometry(1.12, 0.055, 0.48, 2, 0.06), materials.stone);
@@ -1288,7 +1322,7 @@ export function createHouseScene() {
   ground.position.y = -0.18;
   ground.receiveShadow = true;
   scene.add(ground);
-  addLandscape(scene, materials);
+  addLandscape(scene, materials, lights);
 
   const villaMinX = planX(VILLA_LEFT_PLAN);
   const villaMaxX = planX(VILLA_RIGHT_PLAN);
