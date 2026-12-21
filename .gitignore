@@ -14,8 +14,10 @@ backups/
 *.log
 firmware/secrets.h
 firmware/**/secrets.h
+haven/**/secrets.h
 __pycache__/
 .venv/
+.venv-haven/
 venv/
 .pytest_cache/
 .coverage

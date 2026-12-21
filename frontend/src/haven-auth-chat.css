@@ -1,0 +1,184 @@
+/* Haven-only authentication and floating assistant styles. Legacy selectors are untouched. */
+.haven-auth-page {
+  --auth-paper: #f0eee8;
+  --auth-surface: #fbfaf7;
+  --auth-ink: #1c2a22;
+  --auth-muted: #7a8176;
+  --auth-forest: #24402f;
+  --auth-moss: #3f644e;
+  --auth-sage: #e4eadf;
+  --auth-line: #e6e1d7;
+  --auth-amber: #d99a52;
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(380px, .85fr);
+  overflow: auto;
+  background: var(--auth-paper);
+  color: var(--auth-ink);
+  font-family: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.haven-auth-page *, .haven-auth-page *::before, .haven-auth-page *::after { box-sizing: border-box; }
+.haven-auth-page button, .haven-auth-page input { font: inherit; }
+.haven-auth-page button { color: inherit; }
+.haven-auth-page button:focus-visible, .haven-auth-page a:focus-visible, .haven-auth-page input:focus-visible { outline: 2px solid var(--auth-amber); outline-offset: 3px; }
+.haven-auth-page a { color: inherit; text-decoration: none; }
+.haven-auth-visual {
+  position: relative;
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 34px 48px;
+  background: radial-gradient(90% 80% at 85% 5%, #f7dfb9 0, transparent 55%), radial-gradient(80% 70% at 5% 100%, #b8c8b1 0, transparent 62%), linear-gradient(145deg, #f2eee4 0%, #e8e6dc 48%, #cbd7c5 100%);
+}
+.haven-auth-visual::after {
+  content: "";
+  position: absolute;
+  right: -12%;
+  bottom: -28%;
+  width: 70%;
+  aspect-ratio: 1;
+  border: 1px solid rgba(36,64,47,.13);
+  border-radius: 42% 58% 55% 45%;
+  transform: rotate(24deg);
+  box-shadow: 0 0 0 34px rgba(255,255,255,.08), 0 0 0 70px rgba(36,64,47,.035);
+  pointer-events: none;
+}
+.haven-auth-orbit { position: absolute; border: 1px solid rgba(36,64,47,.1); border-radius: 50%; pointer-events: none; }
+.haven-auth-orbit-one { top: 16%; right: 8%; width: 230px; height: 230px; }
+.haven-auth-orbit-two { top: 23%; right: 14%; width: 130px; height: 130px; background: rgba(255,255,255,.12); }
+.haven-auth-visual-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; }
+.haven-auth-context { display: inline-flex; align-items: center; gap: 7px; color: var(--auth-moss); font-size: 10px; font-weight: 700; letter-spacing: .14em; }
+.haven-auth-context i, .haven-chat-context i, .haven-chat-launcher i { width: 6px; height: 6px; border-radius: 50%; background: #58a66d; box-shadow: 0 0 0 3px rgba(88,166,109,.13); }
+.haven-auth-visual-copy { position: relative; z-index: 1; max-width: 570px; margin: auto 0; padding: 70px 0; }
+.haven-auth-kicker, .haven-auth-eyebrow { margin: 0 0 20px; color: var(--auth-moss); font-size: 10px; font-weight: 700; letter-spacing: .2em; }
+.haven-auth-visual-copy h1 { margin: 0; font-family: "Instrument Serif", "Iowan Old Style", Georgia, serif; font-size: clamp(52px, 6vw, 88px); font-weight: 400; letter-spacing: -.045em; line-height: .94; }
+.haven-auth-visual-copy > p:not(.haven-auth-kicker) { margin: 26px 0 0; color: rgba(28,42,34,.65); font-size: 14px; line-height: 1.7; }
+.haven-auth-visual-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 38px; }
+.haven-auth-visual-stats > span { display: inline-flex; align-items: center; gap: 7px; padding: 10px 13px; border: 1px solid rgba(255,255,255,.65); border-radius: 999px; background: rgba(251,250,247,.55); color: var(--auth-moss); font-size: 11px; backdrop-filter: blur(12px); }
+.haven-auth-visual-stats strong { font-size: 17px; font-weight: 500; }
+.haven-auth-visual-foot { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; color: var(--auth-moss); font-size: 11px; }
+.haven-auth-card { align-self: center; width: min(100%, 490px); margin: 36px auto; padding: 38px 42px 28px; border: 1px solid rgba(255,255,255,.8); border-radius: 28px; background: var(--auth-surface); box-shadow: 0 30px 80px -42px rgba(36,48,38,.45); }
+.haven-auth-card-brand { display: flex; align-items: center; gap: 9px; margin-bottom: 34px; font-family: "Instrument Serif", Georgia, serif; font-size: 29px; letter-spacing: -.04em; }
+.haven-auth-card-brand .haven-brand-mark { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 12px; background: var(--auth-forest); color: #f1d8a8; }
+.haven-auth-eyebrow { margin-bottom: 10px; font-size: 9px; }
+.haven-auth-card h2 { margin: 0; font-family: "Instrument Serif", Georgia, serif; font-size: 39px; font-weight: 400; letter-spacing: -.035em; }
+.haven-auth-description { margin: 12px 0 26px; color: var(--auth-muted); font-size: 12px; line-height: 1.6; }
+.haven-auth-form { display: grid; gap: 9px; }
+.haven-auth-form > label { margin-top: 7px; color: var(--auth-ink); font-size: 11px; font-weight: 650; }
+.haven-auth-input { display: flex; align-items: center; gap: 9px; padding: 0 12px; border: 1px solid var(--auth-line); border-radius: 11px; background: #fff; color: #99a096; }
+.haven-auth-input:focus-within { border-color: #8da58e; box-shadow: 0 0 0 3px rgba(63,100,78,.08); }
+.haven-auth-input input { width: 100%; min-width: 0; padding: 12px 0; border: 0; outline: 0; background: transparent; color: var(--auth-ink); font-size: 12px; }
+.haven-auth-input input::placeholder { color: #a4aaa0; }
+.haven-auth-password-toggle { display: grid; flex: 0 0 auto; padding: 4px; border: 0; background: transparent; color: var(--auth-muted); cursor: pointer; }
+.haven-auth-primary { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 16px; border: 0; border-radius: 11px; background: var(--auth-forest); color: #f7f1e7 !important; cursor: pointer; font-size: 12px; font-weight: 650; }
+.haven-auth-primary:hover { background: #315540; }
+.haven-auth-primary:disabled { opacity: .6; cursor: wait; }
+.haven-auth-submit { width: 100%; margin-top: 10px; justify-content: space-between; }
+.haven-auth-error { margin: 5px 0 0; padding: 9px 11px; border-radius: 8px; background: #fff0eb; color: #a34c3d; font-size: 11px; line-height: 1.45; }
+.haven-auth-divider { display: flex; align-items: center; gap: 10px; margin: 22px 0 15px; color: #a0a69c; font-size: 10px; }
+.haven-auth-divider::before, .haven-auth-divider::after { content: ""; height: 1px; flex: 1; background: var(--auth-line); }
+.haven-auth-demo { display: flex; width: 100%; align-items: center; gap: 8px; padding: 11px 13px; border: 1px solid var(--auth-line); border-radius: 11px; background: #f4f3ed; color: var(--auth-moss); cursor: pointer; font-size: 11px; text-align: left; }
+.haven-auth-demo > span { margin-left: auto; }
+.haven-auth-demo:hover { background: var(--auth-sage); }
+.haven-auth-demo-caption { margin: 8px 0 0; color: #92998e; font-size: 9px; text-align: center; }
+.haven-auth-demo-account { display: grid; gap: 3px; margin-top: 18px; padding: 11px 13px; border-radius: 10px; background: #f3f5ef; color: var(--auth-moss); font-size: 10px; }
+.haven-auth-demo-account strong { font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+.haven-auth-demo-account span { font-weight: 650; }
+.haven-auth-demo-account small { color: #8b9588; font-size: 9px; }
+.haven-auth-legacy-link { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; margin-top: 20px; padding: 0; border: 0; background: transparent; color: var(--auth-muted); cursor: pointer; font-size: 10px; text-align: left; }
+.haven-auth-legacy-link span { color: var(--auth-moss); }
+.haven-auth-legacy-link:hover { color: var(--auth-forest); }
+.haven-auth-foot { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 25px 0 0; color: #92998e; font-size: 9px; }
+.haven-auth-active { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; padding: 15px; border: 1px solid var(--auth-line); border-radius: 14px; background: #f4f6f0; }
+.haven-auth-active-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 13px; background: var(--auth-sage); color: var(--auth-moss); }
+.haven-auth-active strong { font-size: 12px; }
+.haven-auth-active p { margin: 4px 0 0; color: var(--auth-muted); font-size: 10px; }
+.haven-auth-active button { grid-column: 1 / -1; padding: 9px; border: 0; border-radius: 9px; background: transparent; color: var(--auth-muted); cursor: pointer; font-size: 11px; }
+.haven-auth-active button.haven-auth-primary { background: var(--auth-forest); color: #f7f1e7; }
+
+.haven-legacy-switch { padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; font-size: 9px; }
+.haven-legacy-switch:hover { background: var(--sage-light); color: var(--forest); }
+
+/* Fixed overlay, deliberately not an inline bottom-of-page chat. */
+.haven-chat-launcher, .haven-chat-panel { position: fixed; z-index: 1400; right: 24px; bottom: 24px; font-family: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif; }
+.haven-chat-launcher { display: inline-flex; align-items: center; gap: 8px; padding: 12px 16px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: #24402f; color: #f7f1e7; box-shadow: 0 16px 35px -14px rgba(36,64,47,.65); cursor: pointer; font-size: 12px; font-weight: 650; }
+.haven-chat-launcher i { margin-left: 2px; }
+.haven-chat-panel { display: flex; width: 360px; max-height: min(570px, calc(100dvh - 48px)); flex-direction: column; overflow: hidden; border: 1px solid #e9e5ef; border-radius: 24px; background: #fff; color: #302c3a; box-shadow: 0 25px 70px -20px rgba(40, 40, 60, .28), 0 8px 25px -12px rgba(36,40,60,.18); }
+.haven-chat-panel.expanded { width: 420px; height: min(680px, calc(100dvh - 48px)); }
+.haven-chat-panel *, .haven-chat-panel *::before, .haven-chat-panel *::after, .haven-chat-launcher * { box-sizing: border-box; }
+.haven-chat-panel button, .haven-chat-panel input { font: inherit; }
+.haven-chat-panel button:focus-visible, .haven-chat-panel input:focus-visible, .haven-chat-launcher:focus-visible { outline: 2px solid #7565e8; outline-offset: 3px; }
+.haven-chat-header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 8px; padding: 13px 14px 8px; background: #fff; }
+.haven-chat-title { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px 6px 6px; border: 1px solid #eeeaf5; border-radius: 999px; background: #faf9fd; }
+.haven-chat-title strong { font-size: 12px; font-weight: 700; }
+.haven-chat-title > i { width: 6px; height: 6px; border-radius: 50%; background: #58a66d; }
+.haven-chat-bot { display: grid; width: 25px; height: 25px; place-items: center; border-radius: 50%; background: linear-gradient(145deg, #8275f1, #5543d5); color: #fff; }
+.haven-chat-header-actions { display: flex; align-items: center; gap: 2px; }
+.haven-chat-header-actions button { display: grid; width: 27px; height: 27px; padding: 0; place-items: center; border: 0; border-radius: 50%; background: transparent; color: #77717f; cursor: pointer; font-size: 17px; }
+.haven-chat-header-actions button:hover { background: #f1eef7; color: #5543d5; }
+.haven-chat-context { flex: 0 0 auto; padding: 0 16px 10px; }
+.haven-chat-context > span { display: inline-flex; align-items: center; gap: 6px; color: #918b99; font-size: 9px; }
+.haven-chat-context > span.api i { background: #58a66d; }
+.haven-chat-context > span.demo i { background: #d99a52; box-shadow: 0 0 0 3px rgba(217,154,82,.12); }
+.haven-chat-messages { display: flex; min-height: 190px; flex: 1; flex-direction: column; gap: 13px; overflow-y: auto; padding: 13px 14px 18px; background: #fbfafc; scrollbar-color: #d9d3e2 transparent; scrollbar-width: thin; }
+.haven-chat-user-row { display: flex; align-items: flex-start; justify-content: flex-end; gap: 7px; }
+.haven-chat-user-avatar { display: grid; width: 27px; height: 27px; flex: 0 0 auto; place-items: center; border: 2px solid #fff; border-radius: 50%; background: #d79b72; color: #fff; font-size: 8px; font-weight: 700; }
+.haven-chat-bubble { max-width: 82%; padding: 11px 13px; font-size: 11px; line-height: 1.55; }
+.haven-chat-bubble.user { border: 1px solid #e9e5ed; border-radius: 16px 16px 4px 16px; background: #fff; color: #4a4552; box-shadow: 0 4px 12px -10px rgba(40,30,60,.25); }
+.haven-chat-assistant-row { display: flex; align-items: flex-start; gap: 7px; }
+.haven-chat-assistant-avatar { display: grid; width: 28px; height: 28px; flex: 0 0 auto; place-items: center; border-radius: 9px; background: #eeeafd; color: #6653df; }
+.haven-chat-assistant-row > div { max-width: 84%; }
+.haven-chat-bubble.assistant { border-radius: 4px 16px 16px 16px; background: linear-gradient(135deg, #7563e9, #5543d5); color: #fff; box-shadow: 0 7px 16px -12px rgba(85,67,213,.7); }
+.haven-chat-assistant-row small { display: inline-flex; margin: 5px 0 0 4px; padding: 3px 7px; border: 1px solid #e9e4f2; border-radius: 999px; background: #fff; color: #8a7bb6; font-size: 8px; }
+.haven-chat-thinking { display: flex; align-items: center; gap: 4px; color: #9a93a4; font-size: 9px; }
+.haven-chat-thinking span { width: 5px; height: 5px; border-radius: 50%; background: #8a76e5; animation: haven-chat-pulse 1s infinite alternate; }
+.haven-chat-thinking span:nth-child(2) { animation-delay: .2s; }
+.haven-chat-thinking span:nth-child(3) { animation-delay: .4s; }
+.haven-chat-error { margin: 0; padding: 8px 14px; background: #fff1ed; color: #a34c3d; font-size: 10px; line-height: 1.4; }
+.haven-chat-composer { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; margin: 11px 12px 12px; padding: 5px 5px 5px 12px; border: 1px solid #e5e0eb; border-radius: 13px; background: #fff; }
+.haven-chat-composer input { min-width: 0; flex: 1; padding: 7px 0; border: 0; outline: 0; background: transparent; color: #403a4b; font-size: 11px; }
+.haven-chat-composer input::placeholder { color: #aaa3b1; }
+.haven-chat-composer button { display: grid; width: 29px; height: 29px; flex: 0 0 auto; padding: 0; place-items: center; border: 0; border-radius: 9px; background: #6553df; color: #fff; cursor: pointer; font-size: 17px; }
+.haven-chat-composer button:disabled { background: #e7e3ed; color: #aaa3b1; cursor: default; }
+@keyframes haven-chat-pulse { to { opacity: .3; transform: translateY(-2px); } }
+
+/* Haven chat variant follows the Haven dashboard palette. */
+.haven-chat-panel { border-color: #e6e1d7; background: #fbfaf7; color: #1c2a22; box-shadow: 0 25px 70px -20px rgba(36,64,47,.28), 0 8px 25px -12px rgba(36,64,47,.16); }
+.haven-chat-header { background: #fbfaf7; }
+.haven-chat-title { border-color: #e6e1d7; background: #f3efe6; }
+.haven-chat-bot { background: linear-gradient(145deg, #3f644e, #24402f); }
+.haven-chat-header-actions button:hover { background: #e4eadf; color: #24402f; }
+.haven-chat-messages { background: #f7f5ef; }
+.haven-chat-bubble.user { border-color: #e6e1d7; color: #1c2a22; }
+.haven-chat-user-avatar { background: linear-gradient(145deg, #c99b6d, #8f6148); }
+.haven-chat-assistant-avatar { background: #e4eadf; color: #3f644e; }
+.haven-chat-bubble.assistant { background: linear-gradient(135deg, #3f644e, #24402f); color: #f7f1e7; box-shadow: 0 7px 16px -12px rgba(36,64,47,.65); }
+.haven-chat-assistant-row small { border-color: #e6e1d7; color: #3f644e; }
+.haven-chat-composer { border-color: #e6e1d7; }
+.haven-chat-composer input { color: #1c2a22; }
+.haven-chat-composer button { background: #24402f; }
+.haven-chat-composer button:disabled { background: #e6e1d7; color: #7a8176; }
+.haven-chat-thinking span { background: #3f644e; }
+.haven-chat-panel button:focus-visible, .haven-chat-panel input:focus-visible, .haven-chat-launcher:focus-visible { outline-color: #d99a52; }
+
+@media (max-width: 900px) {
+  .haven-auth-page { grid-template-columns: 1fr; }
+  .haven-auth-visual { display: none; }
+  .haven-auth-card { min-height: 100dvh; margin: 0; border-radius: 0; }
+  .haven-chat-panel { right: 12px; bottom: 12px; left: 12px; width: auto; max-height: calc(100dvh - 24px); }
+  .haven-chat-panel.expanded { right: 12px; bottom: 12px; left: 12px; width: auto; height: calc(100dvh - 24px); }
+  .haven-chat-launcher { right: 12px; bottom: 12px; }
+}
+@media (max-width: 640px) {
+  .haven-legacy-switch { display: none; }
+  .haven-auth-card { padding: 30px 24px 24px; }
+  .haven-auth-card-brand { margin-bottom: 26px; }
+  .haven-auth-card h2 { font-size: 35px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .haven-chat-thinking span { animation: none; }
+}

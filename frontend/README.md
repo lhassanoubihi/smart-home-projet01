@@ -1,6 +1,8 @@
 # Smart Home · Frontend
 
-Responsive React dashboard for the Smart Home API. The center card is a Three.js villa with two furnished wings (bedroom, office, guest studio and garage), a removable roof and complete façade, a furnished cutaway for room views, a pool, terrace, garden and animated entrance door. Use the left dock or camera presets to visit each room and the pool, enter first-person mode, or switch to the interactive SVG plan to control the lights, fan, entrance door and alarm. Floating controls use translucent glass, light line icons and yellow active states.
+Haven is the default React 19 + TypeScript + Tailwind v4 + React Three Fiber + Zustand experience. It includes a procedural furnished house cutaway, pool and garden, three skies, five moments, 13 simulated devices, eight sensors and 13 ESP32 equipment links, room camera travel and energy charts. The production build is a single self-contained `dist/index.html`.
+
+The **Smart Home API** button opens Haven’s own login at `?view=haven-login`, backed by Haven’s backend. The previous Smart Home API dashboard remains available separately at `?view=legacy` and is loaded only when requested. Its center card is a Three.js villa with two furnished wings (bedroom, office, guest studio and garage), a removable roof and complete façade, a furnished cutaway for room views, a pool, terrace, garden and animated entrance door. Use the left dock or camera presets to visit each room and the pool, enter first-person mode, or switch to the interactive SVG plan to control the lights, fan, entrance door and alarm. Floating controls use translucent glass, light line icons and yellow active states.
 
 ## Run locally
 
@@ -11,13 +13,17 @@ Responsive React dashboard for the Smart Home API. The center card is a Three.js
    npm run dev -- --host 0.0.0.0
    ```
 
-2. Open `http://localhost:5173/` and choose **Explorer la démo 3D** to explore immediately. The demo displays clearly marked simulated readings and commands; no request is sent to MQTT.
+2. Open `http://localhost:5173/` to explore Haven immediately. Its readings and commands are clearly marked as simulated; without a Haven session no API command or MQTT request is sent. Use **Smart Home API** for Haven’s login (`?view=haven-login`), or open the previous dashboard separately at `?view=legacy`. The map-pin toolbar button hides or restores all Haven scene icons. The floating **AI agent** widget works in local demo mode or with an authenticated Haven session and follows Haven’s green/cream palette. The legacy dashboard at `?view=legacy` also has a floating **AI agent** launcher with the legacy purple/amber theme; it reuses the existing `AssistantPanel`, legacy `/api/assistant/chat` endpoint, `smart-home-session`, and account permissions. The original inline legacy assistant remains available.
 
-3. For live ESP32 data instead, start PostgreSQL, the MQTT broker, and the backend using the project's backend instructions. Vite proxies the browser's relative `/api` requests to the backend on port 8000; sign in with a backend account.
+3. For live data in the historical Smart Home/API dashboard, start PostgreSQL, the MQTT broker, and the backend using the project's backend instructions. Vite proxies the browser's relative `/api` requests to that backend. Haven has a separate optional backend bridge documented in `../haven/README.md`; its relative `/haven-api` proxy targets port 8001.
 
 To use another development backend, set `VITE_API_PROXY_TARGET`. For a production deployment, set `VITE_API_BASE_URL` to the public HTTPS API origin. Do not put credentials or API secrets in Vite environment variables; `VITE_*` values are public in the browser bundle.
 
 If the page reports `ERR_CONNECTION_REFUSED`, Vite is not running. Re-run `npm run dev -- --host 0.0.0.0` from this folder and keep that terminal open. The Vite server and preview server accept the Arena preview hosts through `allowedHosts` in `vite.config.js`.
+
+## Haven standalone house
+
+The separate Haven backend, MQTT configuration, ESP32 firmware, Wokwi diagram and launch documentation are in `../haven/README.md` and `../haven/wokwi/README.md`. Haven uses the `haven/haven01` topic namespace; the historical Smart Home keeps `iot/groupe01`. The Haven login uses the relative `/haven-api` proxy by default; set `VITE_HAVEN_API_BASE_URL` to a public HTTPS API origin in production. Haven’s demo account is `admin` / `haven1234`, configurable with `HAVEN_ADMIN_USERNAME` and `HAVEN_ADMIN_PASSWORD` on the backend. Haven sessions use `haven-session`, separately from the legacy `smart-home-session`.
 
 ## Features
 
@@ -33,11 +39,11 @@ If the page reports `ERR_CONNECTION_REFUSED`, Vite is not running. Re-run `npm r
 - Command confirmation polling through `/api/commands/{id}`; API failures and rejected commands are shown in the interface.
 - Model selection through `PUT /api/predictions/models`, with the four classifiers available in a collapsible comparison.
 - Four comparable classifiers (logistic regression, Random Forest, Extra Trees, and Gradient Boosting), each with accuracy, precision, recall, and F1 measured on a held-out synthetic test set. These scores are not guarantees of performance in a real home.
-- Installable PWA with a dark theme: on Android use the browser's **Install app** action; on iPhone/iPad use Safari's **Share → Add to Home Screen**. The app shell and demo metrics are cached for offline access; live API/MQTT data still requires a network connection.
+- The previous dashboard retains its PWA source files and dark theme. The new Haven production build is deliberately a single HTML file and does not register a service worker; live API/MQTT data in the legacy dashboard still requires a network connection.
 
 ## Demo versus connected data
 
-The demo is a local visualization, not a second firmware implementation and not a machine-learning inference service. Its sensor values, commands, alerts and predictions are labelled as simulated. Its solar values are an explicitly marked estimate with documented assumptions (`../docs/SOLAR.md`), not meter readings. In connected mode, sensor values, events, predictions, command rights, and actuator state come from the API; the backend currently provides no real solar measurement, so the solar section remains unavailable unless a future API response includes a real `energy` object. The temperature widget remains read-only because no thermostat command is exposed by the current backend.
+The Haven demo is a local visualization with a separate firmware/Wokwi project in `../haven/wokwi/`; it is not a machine-learning inference service. Its sensor values, commands, alerts and predictions are labelled as simulated. Its solar values are an explicitly marked estimate with documented assumptions (`../docs/SOLAR.md`), not meter readings. In connected mode, sensor values, events, predictions, command rights, and actuator state come from the API; the backend currently provides no real solar measurement, so the solar section remains unavailable unless a future API response includes a real `energy` object. The temperature widget remains read-only because no thermostat command is exposed by the current backend.
 
 ## GitHub Pages
 

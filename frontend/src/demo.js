@@ -6,6 +6,14 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const round = (value, digits = 1) => Number(value.toFixed(digits));
 const iso = (date) => date.toISOString();
 
+// Local RFID fixtures mirror simulator/device_sim.py and backend FAKE_CARDS.
+// They are demonstration data only; browser commands never call MQTT or the API.
+export const DEMO_RFID_CARDS = [
+  { uid: "01:02:03:04", role: "resident", active: true },
+  { uid: "11:22:33:44", role: "invite", active: true },
+  { uid: "55:66:77:88", role: "invite", active: false },
+];
+
 const ACTUATOR_LABELS = {
   led: "Éclairage",
   fan: "Ventilation",
@@ -305,6 +313,23 @@ export function applyDemoCommand(previous, actuator, value, now = new Date()) {
   const result = materialize(internal, now);
   result.commandStatus = "done";
   return result;
+}
+
+export function applyDemoBadge(previous, uid, now = new Date()) {
+  const current = previous?.simulation ? previous : createDemoSnapshot(now);
+  const normalized = String(uid || "").trim().toUpperCase();
+  const card = DEMO_RFID_CARDS.find((item) => item.uid.toUpperCase() === normalized);
+  const rfid = {
+    uid: normalized || "—",
+    role: card?.role || "unknown",
+    granted: Boolean(card?.active),
+  };
+  // An authorized badge opens the door for this local demonstration. A
+  // revoked or unknown badge never changes the actuator state.
+  const snapshot = rfid.granted
+    ? applyDemoCommand(current, "door", "open", now)
+    : current;
+  return { snapshot, rfid };
 }
 
 export function applyDemoScenario(previous, scenario, now = new Date()) {

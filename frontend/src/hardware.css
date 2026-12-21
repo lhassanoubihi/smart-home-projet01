@@ -1,0 +1,86 @@
+.haven-hardware-panel {
+  --green: var(--moss);
+  --faint: var(--muted);
+  --page: var(--surface);
+  display: grid;
+  gap: 12px;
+}
+
+.haven-hardware-panel .haven-card { margin-bottom: 0; }
+.haven-hardware-controller-body { display: flex; align-items: center; gap: 11px; margin-top: 16px; }
+.haven-hardware-controller-icon { display: grid; flex: 0 0 40px; width: 40px; height: 40px; place-items: center; border-radius: 13px; background: var(--sage-light); color: var(--moss); }
+.haven-hardware-controller-body > div { display: grid; gap: 4px; }
+.haven-hardware-controller-body strong { font-size: 12px; }
+.haven-hardware-controller-body small { color: var(--muted); font-size: 9px; }
+.haven-hardware-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 13px; }
+.haven-hardware-tags > span { display: inline-flex; align-items: center; gap: 4px; padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); font-size: 8px; }
+.haven-hardware-honesty { display: flex; align-items: center; gap: 5px; margin: 12px 0 0; color: var(--muted); font-size: 9px; line-height: 1.4; }
+.haven-hardware-controller-plan { display: block; margin-top: 9px; color: var(--faint); font-size: 8px; }
+
+.haven-hardware-equipment-list { display: grid; gap: 6px; margin-top: 14px; }
+.haven-hardware-equipment-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 9px; border: 1px solid var(--line); border-radius: 9px; background: #f7f6f1; }
+.haven-hardware-equipment-row > span:first-child { display: grid; gap: 3px; min-width: 0; }
+.haven-hardware-equipment-row strong { font-size: 9px; }
+.haven-hardware-equipment-row small { color: var(--muted); font-size: 8px; }
+.haven-hardware-equipment-row > span:last-child { flex: 0 0 auto; color: var(--muted); font-size: 8px; }
+.haven-hardware-equipment-row > span:last-child.active { color: var(--forest); font-weight: 650; }
+
+.haven-hardware-catalog .esp32-catalog { border: 1px solid var(--line); background: var(--surface); box-shadow: 0 24px 50px -38px rgba(40,50,40,.5); }
+.haven-hardware-catalog .esp32-catalog-header { padding: 17px 15px 13px; }
+.haven-hardware-catalog .esp32-catalog-header h2 { font-family: inherit; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.haven-hardware-catalog .esp32-catalog-header p:not(.eyebrow) { font-size: 9px; }
+.haven-hardware-catalog .esp32-catalog-header .eyebrow { margin: 0 0 5px; color: var(--muted); font-size: 8px; letter-spacing: .08em; }
+.haven-hardware-catalog .esp32-marker-toggle { display: none; }
+.haven-hardware-catalog .esp32-catalog-summary { margin: 0 15px 12px; font-size: 9px; }
+.haven-hardware-catalog .esp32-sensor-list { grid-template-columns: 1fr; gap: 7px; padding: 0 12px 13px; }
+.haven-hardware-catalog .esp32-sensor-card { border-radius: 12px; background: #f7f6f1; }
+.haven-hardware-catalog .esp32-sensor-select { padding: 10px; }
+.haven-hardware-catalog .esp32-sensor-meaning { font-size: 9px; }
+.haven-hardware-catalog .esp32-sensor-meta { font-size: 8px; }
+.haven-hardware-catalog .esp32-catalog-footer { display: grid; gap: 5px; padding: 11px 15px; font-size: 8px; }
+
+.haven-hardware-toggle-list { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 15px; }
+.haven-hardware-toggle { display: flex; min-width: 0; align-items: center; gap: 7px; padding: 9px; border: 1px solid var(--line); border-radius: 11px; background: #f7f6f1; color: var(--muted); cursor: pointer; text-align: left; font-size: 9px; }
+.haven-hardware-toggle > span { overflow: hidden; flex: 1; text-overflow: ellipsis; white-space: nowrap; }
+.haven-hardware-toggle > i { position: relative; flex: 0 0 25px; width: 25px; height: 14px; border-radius: 999px; background: #d9d5cc; }
+.haven-hardware-toggle > i::after { position: absolute; top: 3px; left: 3px; width: 8px; height: 8px; border-radius: 50%; background: #fff; content: ""; transition: transform .2s; }
+.haven-hardware-toggle.active { border-color: rgba(36,64,47,.2); background: var(--sage-light); color: var(--forest); }
+.haven-hardware-toggle.active > i { background: var(--forest); }
+.haven-hardware-toggle.active > i::after { transform: translateX(11px); }
+.haven-hardware-mode { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 13px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 9px; }
+.haven-hardware-mode > div { display: flex; gap: 3px; padding: 3px; border-radius: 8px; background: #efede7; }
+.haven-hardware-mode button { padding: 5px 9px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; font-size: 9px; }
+.haven-hardware-mode button.active { background: var(--forest); color: var(--cream); }
+
+.haven-hardware-modules .modules-panel { gap: 10px; margin-top: 0; }
+.haven-hardware-modules .modules-heading h2 { font-family: inherit; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.haven-hardware-modules .modules-heading .eyebrow { margin: 0 0 5px; font-size: 8px; }
+.haven-hardware-modules .module-grid { grid-template-columns: 1fr; gap: 9px; }
+.haven-hardware-modules .module-card { padding: 14px; border: 1px solid var(--line); background: var(--surface); box-shadow: none; }
+.haven-hardware-modules .module-card h3 { font-size: 13px; }
+.haven-hardware-modules .module-card > p { min-height: 0; font-size: 9px; }
+.haven-hardware-modules .assistant-layout { grid-template-columns: 1fr; padding: 13px; }
+.haven-hardware-modules .assistant-header { padding: 14px; }
+.haven-hardware-modules .assistant-brand h3 { font-size: 16px; }
+.haven-hardware-modules .assistant-brand p:last-child { font-size: 9px; }
+.haven-hardware-modules .assistant-logo { width: 38px; height: 38px; }
+.haven-hardware-modules .assistant-actions { max-height: none; }
+.haven-hardware-modules .assistant-chat { max-height: 220px; }
+.haven-hardware-modules .assistant-house-snapshot span { font-size: 8px; }
+.haven-hardware-modules .assistant-action-note,
+.haven-hardware-modules .voice-help { font-size: 8px; }
+
+.haven-hardware-badges { display: grid; gap: 6px; margin-top: 14px; }
+.haven-hardware-badges button { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: #f7f6f1; cursor: pointer; text-align: left; }
+.haven-hardware-badges button > span { font-size: 10px; font-variant-numeric: tabular-nums; }
+.haven-hardware-badges button small { color: var(--muted); font-size: 8px; }
+.haven-hardware-badges button.active { border-color: rgba(63,100,78,.25); background: var(--sage-light); }
+.haven-hardware-badges button.revoked { opacity: .65; }
+.haven-hardware-rfid-result { margin: 11px 0 0; padding: 9px; border-radius: 9px; font-size: 9px; line-height: 1.4; }
+.haven-hardware-rfid-result.granted { background: var(--sage-light); color: var(--forest); }
+.haven-hardware-rfid-result.denied { background: #f7e9e4; color: #9a4f3e; }
+
+@media (max-width: 640px) {
+  .haven-hardware-toggle-list { grid-template-columns: 1fr; }
+  .haven-hardware-modules .assistant-layout { padding: 10px; }
+}

@@ -64,6 +64,8 @@ export default function AssistantPanel({
   enabled = true,
   onCommand,
   onScenario,
+  floating = false,
+  onClose,
 }) {
   const demo = Boolean(session?.demo);
   const [messages, setMessages] = useState(() => [welcome(demo)]);
@@ -75,9 +77,11 @@ export default function AssistantPanel({
   const [provider, setProvider] = useState(demo ? "local" : "unknown");
   const [speechEnabled, setSpeechEnabled] = useState(true);
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const recognitionRef = useRef(null);
   const busyRef = useRef(false);
-  const messagesEndRef = useRef(null);
+  const chatRef = useRef(null);
+  const floatingChatRef = useRef(null);
 
   useEffect(() => {
     setMessages([welcome(demo)]);
@@ -108,8 +112,11 @@ export default function AssistantPanel({
   }, [demo, token, enabled]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ block: "nearest" });
-  }, [messages, busy]);
+    // Keep chat updates inside the conversation instead of scrolling the
+    // surrounding dashboard or the Haven hardware panel.
+    if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight;
+    if (floatingChatRef.current) floatingChatRef.current.scrollTop = floatingChatRef.current.scrollHeight;
+  }, [messages, busy, floating]);
 
   useEffect(() => () => {
     recognitionRef.current?.abort();
@@ -298,6 +305,51 @@ export default function AssistantPanel({
     void submitMessage(item.example);
   }
 
+  if (floating) {
+    return (
+      <section className={`legacy-floating-chat${expanded ? " expanded" : ""}`} data-testid="legacy-ai-chat" role="dialog" aria-label="Assistant IA Smart Home legacy">
+        <header className="legacy-floating-header">
+          <div className="legacy-floating-brand">
+            <span className="legacy-floating-bot"><Sparkles size={16} /></span>
+            <div><strong>AI agent</strong><small>Assistant de la villa</small></div>
+            <i />
+          </div>
+          <div className="legacy-floating-actions">
+            <button type="button" onClick={() => { setMessages([welcome(demo)]); setInput(""); setError(""); }} title="Réinitialiser la conversation" aria-label="Réinitialiser la conversation legacy">···</button>
+            <button type="button" onClick={() => setExpanded((value) => !value)} title={expanded ? "Réduire le chat" : "Agrandir le chat"} aria-label={expanded ? "Réduire le chat legacy" : "Agrandir le chat legacy"}>{expanded ? "↙" : "↗"}</button>
+            <button type="button" onClick={() => onClose?.()} title="Fermer le chat" aria-label="Fermer le chat legacy">×</button>
+          </div>
+        </header>
+        <div className="legacy-floating-context"><span className={demo ? "demo" : "api"}><i />{providerLabel}</span></div>
+        <div className="legacy-floating-messages" ref={floatingChatRef} role="log" aria-live="polite" aria-label="Conversation flottante legacy">
+          {messages.map((message) => (
+            <div key={message.id} className={`assistant-message ${message.role} ${message.error ? "error" : ""}`}>
+              <span>{message.role === "user" ? "Vous" : "Assistant"}</span>
+              <p>{message.text}</p>
+              {message.fallback && <small>Réponse locale, sans appel Gemini.</small>}
+            </div>
+          ))}
+          {busy && <div className="assistant-thinking" role="status"><Sparkles size={14} /> L’assistant analyse la demande…</div>}
+        </div>
+        {error && <p className="assistant-error" role="alert">{error}</p>}
+        {!enabled && <small className="assistant-disabled-note">Activation du module Assistant vocal requise dans l’administration du compte.</small>}
+        <form className="assistant-form legacy-floating-form" onSubmit={(event) => { event.preventDefault(); void submitMessage(input); }}>
+          <label className="sr-only" htmlFor="legacy-floating-message">Message pour l’assistant legacy</label>
+          <input
+            id="legacy-floating-message"
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            placeholder="Ex. Allume la cuisine, ou quelle est la température ?"
+            maxLength={1000}
+            disabled={!enabled || busy}
+            autoComplete="off"
+          />
+          <button type="submit" disabled={!enabled || busy || !input.trim()} aria-label="Envoyer le message legacy"><Send size={16} /><span>Envoyer</span></button>
+        </form>
+      </section>
+    );
+  }
+
   return (
     <article className="module-card glass-card voice-module assistant-module">
       <header className="assistant-header">
@@ -325,7 +377,7 @@ export default function AssistantPanel({
             <span>Mode <strong>{device.state?.mode || "—"}</strong></span>
           </div>
 
-          <div className="assistant-chat" role="log" aria-live="polite" aria-label="Conversation avec l’assistant">
+          <div className="assistant-chat" ref={chatRef} role="log" aria-live="polite" aria-label="Conversation avec l’assistant">
             {messages.map((message) => (
               <div key={message.id} className={`assistant-message ${message.role} ${message.error ? "error" : ""}`}>
                 <span>{message.role === "user" ? "Vous" : "Assistant"}</span>
@@ -334,7 +386,6 @@ export default function AssistantPanel({
               </div>
             ))}
             {busy && <div className="assistant-thinking" role="status"><Sparkles size={14} /> L’assistant analyse la demande…</div>}
-            <div ref={messagesEndRef} />
           </div>
 
           <form className="assistant-form" onSubmit={(event) => { event.preventDefault(); void submitMessage(input); }}>

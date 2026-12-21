@@ -1,0 +1,5 @@
+[wokwi]
+version = 1
+# Haven-only diagram. Build sketch.ino before opening the local Wokwi project.
+firmware = "build/sketch.ino.bin"
+elf = "build/sketch.ino.elf"
