@@ -1,0 +1,12 @@
+# Haven namespace only: no access to the historical iot/... topics.
+user haven-esp32
+topic write haven/haven01/telemetry
+topic write haven/haven01/status
+topic write haven/haven01/ack
+topic read  haven/haven01/commands
+
+user haven-backend
+topic read  haven/haven01/telemetry
+topic read  haven/haven01/status
+topic read  haven/haven01/ack
+topic write haven/haven01/commands

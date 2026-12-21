@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Activity, Droplets, Mic2, Sprout, UsersRound, Wind } from "lucide-react";
 import { apiRequest } from "./api";
 import AssistantPanel from "./AssistantPanel";
+import LegacyFloatingChat from "./LegacyFloatingChat";
 import "./modules.css";
 
 const MODULE_META = {
@@ -171,6 +172,17 @@ export default function ModulesPanel({
           onScenario={onScenario}
         />
       </div>
+
+      <LegacyFloatingChat
+        session={session}
+        token={token}
+        device={device}
+        measurements={measurements}
+        actuators={actuators}
+        enabled={features.voice_assistant}
+        onCommand={onCommand}
+        onScenario={onScenario}
+      />
 
       {isAdmin && <section className="user-admin glass-card">
         <button type="button" className="user-admin-toggle" aria-expanded={adminOpen} onClick={() => setAdminOpen((open) => !open)}><UsersRound size={18} /><span><strong>Administration des utilisateurs</strong><small>{users.length} comptes · rôles et modules par utilisateur</small></span><span>{adminOpen ? "−" : "+"}</span></button>

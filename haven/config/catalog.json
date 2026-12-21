@@ -1,0 +1,287 @@
+{
+  "house": "haven",
+  "group": "haven01",
+  "controller": {
+    "id": "esp32-haven",
+    "name": "ESP32 Haven DevKit v1",
+    "board": "wokwi-esp32-devkit-v1"
+  },
+  "mqtt": {
+    "baseTopic": "haven/haven01",
+    "commands": "haven/haven01/commands",
+    "telemetry": "haven/haven01/telemetry",
+    "status": "haven/haven01/status",
+    "ack": "haven/haven01/ack"
+  },
+  "devices": [
+    {
+      "id": "living",
+      "name": "Floor lamp",
+      "kind": "light",
+      "room": "living",
+      "actuator": "light_living",
+      "pin": "D2",
+      "output": "led",
+      "values": ["on", "off"],
+      "color": "#4b9b72"
+    },
+    {
+      "id": "climate",
+      "name": "Climate",
+      "kind": "climate",
+      "room": "living",
+      "actuator": "climate",
+      "pin": "D18",
+      "output": "relay",
+      "values": ["on", "off"],
+      "color": "#5b8fc9"
+    },
+    {
+      "id": "ventilation",
+      "name": "Ventilation",
+      "kind": "ventilation",
+      "room": "living",
+      "actuator": "ventilation",
+      "pin": "D19",
+      "output": "relay",
+      "values": ["on", "off"],
+      "color": "#4b9b72"
+    },
+    {
+      "id": "kitchen",
+      "name": "Island pendants",
+      "kind": "light",
+      "room": "kitchen",
+      "actuator": "light_kitchen",
+      "pin": "D5",
+      "output": "led",
+      "values": ["on", "off"],
+      "color": "#4b9b72"
+    },
+    {
+      "id": "speaker",
+      "name": "Kitchen speaker",
+      "kind": "speaker",
+      "room": "kitchen",
+      "actuator": "speaker",
+      "pin": "D21",
+      "output": "relay",
+      "values": ["on", "off"],
+      "color": "#c58b4a"
+    },
+    {
+      "id": "dining",
+      "name": "Dining globe",
+      "kind": "light",
+      "room": "dining",
+      "actuator": "light_dining",
+      "pin": "D13",
+      "output": "led",
+      "values": ["on", "off"],
+      "color": "#4b9b72"
+    },
+    {
+      "id": "bedroom",
+      "name": "Bedside lamps",
+      "kind": "light",
+      "room": "bedroom",
+      "actuator": "light_bedroom",
+      "pin": "D14",
+      "output": "led",
+      "values": ["on", "off"],
+      "color": "#4b9b72"
+    },
+    {
+      "id": "shades",
+      "name": "Bedroom shade",
+      "kind": "shades",
+      "room": "bedroom",
+      "actuator": "shades",
+      "pin": "D22",
+      "output": "servo",
+      "values": ["open", "closed"],
+      "color": "#9b6fb0"
+    },
+    {
+      "id": "garden",
+      "name": "Garden lights",
+      "kind": "light",
+      "room": "garden",
+      "actuator": "light_garden",
+      "pin": "D16",
+      "wokwiPin": "RX2",
+      "output": "led",
+      "values": ["on", "off"],
+      "color": "#4b9b72"
+    },
+    {
+      "id": "pool",
+      "name": "Pool light",
+      "kind": "light",
+      "room": "garden",
+      "actuator": "light_pool",
+      "pin": "D17",
+      "wokwiPin": "TX2",
+      "output": "led",
+      "values": ["on", "off"],
+      "color": "#4b9b72"
+    },
+    {
+      "id": "irrigation",
+      "name": "Lawn irrigation",
+      "kind": "irrigation",
+      "room": "garden",
+      "actuator": "irrigation",
+      "pin": "D15",
+      "output": "relay",
+      "values": ["on", "off"],
+      "color": "#4b9b72"
+    },
+    {
+      "id": "gate",
+      "name": "Front gate",
+      "kind": "lock",
+      "room": "garden",
+      "actuator": "gate",
+      "pin": "D23",
+      "output": "servo",
+      "values": ["locked", "unlocked"],
+      "color": "#c94f47"
+    },
+    {
+      "id": "camera",
+      "name": "Garden camera",
+      "kind": "camera",
+      "room": "garden",
+      "actuator": "camera",
+      "pin": "D25",
+      "output": "relay",
+      "values": ["on", "off"],
+      "color": "#5b8fc9"
+    }
+  ],
+  "sensors": [
+    {
+      "id": "dht",
+      "type": "dht",
+      "label": "DHT22",
+      "roomId": "chambre",
+      "wokwiType": "wokwi-dht22",
+      "supplyPin": "3V3",
+      "signalPin": "D4",
+      "signalEndpoint": "SDA",
+      "wires": [
+        {"pin": "3V3", "color": "red"},
+        {"pin": "GND", "color": "black"},
+        {"pin": "D4", "color": "green"}
+      ]
+    },
+    {
+      "id": "ldr",
+      "type": "ldr",
+      "label": "LDR",
+      "roomId": "salon",
+      "wokwiType": "wokwi-photoresistor-sensor",
+      "supplyPin": "3V3",
+      "signalPin": "D34",
+      "signalEndpoint": "AO",
+      "wires": [
+        {"pin": "3V3", "color": "red"},
+        {"pin": "GND", "color": "black"},
+        {"pin": "D34", "color": "green"}
+      ]
+    },
+    {
+      "id": "pir",
+      "type": "pir",
+      "label": "PIR",
+      "roomId": "entree",
+      "wokwiType": "wokwi-pir-motion-sensor",
+      "supplyPin": "VIN",
+      "signalPin": "D27",
+      "signalEndpoint": "OUT",
+      "wires": [
+        {"pin": "VIN", "color": "red"},
+        {"pin": "GND", "color": "black"},
+        {"pin": "D27", "color": "green"}
+      ]
+    },
+    {
+      "id": "sr04",
+      "type": "sr04",
+      "label": "HC-SR04",
+      "roomId": "bureau",
+      "wokwiType": "wokwi-hc-sr04",
+      "supplyPin": "VIN",
+      "signalPin": "D26",
+      "signalEndpoint": "TRIG",
+      "signalPin2": "D33",
+      "signalEndpoint2": "ECHO",
+      "wires": [
+        {"pin": "VIN", "color": "red"},
+        {"pin": "GND", "color": "black"},
+        {"pin": "D26", "color": "green"},
+        {"pin": "D33", "color": "green"}
+      ]
+    },
+    {
+      "id": "mq2",
+      "type": "mq2",
+      "label": "MQ-2",
+      "roomId": "cuisine",
+      "wokwiType": "wokwi-gas-sensor",
+      "supplyPin": "VIN",
+      "signalPin": "D35",
+      "signalEndpoint": "AOUT",
+      "wires": [
+        {"pin": "VIN", "color": "red"},
+        {"pin": "GND", "color": "black"},
+        {"pin": "D35", "color": "green"}
+      ]
+    },
+    {
+      "id": "soil",
+      "type": "soil",
+      "label": "Sol",
+      "roomId": "jardin",
+      "wokwiType": "wokwi-potentiometer",
+      "supplyPin": "3V3",
+      "signalPin": "VP",
+      "signalEndpoint": "SIG",
+      "wires": [
+        {"pin": "3V3", "color": "red"},
+        {"pin": "GND", "color": "black"},
+        {"pin": "VP", "color": "green"}
+      ]
+    },
+    {
+      "id": "pm25",
+      "type": "pm25",
+      "label": "PM2.5",
+      "roomId": "salleDeBain",
+      "wokwiType": "wokwi-gas-sensor",
+      "supplyPin": "VIN",
+      "signalPin": "VN",
+      "signalEndpoint": "AOUT",
+      "wires": [
+        {"pin": "VIN", "color": "red"},
+        {"pin": "GND", "color": "black"},
+        {"pin": "VN", "color": "green"}
+      ]
+    },
+    {
+      "id": "contact",
+      "type": "contact",
+      "label": "Porte",
+      "roomId": "entree",
+      "wokwiType": "wokwi-slide-switch",
+      "supplyPin": "GND",
+      "signalPin": "D32",
+      "signalEndpoint": "2",
+      "wires": [
+        {"pin": "D32", "color": "green"},
+        {"pin": "GND", "color": "black"}
+      ]
+    }
+  ]
+}

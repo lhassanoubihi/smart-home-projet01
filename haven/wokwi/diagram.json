@@ -1,0 +1,860 @@
+{
+  "version": 1,
+  "author": "Haven smart home",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "left": 0,
+      "top": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht",
+      "left": -520,
+      "top": -520,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-photoresistor-sensor",
+      "id": "ldr",
+      "left": -330,
+      "top": -520,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pir-motion-sensor",
+      "id": "pir",
+      "left": -520,
+      "top": -330,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "sr04",
+      "left": -330,
+      "top": -330,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-gas-sensor",
+      "id": "mq2",
+      "left": -520,
+      "top": -140,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "soil",
+      "left": -330,
+      "top": -140,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-gas-sensor",
+      "id": "pm25",
+      "left": -520,
+      "top": 50,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "contact",
+      "left": -330,
+      "top": 50,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_living_resistor",
+      "left": 360,
+      "top": -520,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_living_led",
+      "left": 480,
+      "top": -440,
+      "attrs": {
+        "color": "white",
+        "label": "Floor lamp"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "device_climate_relay",
+      "left": 610,
+      "top": -520,
+      "attrs": {
+        "transistor": "npn",
+        "label": "Climate"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_climate_resistor",
+      "left": 730,
+      "top": -440,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_climate_led",
+      "left": 730,
+      "top": -360,
+      "attrs": {
+        "color": "blue",
+        "label": "Climate"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "device_ventilation_relay",
+      "left": 360,
+      "top": -340,
+      "attrs": {
+        "transistor": "npn",
+        "label": "Ventilation"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_ventilation_resistor",
+      "left": 480,
+      "top": -260,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_ventilation_led",
+      "left": 480,
+      "top": -180,
+      "attrs": {
+        "color": "blue",
+        "label": "Ventilation"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_kitchen_resistor",
+      "left": 610,
+      "top": -340,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_kitchen_led",
+      "left": 730,
+      "top": -260,
+      "attrs": {
+        "color": "white",
+        "label": "Island pendants"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "device_speaker_relay",
+      "left": 360,
+      "top": -160,
+      "attrs": {
+        "transistor": "npn",
+        "label": "Kitchen speaker"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_speaker_resistor",
+      "left": 480,
+      "top": -80,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_speaker_led",
+      "left": 480,
+      "top": 0,
+      "attrs": {
+        "color": "blue",
+        "label": "Kitchen speaker"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_dining_resistor",
+      "left": 610,
+      "top": -160,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_dining_led",
+      "left": 730,
+      "top": -80,
+      "attrs": {
+        "color": "white",
+        "label": "Dining globe"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_bedroom_resistor",
+      "left": 360,
+      "top": 20,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_bedroom_led",
+      "left": 480,
+      "top": 100,
+      "attrs": {
+        "color": "white",
+        "label": "Bedside lamps"
+      }
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "device_shades_servo",
+      "left": 610,
+      "top": 20,
+      "attrs": {
+        "label": "Bedroom shade"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_garden_resistor",
+      "left": 360,
+      "top": 200,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_garden_led",
+      "left": 480,
+      "top": 280,
+      "attrs": {
+        "color": "white",
+        "label": "Garden lights"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_pool_resistor",
+      "left": 610,
+      "top": 200,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_pool_led",
+      "left": 730,
+      "top": 280,
+      "attrs": {
+        "color": "blue",
+        "label": "Pool light"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "device_irrigation_relay",
+      "left": 360,
+      "top": 380,
+      "attrs": {
+        "transistor": "npn",
+        "label": "Lawn irrigation"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_irrigation_resistor",
+      "left": 480,
+      "top": 460,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_irrigation_led",
+      "left": 480,
+      "top": 540,
+      "attrs": {
+        "color": "blue",
+        "label": "Lawn irrigation"
+      }
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "device_gate_servo",
+      "left": 610,
+      "top": 380,
+      "attrs": {
+        "label": "Front gate"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "device_camera_relay",
+      "left": 360,
+      "top": 560,
+      "attrs": {
+        "transistor": "npn",
+        "label": "Garden camera"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_camera_resistor",
+      "left": 480,
+      "top": 640,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_camera_led",
+      "left": 480,
+      "top": 720,
+      "attrs": {
+        "color": "blue",
+        "label": "Garden camera"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:TX0",
+      "$serialMonitor:RX",
+      "green",
+      []
+    ],
+    [
+      "esp:RX0",
+      "$serialMonitor:TX",
+      "green",
+      []
+    ],
+    [
+      "dht:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "dht:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "dht:SDA",
+      "esp:D4",
+      "green",
+      []
+    ],
+    [
+      "ldr:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "ldr:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "ldr:AO",
+      "esp:D34",
+      "green",
+      []
+    ],
+    [
+      "pir:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "pir:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pir:OUT",
+      "esp:D27",
+      "green",
+      []
+    ],
+    [
+      "sr04:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "sr04:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "sr04:TRIG",
+      "esp:D26",
+      "green",
+      []
+    ],
+    [
+      "sr04:ECHO",
+      "esp:D33",
+      "green",
+      []
+    ],
+    [
+      "mq2:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "mq2:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "mq2:AOUT",
+      "esp:D35",
+      "green",
+      []
+    ],
+    [
+      "soil:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "soil:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "soil:SIG",
+      "esp:VP",
+      "green",
+      []
+    ],
+    [
+      "pm25:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "pm25:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pm25:AOUT",
+      "esp:VN",
+      "green",
+      []
+    ],
+    [
+      "contact:1",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "contact:2",
+      "esp:D32",
+      "green",
+      []
+    ],
+    [
+      "esp:D2",
+      "device_living_resistor:1",
+      "green",
+      []
+    ],
+    [
+      "device_living_resistor:2",
+      "device_living_led:A",
+      "green",
+      []
+    ],
+    [
+      "device_living_led:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:D18",
+      "device_climate_relay:IN",
+      "green",
+      []
+    ],
+    [
+      "device_climate_relay:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_climate_relay:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "device_climate_relay:COM",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_climate_relay:NO",
+      "device_climate_resistor:2",
+      "orange",
+      []
+    ],
+    [
+      "device_climate_resistor:1",
+      "device_climate_led:A",
+      "orange",
+      []
+    ],
+    [
+      "device_climate_led:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:D19",
+      "device_ventilation_relay:IN",
+      "green",
+      []
+    ],
+    [
+      "device_ventilation_relay:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_ventilation_relay:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "device_ventilation_relay:COM",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_ventilation_relay:NO",
+      "device_ventilation_resistor:2",
+      "orange",
+      []
+    ],
+    [
+      "device_ventilation_resistor:1",
+      "device_ventilation_led:A",
+      "orange",
+      []
+    ],
+    [
+      "device_ventilation_led:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:D5",
+      "device_kitchen_resistor:1",
+      "green",
+      []
+    ],
+    [
+      "device_kitchen_resistor:2",
+      "device_kitchen_led:A",
+      "green",
+      []
+    ],
+    [
+      "device_kitchen_led:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:D21",
+      "device_speaker_relay:IN",
+      "green",
+      []
+    ],
+    [
+      "device_speaker_relay:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_speaker_relay:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "device_speaker_relay:COM",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_speaker_relay:NO",
+      "device_speaker_resistor:2",
+      "orange",
+      []
+    ],
+    [
+      "device_speaker_resistor:1",
+      "device_speaker_led:A",
+      "orange",
+      []
+    ],
+    [
+      "device_speaker_led:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:D13",
+      "device_dining_resistor:1",
+      "green",
+      []
+    ],
+    [
+      "device_dining_resistor:2",
+      "device_dining_led:A",
+      "green",
+      []
+    ],
+    [
+      "device_dining_led:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:D14",
+      "device_bedroom_resistor:1",
+      "green",
+      []
+    ],
+    [
+      "device_bedroom_resistor:2",
+      "device_bedroom_led:A",
+      "green",
+      []
+    ],
+    [
+      "device_bedroom_led:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "device_shades_servo:PWM",
+      "esp:D22",
+      "green",
+      []
+    ],
+    [
+      "device_shades_servo:V+",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_shades_servo:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:RX2",
+      "device_garden_resistor:1",
+      "green",
+      []
+    ],
+    [
+      "device_garden_resistor:2",
+      "device_garden_led:A",
+      "green",
+      []
+    ],
+    [
+      "device_garden_led:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:TX2",
+      "device_pool_resistor:1",
+      "green",
+      []
+    ],
+    [
+      "device_pool_resistor:2",
+      "device_pool_led:A",
+      "green",
+      []
+    ],
+    [
+      "device_pool_led:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:D15",
+      "device_irrigation_relay:IN",
+      "green",
+      []
+    ],
+    [
+      "device_irrigation_relay:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_irrigation_relay:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "device_irrigation_relay:COM",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_irrigation_relay:NO",
+      "device_irrigation_resistor:2",
+      "orange",
+      []
+    ],
+    [
+      "device_irrigation_resistor:1",
+      "device_irrigation_led:A",
+      "orange",
+      []
+    ],
+    [
+      "device_irrigation_led:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "device_gate_servo:PWM",
+      "esp:D23",
+      "green",
+      []
+    ],
+    [
+      "device_gate_servo:V+",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_gate_servo:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:D25",
+      "device_camera_relay:IN",
+      "green",
+      []
+    ],
+    [
+      "device_camera_relay:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_camera_relay:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "device_camera_relay:COM",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_camera_relay:NO",
+      "device_camera_resistor:2",
+      "orange",
+      []
+    ],
+    [
+      "device_camera_resistor:1",
+      "device_camera_led:A",
+      "orange",
+      []
+    ],
+    [
+      "device_camera_led:C",
+      "esp:GND.1",
+      "black",
+      []
+    ]
+  ],
+  "dependencies": {}
+}

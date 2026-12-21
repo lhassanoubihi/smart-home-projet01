@@ -1,5 +1,4 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createRoot } from "react-dom/client";
 import {
   Activity,
   Bath,
@@ -285,7 +284,7 @@ function validDemoMetrics(data) {
     );
 }
 
-function App() {
+function SmartHomeApp({ onOpenHaven }) {
   const [theme, setTheme] = useState(getInitialTheme);
   const [session, setSession] = useState(() => {
     try {
@@ -1053,6 +1052,7 @@ function App() {
           {!isInstalled && (
             <button className="icon-button install-button" onClick={handleInstall} title={installPrompt ? "Installer l’application" : "Conseils pour installer sur mobile"} aria-label="Installer Maison sur mobile"><Download size={16} /></button>
           )}
+          <button className="icon-button" onClick={onOpenHaven} title="Ouvrir la vue Haven" aria-label="Ouvrir la vue Haven"><House size={17} /></button>
           <button className="profile-button" onClick={signOut} title="Se déconnecter" aria-label="Se déconnecter">{(session.username || "U").slice(0, 1).toUpperCase()}</button>
         </header>
 
@@ -1395,6 +1395,4 @@ function DockLink({ href, label, active = false, onClick, children }) {
   return <a className={`dock-link ${active ? "active" : ""}`} href={href} title={label} aria-label={label} aria-current={active ? "location" : undefined} onClick={onClick}>{React.cloneElement(children, { size: 19, strokeWidth: 1.65 })}</a>;
 }
 
-const root = createRoot(document.getElementById("root"));
-if (import.meta.hot) import.meta.hot.dispose(() => root.unmount());
-root.render(<App />);
+export { SmartHomeApp };
