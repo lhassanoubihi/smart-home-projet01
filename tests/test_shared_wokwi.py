@@ -149,3 +149,21 @@ def test_shared_firmware_matches_the_allocated_gpio_and_relay_channels():
     for device in CATALOG["devices"]:
         assert f'"{device["id"]}"' in source
         assert f'"{device["actuator"]}"' in source
+
+
+def test_shared_haven_commands_are_validated_and_use_qos1():
+    source = firmware()
+    # A command carrying both identifiers must not select different devices.
+    assert "if (deviceId.length() > 0 && deviceMatch < 0) return -1;" in source
+    assert "if (actuator.length() > 0 && actuatorMatch < 0) return -1;" in source
+    assert (
+        "if (deviceMatch >= 0 && actuatorMatch >= 0 && "
+        "deviceMatch != actuatorMatch) return -1;"
+    ) in source
+    assert "havenMqtt.subscribe(havenTopic(\"commands\"), 1);" in source
+    assert "havenMqtt.publish(havenTopic(leaf), output, retained, 1);" in source
+    # Remote and timed door commands must be reflected in Haven telemetry too.
+    assert (
+        'values["door_open"] = '
+        "(s.doorOpen || doorCommandOpen || doorUntil != 0) ? 1 : 0;"
+    ) in source
