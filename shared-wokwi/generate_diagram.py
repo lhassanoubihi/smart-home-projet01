@@ -32,6 +32,11 @@ EXPANDER_PINS = {
     *(f"GPA{index}" for index in range(8)),
     *(f"GPB{index}" for index in range(8)),
 }
+EXPANDER_CHIP_TYPES = {
+    "room_relay_expander": "chip-room-mcp23017",
+    "haven_relay_expander": "chip-haven-mcp23017",
+    "command_input_expander": "chip-command-mcp23017",
+}
 
 
 def require(condition: bool, message: str) -> None:
@@ -100,6 +105,9 @@ def build_diagram() -> dict[str, Any]:
 
     parts = deepcopy(legacy["parts"])
     connections = deepcopy(legacy["connections"])
+    for part in parts:
+        if part["id"] in EXPANDER_CHIP_TYPES:
+            part["type"] = EXPANDER_CHIP_TYPES[part["id"]]
 
     # Keep the historical salon LED on D2. Only fan (D25) and pump (RX2) need
     # to move: their pins are reused by the Haven gate servo and shades servo.
@@ -112,7 +120,7 @@ def build_diagram() -> dict[str, Any]:
     replace_address_pin(connections, "command_input_expander", "A1", "esp:GND.2", "esp:3V3")
 
     parts.append({
-        "type": "chip-mcp23017",
+        "type": EXPANDER_CHIP_TYPES["haven_relay_expander"],
         "id": "haven_relay_expander",
         "left": 1500,
         "top": -700,
@@ -228,13 +236,15 @@ def build_diagram() -> dict[str, Any]:
 
     require(not any(endpoint in {"esp:D16", "esp:D17"} for connection in connections
                     for endpoint in connection[:2]), "RX2/TX2 aliases are required")
+    dependencies = deepcopy(legacy.get("dependencies", {}))
+    dependencies.pop("chip-mcp23017", None)
     return {
         "version": 1,
         "author": "Shared Smart Home - one ESP32",
         "editor": "wokwi",
         "parts": parts,
         "connections": connections,
-        "dependencies": deepcopy(legacy.get("dependencies", {})),
+        "dependencies": dependencies,
     }
 
 

@@ -62,9 +62,17 @@ def test_generated_diagram_is_reproducible_and_has_one_esp32():
     part_ids = [part["id"] for part in data["parts"]]
     assert len(part_ids) == len(set(part_ids))
     assert sum(part["type"] == "wokwi-esp32-devkit-v1" for part in data["parts"]) == 1
-    assert data["dependencies"]["chip-mcp23017"] == (
-        "github:mohankumargupta/wokwi-mcp23017@v0.0.1"
-    )
+    assert "chip-mcp23017" not in data["dependencies"]
+    expander_types = {
+        part["id"]: part["type"]
+        for part in data["parts"]
+        if part["id"].endswith("_expander")
+    }
+    assert expander_types == {
+        "room_relay_expander": "chip-room-mcp23017",
+        "haven_relay_expander": "chip-haven-mcp23017",
+        "command_input_expander": "chip-command-mcp23017",
+    }
     known = set(part_ids)
     for connection in data["connections"]:
         assert len(connection) == 4
@@ -102,6 +110,13 @@ def test_three_expanders_have_distinct_addresses_and_stable_channels():
         assert wire(data, f"haven_relay_expander:{pin}", load), device["id"]
         channel += 1
     assert channel == 11
+
+
+def test_wokwi_config_declares_three_isolated_chip_instances():
+    config = (PROJECT / "wokwi.toml").read_text(encoding="utf-8")
+    for name in ("room-mcp23017", "haven-mcp23017", "command-mcp23017"):
+        assert f'name = "{name}"' in config
+        assert f'binary = "{name}.wasm"' in config
 
 
 def test_shared_firmware_keeps_legacy_and_haven_mqtt_isolated():
