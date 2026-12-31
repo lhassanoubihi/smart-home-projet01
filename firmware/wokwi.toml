@@ -1,3 +1,4 @@
+# SOURCE REFERENCE ONLY — the active Wokwi project is ../shared-wokwi/wokwi.toml.
 [wokwi]
 version = 1
 # Compile sketch.ino avec Arduino CLI avant le lancement Wokwi.

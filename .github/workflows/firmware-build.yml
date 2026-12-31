@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "firmware/**"
+      - "shared-wokwi/**"
       - ".github/workflows/firmware-build.yml"
   workflow_dispatch:
 
@@ -80,6 +81,59 @@ jobs:
             fi
             exit "$status"
           fi
+
+  compile-shared:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+        with:
+          version: "1.x"
+      - name: Install ESP32 platform
+        run: |
+          arduino-cli core update-index \
+            --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.0.7 \
+            --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+      - name: Install shared firmware libraries
+        run: |
+          arduino-cli lib install "MQTT"
+          arduino-cli lib install "ArduinoJson"
+          arduino-cli lib install "DHT sensor library"
+          arduino-cli lib install "MFRC522"
+          arduino-cli lib install "ESP32Servo"
+          arduino-cli lib install "Adafruit MCP23017 Arduino Library"
+          arduino-cli lib install "Adafruit BusIO"
+      - name: Compile the single-ESP32 shared sketch with test settings
+        run: |
+          cat > /tmp/shared-wokwi-secrets.h <<'EOF'
+          #define GROUP_ID "groupe01"
+          #define DEVICE_ID "esp32-ci-legacy"
+          #define WIFI_SSID "ci-only"
+          #define WIFI_PASS "ci-only"
+          #define WIFI_CHANNEL 1
+          #define MQTT_HOST "legacy-example.invalid"
+          #define MQTT_PORT 8883
+          #define MQTT_USER "ci-legacy"
+          #define MQTT_PASS "ci-only"
+          #define CA_CERT ""
+          #define HAVEN_GROUP_ID "haven01"
+          #define HAVEN_DEVICE_ID "esp32-ci-haven"
+          #define HAVEN_MQTT_HOST "haven-example.invalid"
+          #define HAVEN_MQTT_PORT 1883
+          #define HAVEN_MQTT_USER "ci-haven"
+          #define HAVEN_MQTT_PASSWORD "ci-only"
+          EOF
+          rm -rf /tmp/shared-wokwi-sketch
+          mkdir -p /tmp/shared-wokwi-sketch/sketch
+          cp shared-wokwi/sketch.ino /tmp/shared-wokwi-sketch/sketch/sketch.ino
+          cp /tmp/shared-wokwi-secrets.h /tmp/shared-wokwi-sketch/sketch/secrets.h
+          arduino-cli compile --fqbn esp32:esp32:esp32 --warnings all \
+            --output-dir shared-wokwi/build /tmp/shared-wokwi-sketch/sketch
+          test -f shared-wokwi/build/sketch.ino.bin
+          test -f shared-wokwi/build/sketch.ino.elf
 
   compile-esp32-cam:
     runs-on: ubuntu-latest

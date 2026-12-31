@@ -1,8 +1,9 @@
 # Projet 01 — Smart Home (IoT + Machine Learning)
 | Dossier | Contenu |
 |---|---|
-| firmware/ | projet Wokwi ESP32 historique (sketch.ino, diagram.json, libraries.txt, secrets.h à compléter) |
-| haven/ | seconde maison : catalogue, backend, MQTT, firmware et diagramme Wokwi séparés |
+| shared-wokwi/ | **projet Wokwi unique** : un ESP32 partagé pour Haven et legacy |
+| firmware/ | sources legacy du firmware et du diagramme, conservées pour l’audit |
+| haven/ | catalogue, backend et sources Haven ; le projet Wokwi actif est dans `shared-wokwi/` |
 | backend/ | API FastAPI historique, ingestion MQTT, dashboard |
 | frontend/ | Haven React 19/TypeScript + tableau de bord legacy React, plan SVG et scènes 3D |
 | mobile_app/ | application Flutter Android, alternative mobile native |
@@ -14,7 +15,7 @@
 | deploy/ | Docker + Nginx (non testé) |
 | docs/ | rapport PDF, guide, API/MQTT, schémas, script et capture vidéo |
 
-Commencer par `docs/GUIDE.md`. Pour lancer séparément les deux backends et ouvrir leurs deux diagrammes Wokwi, suivre [docs/TWO_HOMES.md](docs/TWO_HOMES.md). La [présentation](docs/PRESENTATION.md) et le [rapport détaillé des modules](docs/Rapport_Smart_Home_Modules.md) réunissent les choix techniques, les tests et les limites.
+Commencer par `docs/GUIDE.md`. Pour lancer séparément les deux backends et utiliser **le seul projet Wokwi partagé**, suivre [docs/TWO_HOMES.md](docs/TWO_HOMES.md) et [shared-wokwi/README.md](shared-wokwi/README.md). La [présentation](docs/PRESENTATION.md) et le [rapport détaillé des modules](docs/Rapport_Smart_Home_Modules.md) réunissent les choix techniques, les tests et les limites.
 
 ## Vue Haven (par défaut)
 
@@ -24,7 +25,7 @@ La nouvelle vue Haven utilise **React 19, TypeScript strict, Tailwind CSS v4, Re
 
 Le bouton **Smart Home API** dans l’en-tête Haven ouvre sa propre page de connexion `?view=haven-login`, adossée au backend Haven avec un compte admin et un jeton Bearer. L’ancienne application reste accessible séparément avec `?view=legacy`, avec son login et son stockage de session historiques. Le bouton **Ouvrir la vue Haven** dans cette application permet de revenir à Haven. Les fichiers de l’ancienne application et son backend sont conservés ; aucun backend historique n’a été réécrit. Haven propose aussi un widget **AI agent** flottant, en démo locale ou avec sa session API, dans la palette vert/crème de Haven. Le dashboard legacy `?view=legacy` a son propre launcher flottant dans la palette violet/ambre du legacy, adossé à `/api/assistant/chat` et à `smart-home-session`; les deux contextes restent séparés.
 
-Haven dispose maintenant d’une pile indépendante dans [`haven/`](haven/README.md) : backend sur le port 8001, configuration MQTT `haven/haven01`, firmware et diagramme Wokwi dans `haven/wokwi/`, et documentation de lancement. Les 13 équipements Haven sont reliés à son ESP32, tandis que les 24 fils de capteurs et le diagramme de l’ancien Smart Home restent séparés. Le bouton **map pin** de la scène Haven permet de masquer ou réafficher toutes ses icônes.
+Haven dispose d’une pile logique indépendante dans [`haven/`](haven/README.md) : backend sur le port 8001 et configuration MQTT `haven/haven01`. Son firmware et le legacy sont intégrés au **projet Wokwi unique** [`shared-wokwi/`](shared-wokwi/README.md), avec un ESP32 et les capteurs physiques partagés ; les sources Haven restent dans `haven/wokwi/` pour la génération et l’audit. Les topics, API et sessions ne sont pas mélangés. Le bouton **map pin** de la scène Haven permet de masquer ou réafficher toutes ses icônes.
 
 ## Application Smart Home/API
 
@@ -57,4 +58,4 @@ Le tableau de bord Smart Home/API legacy conserve ses fichiers PWA ; la nouvelle
 
 La prédiction permet de comparer quatre modèles (régression logistique, Random Forest, Extra Trees et Gradient Boosting) avec précision, rappel, exactitude et F1 calculés sur un jeu de test synthétique réservé lorsque ces métriques sont renvoyées par l'API. La démo Flutter ne fabrique pas ces scores. Ces scores ne garantissent pas la précision dans une vraie maison.
 
-**Validation restante** : compiler et tester les firmwares historique et Haven dans Wokwi (non compilés dans le sandbox ; les références du diagramme Haven sont validées statiquement), compiler et tester l’application Flutter avec le SDK Dart/Flutter (indisponible dans le sandbox), valider la pile PostgreSQL/Mosquitto sur une machine disposant de ces services, configurer HiveMQ sur le serveur et enregistrer une vidéo à jour.
+**Validation restante** : compiler et tester le firmware partagé dans Wokwi (non compilé dans le sandbox ; les références du diagramme partagé sont validées statiquement), compiler et tester l’application Flutter avec le SDK Dart/Flutter (indisponible dans le sandbox), valider la pile PostgreSQL/Mosquitto sur une machine disposant de ces services, configurer HiveMQ sur le serveur et enregistrer une vidéo à jour.

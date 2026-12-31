@@ -1,11 +1,13 @@
 # Deux maisons, deux configurations
 
-Ce guide donne les commandes exactes pour les deux piles. Il ne modifie pas les fichiers historiques `backend/`, `broker/`, `firmware/` ou `simulator/`.
+Ce guide donne les commandes exactes pour les deux piles logiques. Elles restent séparées dans les API, les sessions, les topics et les configurations MQTT, mais utilisent **un seul projet Wokwi et un seul ESP32** dans `shared-wokwi/`. Les fichiers historiques `backend/`, `broker/`, `firmware/` et `simulator/` ne sont pas réécrits.
 
-| Maison | Backend | MQTT | Firmware et diagramme Wokwi |
+| Maison | Backend | MQTT | Firmware et diagramme Wokwi actifs |
 |---|---|---|---|
-| Smart Home historique | `backend/app.py`, HTTPS port 8443 | `iot/<groupe>` | `firmware/sketch.ino`, `firmware/diagram.json` |
-| Haven | `haven/backend/app.py`, HTTP port 8001 | `haven/haven01` | `haven/wokwi/sketch.ino`, `haven/wokwi/diagram.json` |
+| Smart Home historique | `backend/app.py`, HTTPS port 8443 | `iot/<groupe>` | `shared-wokwi/sketch.ino`, `shared-wokwi/diagram.json` |
+| Haven | `haven/backend/app.py`, HTTP port 8001 | `haven/haven01` | `shared-wokwi/sketch.ino`, `shared-wokwi/diagram.json` |
+
+Les sketches et diagrammes `firmware/` et `haven/wokwi/` sont les sources de référence utilisées par le générateur du projet partagé ; ne pas les ouvrir comme deux projets actifs.
 
 ## 1. Frontend commun
 
@@ -81,21 +83,14 @@ python3 -m uvicorn backend.app:app --host 0.0.0.0 --port 8443 \
 
 Le frontend historique utilise le proxy `/api` vers `VITE_API_PROXY_TARGET` (par exemple `https://localhost:8443`) ou `VITE_API_BASE_URL` en production.
 
-### Diagramme Wokwi historique
+### Projet Wokwi partagé
 
-Le projet à ouvrir est **uniquement** :
+Le seul projet à ouvrir est [`shared-wokwi/](../shared-wokwi/README.md)` :
 
-- `firmware/diagram.json` pour l’éditeur Wokwi en ligne ;
-- `firmware/wokwi.toml` avec `firmware/build/sketch.ino.bin` et `firmware/build/sketch.ino.elf` pour Wokwi CLI.
+- `shared-wokwi/diagram.json` pour l’éditeur Wokwi en ligne ;
+- `shared-wokwi/wokwi.toml` avec `shared-wokwi/build/sketch.ino.bin` et `shared-wokwi/build/sketch.ino.elf` pour Wokwi CLI/VS Code.
 
-Compilation de référence :
-
-```bash
-arduino-cli compile --fqbn esp32:esp32:esp32 \
-  --output-dir firmware/build firmware/sketch.ino
-```
-
-Installer les bibliothèques de `firmware/libraries.txt` et renseigner le `firmware/secrets.h` local à partir du modèle existant. Ne pas remplacer ce projet par `haven/wokwi/diagram.json`.
+Le firmware commun conserve les topics `iot/groupe01/...` pour le legacy et `haven/haven01/...` pour Haven, avec deux clients MQTT et deux configurations distinctes. Les sources legacy restent dans `firmware/` ; ne pas les utiliser comme un second projet actif. Voir le guide du projet partagé pour le chip MCP23017, les secrets et la compilation Arduino.
 
 ## 3. Haven
 
@@ -137,24 +132,16 @@ mosquitto -c haven/broker/mosquitto.conf
 
 Le backend MQTT se configure avec `HAVEN_MQTT_ENABLED=true`, `HAVEN_MQTT_HOST`, `HAVEN_MQTT_PORT`, `HAVEN_MQTT_USERNAME=haven-backend` et `HAVEN_MQTT_PASSWORD`. Le firmware utilise `haven-esp32`. Les topics sont `haven/haven01/commands`, `telemetry`, `status` et `ack`; les topics `iot/...` de l’ancienne maison ne sont pas utilisés. `HAVEN_MQTT_TLS` concerne le backend ; le sketch Haven est en MQTT non TLS (`WiFiClient`), donc utiliser une passerelle TLS ou adapter le firmware pour un broker TLS direct. Voir [haven/README.md](../haven/README.md) pour les ACL et les limites.
 
-### Diagramme et firmware Haven
+### Diagramme et firmware Haven dans le projet partagé
 
-Le catalogue `haven/config/catalog.json` est la source partagée. Le régénérer et compiler depuis la racine :
+Le catalogue `haven/config/catalog.json` reste la source logique des 13 équipements et des 8 capteurs. Après une modification du catalogue, régénérer d’abord la source Haven puis le diagramme actif :
 
 ```bash
 python haven/scripts/generate_diagram.py
-cp haven/wokwi/secrets.h.example haven/wokwi/secrets.h
-# Renseigner les identifiants dans haven/wokwi/secrets.h (fichier ignoré par Git).
-arduino-cli compile --fqbn esp32:esp32:esp32 \
-  --output-dir haven/wokwi/build haven/wokwi/sketch.ino
+python shared-wokwi/generate_diagram.py
 ```
 
-Installer les bibliothèques de `haven/wokwi/libraries.txt`. Ouvrir **uniquement** :
-
-- `haven/wokwi/diagram.json` dans Wokwi en ligne ;
-- `haven/wokwi/wokwi.toml` avec `haven/wokwi/build/sketch.ino.bin` et `haven/wokwi/build/sketch.ino.elf` pour Wokwi CLI.
-
-Les 13 équipements, dont **Pool light**, ont chacun une sortie GPIO dans le firmware et un actionneur dans le diagramme. Sur la carte Wokwi ESP32 DevKit v1, le jardin utilise `RX2` pour GPIO16 et la piscine utilise `TX2` pour GPIO17 ; le catalogue conserve les noms logiques `D16`/`D17` et le générateur fait la correspondance. Les relais Haven utilisent `npn` avec la charge sur `NO`, selon le comportement actif-au-niveau-haut du simulateur Wokwi, pour que le `HIGH` du firmware représente `on`.
+Le projet actif est uniquement [`shared-wokwi/](../shared-wokwi/README.md)`. Son firmware utilise un expanseur Haven à l’adresse `0x21` pour les onze sorties numériques ; les stores et le portail utilisent GPIO16/`RX2` et GPIO25/`D25`. Les sources `haven/wokwi/` ne doivent pas être ouvertes comme un second projet. Les relais Haven restent en logique active-haut (`npn`) avec la charge sur `NO`.
 
 ## 4. Contrôles avant utilisation matérielle
 
@@ -162,8 +149,11 @@ Les 13 équipements, dont **Pool light**, ont chacun une sortie GPIO dans le fir
 # Environnement de test Haven reproductible :
 python -m pip install -r haven/backend/requirements-dev.txt
 
-# Contrats Haven (catalogue, diagramme, firmware et API démo) :
+# Contrats Haven (catalogue, sources, firmware et API démo) :
 PYTHONPATH=. python -m pytest tests/test_haven_project.py -q
+
+# Projet Wokwi unique (un ESP32, expanders et namespaces MQTT) :
+PYTHONPATH=. python -m pytest tests/test_shared_wokwi.py -q
 
 # Frontend :
 cd frontend
@@ -172,4 +162,4 @@ npm test
 npm run build
 ```
 
-Ces contrôles valident la cohérence des fichiers et la démo. La compilation Arduino CLI, une session Wokwi réelle et le contrôle d’un ESP32 avec un broker restent à effectuer sur une machine disposant de ces outils ; aucun résultat matériel n’est présumé.
+Ces contrôles valident la cohérence des fichiers et la démo. La compilation Arduino CLI du firmware partagé, une session Wokwi réelle et le contrôle de l’ESP32 avec les deux brokers restent à effectuer sur une machine disposant de ces outils ; aucun résultat matériel n’est présumé.
