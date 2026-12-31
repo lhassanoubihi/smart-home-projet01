@@ -1,6 +1,6 @@
 # Haven — seconde maison intelligente
 
-Haven est une seconde maison connectée, distincte de l’ancien **Smart Home**. Les deux interfaces restent accessibles depuis le frontend, mais leurs backends, firmwares, topics MQTT, configurations Wokwi et documentations ne sont pas mélangés. Le guide de lancement comparatif est [`../docs/TWO_HOMES.md`](../docs/TWO_HOMES.md).
+Haven est une pile logique distincte de l’ancien **Smart Home**. Les deux interfaces restent accessibles depuis le frontend, mais leurs backends, topics MQTT, authentifications, sessions et configurations MQTT ne sont pas mélangés. Leur matériel Wokwi est en revanche partagé : le projet actif est [`../shared-wokwi/`](../shared-wokwi/README.md), avec un seul ESP32. Le guide de lancement comparatif est [`../docs/TWO_HOMES.md`](../docs/TWO_HOMES.md).
 
 > Les ajouts Haven ne réécrivent pas les fichiers historiques `backend/`, `firmware/`, `broker/`, `simulator/` ou l’application legacy `frontend/src/main.jsx`. Les modifications déjà présentes dans la branche sont conservées.
 
@@ -10,8 +10,8 @@ Haven est une seconde maison connectée, distincte de l’ancien **Smart Home**.
 |---|---|---|
 | Interface | application legacy avec `?view=legacy` et son login historique | vue Haven par défaut + login Haven `?view=haven-login` (`frontend/src/main.tsx`) |
 | Backend | `backend/app.py`, configuration et base PostgreSQL historiques | `haven/backend/app.py`, API autonome en mémoire pour la démo |
-| Firmware | `firmware/sketch.ino` | `haven/wokwi/sketch.ino` |
-| Diagramme Wokwi | `firmware/diagram.json` | `haven/wokwi/diagram.json` |
+| Firmware actif | `shared-wokwi/sketch.ino` (source legacy dans `firmware/`) | `shared-wokwi/sketch.ino` (source Haven dans `haven/wokwi/`) |
+| Diagramme Wokwi actif | `shared-wokwi/diagram.json` | `shared-wokwi/diagram.json` |
 | Broker | configuration existante `broker/` | configuration séparée `haven/broker/` |
 | Topics MQTT | `iot/groupe01/...` | `haven/haven01/...` |
 | API locale | HTTPS sur le port 8443 avec `scripts/run_local.sh` | HTTP sur le port 8001 |
@@ -147,48 +147,42 @@ Pour deux maisons sur un seul broker, conserver les topics `iot/groupe01/...` de
 
 > Le listener `1883` fourni est destiné au développement local. En production, utiliser TLS, des certificats valides, des secrets hors Git et une exposition réseau maîtrisée. `HAVEN_MQTT_TLS` concerne le **backend Python** ; le sketch fourni utilise `WiFiClient` en MQTT non TLS. Pour un broker TLS, placer une passerelle TLS devant le firmware ou adapter celui-ci avec `WiFiClientSecure` et son certificat CA.
 
-## 5. Firmware et diagramme Wokwi Haven
+## 5. Firmware et diagramme Wokwi dans le projet partagé
 
-Le projet complet est dans [`haven/wokwi/`](wokwi/README.md). Le diagramme est généré depuis [`config/catalog.json`](config/catalog.json), le même catalogue que le backend et le frontend.
+Le projet actif est [`../shared-wokwi/`](../shared-wokwi/README.md). Le catalogue [`config/catalog.json`](config/catalog.json) reste la source logique des équipements et capteurs ; les fichiers `haven/wokwi/` sont des sources de référence, pas un second projet à ouvrir.
+
+Après une modification du catalogue :
 
 ```bash
-# Après toute modification du catalogue :
 python haven/scripts/generate_diagram.py
-
-# Préparer les identifiants locaux (ne pas committer secrets.h) :
-cp haven/wokwi/secrets.h.example haven/wokwi/secrets.h
-# Éditer haven/wokwi/secrets.h avec WiFi, broker et groupe Haven.
-
-# Compiler avec Arduino CLI :
-arduino-cli compile --fqbn esp32:esp32:esp32 \
-  --output-dir haven/wokwi/build haven/wokwi/sketch.ino
+python shared-wokwi/generate_diagram.py
 ```
 
-Installer les bibliothèques indiquées dans `haven/wokwi/libraries.txt`. Pour Wokwi en ligne, importer `haven/wokwi/diagram.json` et ajouter le sketch et les bibliothèques. Pour Wokwi CLI, utiliser `haven/wokwi/wokwi.toml` avec les fichiers `build/sketch.ino.bin` et `build/sketch.ino.elf`.
+Pour compiler et lancer la simulation unique, copier `shared-wokwi/secrets.h.example` vers `shared-wokwi/secrets.h`, renseigner les deux configurations MQTT séparément, puis suivre les commandes Arduino CLI et VS Code du [guide du projet partagé](../shared-wokwi/README.md). Ne pas utiliser `haven/wokwi/secrets.h` comme configuration du firmware partagé.
 
-Un broker accessible depuis le PC n’est pas automatiquement joignable depuis Wokwi. Pour tester le MQTT dans Wokwi, utiliser un broker accessible par Internet ou une passerelle, avec TLS si nécessaire, comme expliqué dans le guide historique. Le diagramme et le backend HTTP peuvent être testés séparément.
+Un broker accessible depuis le PC n’est pas automatiquement joignable depuis Wokwi. Pour tester le MQTT dans Wokwi, utiliser un broker accessible par Internet ou une passerelle, avec TLS si nécessaire. La compatibilité du broker privé avec `wokwi-cli` reste à valider ; le backend HTTP et les tests statiques peuvent être exécutés séparément.
 
 ## 6. Les 13 équipements commandés par l’ESP32 Haven
 
-| ID Haven | Équipement | Actionneur MQTT | GPIO | Sortie Wokwi | Valeurs |
-|---|---|---|---|---|---|
-| `living` | Floor lamp | `light_living` | D2 | LED + résistance | `on`, `off` |
-| `climate` | Climate | `climate` | D18 | relais | `on`, `off` |
-| `ventilation` | Ventilation | `ventilation` | D19 | relais | `on`, `off` |
-| `kitchen` | Island pendants | `light_kitchen` | D5 | LED + résistance | `on`, `off` |
-| `speaker` | Kitchen speaker | `speaker` | D21 | relais | `on`, `off` |
-| `dining` | Dining globe | `light_dining` | D13 | LED + résistance | `on`, `off` |
-| `bedroom` | Bedside lamps | `light_bedroom` | D14 | LED + résistance | `on`, `off` |
-| `shades` | Bedroom shade | `shades` | D22 | servomoteur | `open`, `closed` |
-| `garden` | Garden lights | `light_garden` | D16 | LED + résistance | `on`, `off` |
-| `pool` | **Pool light** | `light_pool` | D17 | LED + résistance | `on`, `off` |
-| `irrigation` | Lawn irrigation | `irrigation` | D15 | relais | `on`, `off` |
-| `gate` | Front gate | `gate` | D23 | servomoteur | `locked`, `unlocked` |
-| `camera` | Garden camera | `camera` | D25 | relais d’alimentation | `on`, `off` |
+| ID Haven | Équipement | Actionneur MQTT | Sortie dans le projet partagé | Valeurs |
+|---|---|---|---|---|
+| `living` | Floor lamp | `light_living` | expanseur `0x21`, GPA0 | `on`, `off` |
+| `climate` | Climate | `climate` | expanseur `0x21`, GPA1 | `on`, `off` |
+| `ventilation` | Ventilation | `ventilation` | expanseur `0x21`, GPA2 | `on`, `off` |
+| `kitchen` | Island pendants | `light_kitchen` | expanseur `0x21`, GPA3 | `on`, `off` |
+| `speaker` | Kitchen speaker | `speaker` | expanseur `0x21`, GPA4 | `on`, `off` |
+| `dining` | Dining globe | `light_dining` | expanseur `0x21`, GPA5 | `on`, `off` |
+| `bedroom` | Bedside lamps | `light_bedroom` | expanseur `0x21`, GPA6 | `on`, `off` |
+| `shades` | Bedroom shade | `shades` | GPIO16, endpoint Wokwi `RX2` | `open`, `closed` |
+| `garden` | Garden lights | `light_garden` | expanseur `0x21`, GPA7 | `on`, `off` |
+| `pool` | **Pool light** | `light_pool` | expanseur `0x21`, GPB0 | `on`, `off` |
+| `irrigation` | Lawn irrigation | `irrigation` | expanseur `0x21`, GPB1 | `on`, `off` |
+| `gate` | Front gate | `gate` | GPIO25, endpoint Wokwi `D25` | `locked`, `unlocked` |
+| `camera` | Garden camera | `camera` | expanseur `0x21`, GPB2 | `on`, `off` |
 
-Sur le composant Wokwi ESP32 DevKit v1, `D16` et `D17` sont exposés sous les noms `RX2` et `TX2`; le générateur utilise donc ces alias pour le jardin et la piscine, tandis que le firmware conserve les GPIO16/17. GPIO15 est un pin de boot sur certaines cartes ESP32 ; si la carte l’impose, choisir un autre GPIO libre dans le catalogue, le firmware et le diagramme. Les LED et relais du diagramme sont des charges basse tension de simulation, pas une installation secteur. Les relais Haven sont configurés en `npn` avec la charge sur `NO`, selon le comportement actif-au-niveau-haut du simulateur Wokwi, afin que le `HIGH` du firmware (`on`) ferme bien le contact.
+Les broches `D16`/`D17` du catalogue sont les noms logiques des sources Haven ; le projet partagé n’utilise plus ces sorties directement. Les relais sont configurés en `npn` avec la charge sur `NO`, pour que `HIGH` (`on`) ferme le contact. Le bus I²C utilise GPIO15/`D15` ; sur une carte physique, vérifier le strapping de cette broche avant une installation réelle. Les LED et relais du diagramme sont des charges basse tension de simulation, pas une installation secteur.
 
-La scène Haven affiche **24 fils de capteurs + 13 liens d’équipements logiques = 37 routes**. Le diagramme Wokwi contient ses propres 85 connexions physiques (alimentation, masse, signaux et charges). Le panneau Hardware liste chaque équipement, son actionneur et sa broche. Les 24 fils et le diagramme de l’ancien Smart Home restent séparés.
+La scène Haven affiche **24 fils de capteurs + 13 liens d’équipements logiques = 37 routes**. Le diagramme actif `shared-wokwi/diagram.json` contient 227 connexions physiques et partage les huit capteurs avec le legacy. Le panneau Hardware liste chaque équipement, son actionneur et sa broche logique ; l’adressage physique complet est dans [shared-wokwi/README.md](../shared-wokwi/README.md).
 
 ## 7. Les 8 capteurs Haven
 
@@ -229,11 +223,12 @@ L’ancien projet conserve sa procédure et ses fichiers :
 # voir docs/GUIDE.md
 sh scripts/run_local.sh
 
-# Diagramme historique :
-# firmware/diagram.json + firmware/sketch.ino + firmware/wokwi.toml
+# Sources legacy conservées pour l'audit :
+# firmware/diagram.json + firmware/sketch.ino
+# Le seul projet Wokwi actif est shared-wokwi/wokwi.toml + shared-wokwi/diagram.json.
 ```
 
-Ne pas remplacer `firmware/diagram.json` par le diagramme Haven et ne pas changer les topics `iot/groupe01` pour Haven.
+Ne pas remplacer les sources legacy par le diagramme Haven et ne pas changer les topics `iot/groupe01` pour Haven. Les deux namespaces restent séparés dans le firmware partagé.
 
 ## 10. Tests et limites
 
@@ -241,8 +236,11 @@ Ne pas remplacer `firmware/diagram.json` par le diagramme Haven et ne pas change
 # Environnement de test Haven reproductible :
 python -m pip install -r haven/backend/requirements-dev.txt
 
-# Tests du catalogue, du backend Haven et du diagramme Haven :
+# Tests du catalogue, du backend Haven et des sources Haven :
 python -m pytest tests/test_haven_project.py -q
+
+# Tests du projet Wokwi unique :
+python -m pytest tests/test_shared_wokwi.py -q
 
 # Tests du frontend :
 cd frontend
@@ -251,4 +249,4 @@ npm test
 npm run build
 ```
 
-Les tests valident les contrats JSON, l’API en mode démo et la scène, pas une compilation Arduino ou une session Wokwi réelle. Compiler le firmware et tester le broker/ESP32 sur une machine disposant de ces outils reste nécessaire avant une utilisation physique.
+Les tests valident les contrats JSON, l’API en mode démo, la scène et le projet partagé, pas une compilation Arduino ou une session Wokwi réelle. Compiler le firmware partagé et tester les deux brokers avec l’ESP32 sur une machine disposant de ces outils reste nécessaire avant une utilisation physique.

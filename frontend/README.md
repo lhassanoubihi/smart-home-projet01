@@ -23,7 +23,7 @@ If the page reports `ERR_CONNECTION_REFUSED`, Vite is not running. Re-run `npm r
 
 ## Haven standalone house
 
-The separate Haven backend, MQTT configuration, ESP32 firmware, Wokwi diagram and launch documentation are in `../haven/README.md` and `../haven/wokwi/README.md`. Haven uses the `haven/haven01` topic namespace; the historical Smart Home keeps `iot/groupe01`. The Haven login uses the relative `/haven-api` proxy by default; set `VITE_HAVEN_API_BASE_URL` to a public HTTPS API origin in production. Haven’s demo account is `admin` / `haven1234`, configurable with `HAVEN_ADMIN_USERNAME` and `HAVEN_ADMIN_PASSWORD` on the backend. Haven sessions use `haven-session`, separately from the legacy `smart-home-session`.
+The separate Haven backend and MQTT configuration are documented in `../haven/README.md`. Haven and the historical Smart Home share the single active Wokwi project in `../shared-wokwi/README.md`, with one ESP32 and separate MQTT clients; the older `haven/wokwi/` files are source references only. Haven uses the `haven/haven01` topic namespace; the historical Smart Home keeps `iot/groupe01`. The Haven login uses the relative `/haven-api` proxy by default; set `VITE_HAVEN_API_BASE_URL` to a public HTTPS API origin in production. Haven’s demo account is `admin` / `haven1234`, configurable with `HAVEN_ADMIN_USERNAME` and `HAVEN_ADMIN_PASSWORD` on the backend. Haven sessions use `haven-session`, separately from the legacy `smart-home-session`.
 
 ## Features
 
@@ -43,7 +43,7 @@ The separate Haven backend, MQTT configuration, ESP32 firmware, Wokwi diagram an
 
 ## Demo versus connected data
 
-The Haven demo is a local visualization with a separate firmware/Wokwi project in `../haven/wokwi/`; it is not a machine-learning inference service. Its sensor values, commands, alerts and predictions are labelled as simulated. Its solar values are an explicitly marked estimate with documented assumptions (`../docs/SOLAR.md`), not meter readings. In connected mode, sensor values, events, predictions, command rights, and actuator state come from the API; the backend currently provides no real solar measurement, so the solar section remains unavailable unless a future API response includes a real `energy` object. The temperature widget remains read-only because no thermostat command is exposed by the current backend.
+The Haven demo is a local visualization backed by the shared firmware/Wokwi project in `../shared-wokwi/`; it is not a machine-learning inference service. Its sensor values, commands, alerts and predictions are labelled as simulated. Its solar values are an explicitly marked estimate with documented assumptions (`../docs/SOLAR.md`), not meter readings. In connected mode, sensor values, events, predictions, command rights, and actuator state come from the API; the backend currently provides no real solar measurement, so the solar section remains unavailable unless a future API response includes a real `energy` object. The temperature widget remains read-only because no thermostat command is exposed by the current backend.
 
 ## GitHub Pages
 

@@ -27,7 +27,7 @@ export interface HavenSensorLink {
   wires: { pin: string; color: string }[];
 }
 
-/** Shared Haven catalog used by the UI and mirrored by the standalone backend/Wokwi project. */
+/** Shared Haven catalog used by the UI and mirrored by the standalone backend and shared Wokwi project. */
 export const HAVEN_CATALOG = catalog;
 export const HAVEN_DEVICE_LINKS = catalog.devices as HavenDeviceLink[];
 export const HAVEN_SENSOR_LINKS = catalog.sensors as HavenSensorLink[];

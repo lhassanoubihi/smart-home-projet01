@@ -1,0 +1,2250 @@
+{
+  "version": 1,
+  "author": "Shared Smart Home - one ESP32",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "left": 0,
+      "top": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht",
+      "left": -190,
+      "top": -290,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-photoresistor-sensor",
+      "id": "ldr",
+      "left": -330,
+      "top": -150,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-gas-sensor",
+      "id": "mq2",
+      "left": -330,
+      "top": -20,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pir-motion-sensor",
+      "id": "pir",
+      "left": -310,
+      "top": 110,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "sr04",
+      "left": -300,
+      "top": 260,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "contact",
+      "left": -80,
+      "top": 260,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn",
+      "left": 40,
+      "top": 260,
+      "attrs": {
+        "color": "blue",
+        "label": "AUTO/MANU"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led",
+      "left": 220,
+      "top": -170,
+      "attrs": {
+        "color": "white",
+        "label": "Lumiere"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "left": 210,
+      "top": -90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "fan",
+      "left": 300,
+      "top": -170,
+      "attrs": {
+        "color": "blue",
+        "label": "Ventilateur"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "left": 300,
+      "top": -90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "servo",
+      "left": 250,
+      "top": -30,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz",
+      "left": 260,
+      "top": 80,
+      "attrs": {}
+    },
+    {
+      "type": "board-mfrc522",
+      "id": "rfid",
+      "left": 240,
+      "top": 190,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "soil",
+      "left": -520,
+      "top": -290,
+      "attrs": {
+        "value": "500"
+      }
+    },
+    {
+      "type": "wokwi-gas-sensor",
+      "id": "pm25",
+      "left": -520,
+      "top": -140,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "pump_relay",
+      "left": 430,
+      "top": 80,
+      "attrs": {}
+    },
+    {
+      "type": "chip-mcp23017",
+      "id": "room_relay_expander",
+      "left": 600,
+      "top": -360,
+      "attrs": {
+        "label": "MCP23017 - 9 zones"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "room_relay_cuisine",
+      "left": 560,
+      "top": 330,
+      "attrs": {
+        "transistor": "npn"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "room_resistor_cuisine",
+      "left": 660,
+      "top": 350,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "room_led_cuisine",
+      "left": 660,
+      "top": 260,
+      "attrs": {
+        "color": "white",
+        "label": "Cuisine"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "room_relay_salle_de_bain",
+      "left": 710,
+      "top": 330,
+      "attrs": {
+        "transistor": "npn"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "room_resistor_salle_de_bain",
+      "left": 810,
+      "top": 350,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "room_led_salle_de_bain",
+      "left": 810,
+      "top": 260,
+      "attrs": {
+        "color": "white",
+        "label": "Salle de bain"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "room_relay_entree",
+      "left": 860,
+      "top": 330,
+      "attrs": {
+        "transistor": "npn"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "room_resistor_entree",
+      "left": 960,
+      "top": 350,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "room_led_entree",
+      "left": 960,
+      "top": 260,
+      "attrs": {
+        "color": "white",
+        "label": "Entree"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "room_relay_chambre",
+      "left": 560,
+      "top": 500,
+      "attrs": {
+        "transistor": "npn"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "room_resistor_chambre",
+      "left": 660,
+      "top": 520,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "room_led_chambre",
+      "left": 660,
+      "top": 430,
+      "attrs": {
+        "color": "white",
+        "label": "Chambre"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "room_relay_bureau",
+      "left": 710,
+      "top": 500,
+      "attrs": {
+        "transistor": "npn"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "room_resistor_bureau",
+      "left": 810,
+      "top": 520,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "room_led_bureau",
+      "left": 810,
+      "top": 430,
+      "attrs": {
+        "color": "white",
+        "label": "Bureau"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "room_relay_gite",
+      "left": 860,
+      "top": 500,
+      "attrs": {
+        "transistor": "npn"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "room_resistor_gite",
+      "left": 960,
+      "top": 520,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "room_led_gite",
+      "left": 960,
+      "top": 430,
+      "attrs": {
+        "color": "white",
+        "label": "Gite"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "room_relay_garage",
+      "left": 560,
+      "top": 670,
+      "attrs": {
+        "transistor": "npn"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "room_resistor_garage",
+      "left": 660,
+      "top": 690,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "room_led_garage",
+      "left": 660,
+      "top": 600,
+      "attrs": {
+        "color": "white",
+        "label": "Garage"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "room_relay_jardin",
+      "left": 710,
+      "top": 670,
+      "attrs": {
+        "transistor": "npn"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "room_resistor_jardin",
+      "left": 810,
+      "top": 690,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "room_led_jardin",
+      "left": 810,
+      "top": 600,
+      "attrs": {
+        "color": "white",
+        "label": "Jardin"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "room_relay_piscine",
+      "left": 860,
+      "top": 670,
+      "attrs": {
+        "transistor": "npn"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "room_resistor_piscine",
+      "left": 960,
+      "top": 690,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "room_led_piscine",
+      "left": 960,
+      "top": 600,
+      "attrs": {
+        "color": "white",
+        "label": "Piscine"
+      }
+    },
+    {
+      "type": "chip-mcp23017",
+      "id": "command_input_expander",
+      "left": 1500,
+      "top": -360,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "cmd_light_salon",
+      "left": 1150,
+      "top": -100,
+      "attrs": {
+        "color": "yellow",
+        "label": "Salon",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "cmd_light_cuisine",
+      "left": 1320,
+      "top": -100,
+      "attrs": {
+        "color": "yellow",
+        "label": "Cuisine",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "cmd_light_salle_de_bain",
+      "left": 1150,
+      "top": 20,
+      "attrs": {
+        "color": "yellow",
+        "label": "S. de bain",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "cmd_light_entree",
+      "left": 1320,
+      "top": 20,
+      "attrs": {
+        "color": "yellow",
+        "label": "Entree",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "cmd_light_chambre",
+      "left": 1150,
+      "top": 140,
+      "attrs": {
+        "color": "yellow",
+        "label": "Chambre",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "cmd_light_bureau",
+      "left": 1320,
+      "top": 140,
+      "attrs": {
+        "color": "yellow",
+        "label": "Bureau",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "cmd_light_gite",
+      "left": 1150,
+      "top": 260,
+      "attrs": {
+        "color": "yellow",
+        "label": "Gite",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "cmd_light_garage",
+      "left": 1320,
+      "top": 260,
+      "attrs": {
+        "color": "yellow",
+        "label": "Garage",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "cmd_light_jardin",
+      "left": 1150,
+      "top": 380,
+      "attrs": {
+        "color": "yellow",
+        "label": "Jardin",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "cmd_light_piscine",
+      "left": 1320,
+      "top": 380,
+      "attrs": {
+        "color": "yellow",
+        "label": "Piscine",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "cmd_fan",
+      "left": 1150,
+      "top": 500,
+      "attrs": {
+        "color": "blue",
+        "label": "Ventilateur",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "cmd_door",
+      "left": 1320,
+      "top": 500,
+      "attrs": {
+        "color": "red",
+        "label": "Porte",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "cmd_buzzer",
+      "left": 1150,
+      "top": 620,
+      "attrs": {
+        "color": "red",
+        "label": "Buzzer",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "cmd_pump",
+      "left": 1320,
+      "top": 620,
+      "attrs": {
+        "color": "green",
+        "label": "Pompe",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "chip-mcp23017",
+      "id": "haven_relay_expander",
+      "left": 1500,
+      "top": -700,
+      "attrs": {
+        "label": "MCP23017 - Haven"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_living_resistor",
+      "left": 2160,
+      "top": -520,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_living_led",
+      "left": 2280,
+      "top": -440,
+      "attrs": {
+        "color": "white",
+        "label": "Floor lamp"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "device_climate_relay",
+      "left": 2410,
+      "top": -520,
+      "attrs": {
+        "transistor": "npn",
+        "label": "Climate"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_climate_resistor",
+      "left": 2530,
+      "top": -440,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_climate_led",
+      "left": 2530,
+      "top": -360,
+      "attrs": {
+        "color": "blue",
+        "label": "Climate"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "device_ventilation_relay",
+      "left": 2160,
+      "top": -340,
+      "attrs": {
+        "transistor": "npn",
+        "label": "Ventilation"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_ventilation_resistor",
+      "left": 2280,
+      "top": -260,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_ventilation_led",
+      "left": 2280,
+      "top": -180,
+      "attrs": {
+        "color": "blue",
+        "label": "Ventilation"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_kitchen_resistor",
+      "left": 2410,
+      "top": -340,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_kitchen_led",
+      "left": 2530,
+      "top": -260,
+      "attrs": {
+        "color": "white",
+        "label": "Island pendants"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "device_speaker_relay",
+      "left": 2160,
+      "top": -160,
+      "attrs": {
+        "transistor": "npn",
+        "label": "Kitchen speaker"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_speaker_resistor",
+      "left": 2280,
+      "top": -80,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_speaker_led",
+      "left": 2280,
+      "top": 0,
+      "attrs": {
+        "color": "blue",
+        "label": "Kitchen speaker"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_dining_resistor",
+      "left": 2410,
+      "top": -160,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_dining_led",
+      "left": 2530,
+      "top": -80,
+      "attrs": {
+        "color": "white",
+        "label": "Dining globe"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_bedroom_resistor",
+      "left": 2160,
+      "top": 20,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_bedroom_led",
+      "left": 2280,
+      "top": 100,
+      "attrs": {
+        "color": "white",
+        "label": "Bedside lamps"
+      }
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "device_shades_servo",
+      "left": 2410,
+      "top": 20,
+      "attrs": {
+        "label": "Bedroom shade"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_garden_resistor",
+      "left": 2160,
+      "top": 200,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_garden_led",
+      "left": 2280,
+      "top": 280,
+      "attrs": {
+        "color": "white",
+        "label": "Garden lights"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_pool_resistor",
+      "left": 2410,
+      "top": 200,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_pool_led",
+      "left": 2530,
+      "top": 280,
+      "attrs": {
+        "color": "blue",
+        "label": "Pool light"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "device_irrigation_relay",
+      "left": 2160,
+      "top": 380,
+      "attrs": {
+        "transistor": "npn",
+        "label": "Lawn irrigation"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_irrigation_resistor",
+      "left": 2280,
+      "top": 460,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_irrigation_led",
+      "left": 2280,
+      "top": 540,
+      "attrs": {
+        "color": "blue",
+        "label": "Lawn irrigation"
+      }
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "device_gate_servo",
+      "left": 2410,
+      "top": 380,
+      "attrs": {
+        "label": "Front gate"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "device_camera_relay",
+      "left": 2160,
+      "top": 560,
+      "attrs": {
+        "transistor": "npn",
+        "label": "Garden camera"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "device_camera_resistor",
+      "left": 2280,
+      "top": 640,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "device_camera_led",
+      "left": 2280,
+      "top": 720,
+      "attrs": {
+        "color": "blue",
+        "label": "Garden camera"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "i2c_sda_pullup",
+      "left": 1050,
+      "top": 520,
+      "attrs": {
+        "value": "4700"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "i2c_scl_pullup",
+      "left": 1200,
+      "top": 520,
+      "attrs": {
+        "value": "4700"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:TX0",
+      "$serialMonitor:RX",
+      "green",
+      []
+    ],
+    [
+      "esp:RX0",
+      "$serialMonitor:TX",
+      "green",
+      []
+    ],
+    [
+      "dht:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "dht:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "dht:SDA",
+      "esp:D4",
+      "green",
+      []
+    ],
+    [
+      "ldr:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "ldr:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "ldr:AO",
+      "esp:D34",
+      "green",
+      []
+    ],
+    [
+      "mq2:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "mq2:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "mq2:AOUT",
+      "esp:D35",
+      "green",
+      []
+    ],
+    [
+      "pir:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "pir:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pir:OUT",
+      "esp:D27",
+      "green",
+      []
+    ],
+    [
+      "sr04:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "sr04:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "sr04:TRIG",
+      "esp:D26",
+      "green",
+      []
+    ],
+    [
+      "sr04:ECHO",
+      "esp:D33",
+      "green",
+      []
+    ],
+    [
+      "contact:2",
+      "esp:D32",
+      "green",
+      []
+    ],
+    [
+      "contact:1",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "btn:1.l",
+      "esp:D21",
+      "green",
+      []
+    ],
+    [
+      "btn:2.l",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:D2",
+      "r1:1",
+      "green",
+      []
+    ],
+    [
+      "r1:2",
+      "led:A",
+      "green",
+      []
+    ],
+    [
+      "led:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "room_relay_expander:GPB1",
+      "r2:1",
+      "green",
+      []
+    ],
+    [
+      "r2:2",
+      "fan:A",
+      "green",
+      []
+    ],
+    [
+      "fan:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "servo:PWM",
+      "esp:D13",
+      "green",
+      []
+    ],
+    [
+      "servo:V+",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "servo:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "bz:2",
+      "esp:D14",
+      "green",
+      []
+    ],
+    [
+      "bz:1",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "rfid:3.3V",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "rfid:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "rfid:SDA",
+      "esp:D5",
+      "green",
+      []
+    ],
+    [
+      "rfid:SCK",
+      "esp:D18",
+      "green",
+      []
+    ],
+    [
+      "rfid:MOSI",
+      "esp:D23",
+      "green",
+      []
+    ],
+    [
+      "rfid:MISO",
+      "esp:D19",
+      "green",
+      []
+    ],
+    [
+      "rfid:RST",
+      "esp:D22",
+      "green",
+      []
+    ],
+    [
+      "soil:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "soil:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "soil:SIG",
+      "esp:VP",
+      "green",
+      []
+    ],
+    [
+      "pm25:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "pm25:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pm25:AOUT",
+      "esp:VN",
+      "green",
+      []
+    ],
+    [
+      "pump_relay:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "pump_relay:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pump_relay:IN",
+      "room_relay_expander:GPB2",
+      "green",
+      []
+    ],
+    [
+      "esp:TX2",
+      "room_relay_expander:SDA",
+      "blue",
+      []
+    ],
+    [
+      "esp:D15",
+      "room_relay_expander:SCL",
+      "yellow",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_expander:VDD",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "room_relay_expander:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "room_relay_expander:A0",
+      "black",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "room_relay_expander:A1",
+      "black",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "room_relay_expander:A2",
+      "black",
+      []
+    ],
+    [
+      "room_relay_expander:GPA0",
+      "room_relay_cuisine:IN",
+      "green",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_cuisine:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "room_relay_cuisine:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_cuisine:COM",
+      "red",
+      []
+    ],
+    [
+      "room_relay_cuisine:NO",
+      "room_resistor_cuisine:2",
+      "orange",
+      []
+    ],
+    [
+      "room_resistor_cuisine:1",
+      "room_led_cuisine:A",
+      "orange",
+      []
+    ],
+    [
+      "room_led_cuisine:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "room_relay_expander:GPA1",
+      "room_relay_salle_de_bain:IN",
+      "green",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_salle_de_bain:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "room_relay_salle_de_bain:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_salle_de_bain:COM",
+      "red",
+      []
+    ],
+    [
+      "room_relay_salle_de_bain:NO",
+      "room_resistor_salle_de_bain:2",
+      "orange",
+      []
+    ],
+    [
+      "room_resistor_salle_de_bain:1",
+      "room_led_salle_de_bain:A",
+      "orange",
+      []
+    ],
+    [
+      "room_led_salle_de_bain:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "room_relay_expander:GPA2",
+      "room_relay_entree:IN",
+      "green",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_entree:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "room_relay_entree:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_entree:COM",
+      "red",
+      []
+    ],
+    [
+      "room_relay_entree:NO",
+      "room_resistor_entree:2",
+      "orange",
+      []
+    ],
+    [
+      "room_resistor_entree:1",
+      "room_led_entree:A",
+      "orange",
+      []
+    ],
+    [
+      "room_led_entree:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "room_relay_expander:GPA3",
+      "room_relay_chambre:IN",
+      "green",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_chambre:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "room_relay_chambre:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_chambre:COM",
+      "red",
+      []
+    ],
+    [
+      "room_relay_chambre:NO",
+      "room_resistor_chambre:2",
+      "orange",
+      []
+    ],
+    [
+      "room_resistor_chambre:1",
+      "room_led_chambre:A",
+      "orange",
+      []
+    ],
+    [
+      "room_led_chambre:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "room_relay_expander:GPA4",
+      "room_relay_bureau:IN",
+      "green",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_bureau:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "room_relay_bureau:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_bureau:COM",
+      "red",
+      []
+    ],
+    [
+      "room_relay_bureau:NO",
+      "room_resistor_bureau:2",
+      "orange",
+      []
+    ],
+    [
+      "room_resistor_bureau:1",
+      "room_led_bureau:A",
+      "orange",
+      []
+    ],
+    [
+      "room_led_bureau:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "room_relay_expander:GPA5",
+      "room_relay_gite:IN",
+      "green",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_gite:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "room_relay_gite:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_gite:COM",
+      "red",
+      []
+    ],
+    [
+      "room_relay_gite:NO",
+      "room_resistor_gite:2",
+      "orange",
+      []
+    ],
+    [
+      "room_resistor_gite:1",
+      "room_led_gite:A",
+      "orange",
+      []
+    ],
+    [
+      "room_led_gite:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "room_relay_expander:GPA6",
+      "room_relay_garage:IN",
+      "green",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_garage:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "room_relay_garage:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_garage:COM",
+      "red",
+      []
+    ],
+    [
+      "room_relay_garage:NO",
+      "room_resistor_garage:2",
+      "orange",
+      []
+    ],
+    [
+      "room_resistor_garage:1",
+      "room_led_garage:A",
+      "orange",
+      []
+    ],
+    [
+      "room_led_garage:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "room_relay_expander:GPA7",
+      "room_relay_jardin:IN",
+      "green",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_jardin:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "room_relay_jardin:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_jardin:COM",
+      "red",
+      []
+    ],
+    [
+      "room_relay_jardin:NO",
+      "room_resistor_jardin:2",
+      "orange",
+      []
+    ],
+    [
+      "room_resistor_jardin:1",
+      "room_led_jardin:A",
+      "orange",
+      []
+    ],
+    [
+      "room_led_jardin:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "room_relay_expander:GPB0",
+      "room_relay_piscine:IN",
+      "green",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_piscine:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "room_relay_piscine:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_piscine:COM",
+      "red",
+      []
+    ],
+    [
+      "room_relay_piscine:NO",
+      "room_resistor_piscine:2",
+      "orange",
+      []
+    ],
+    [
+      "room_resistor_piscine:1",
+      "room_led_piscine:A",
+      "orange",
+      []
+    ],
+    [
+      "room_led_piscine:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:TX2",
+      "command_input_expander:SDA",
+      "blue",
+      []
+    ],
+    [
+      "esp:D15",
+      "command_input_expander:SCL",
+      "yellow",
+      []
+    ],
+    [
+      "esp:3V3",
+      "command_input_expander:VDD",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "command_input_expander:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "command_input_expander:A0",
+      "red",
+      []
+    ],
+    [
+      "esp:3V3",
+      "command_input_expander:A1",
+      "black",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "command_input_expander:A2",
+      "black",
+      []
+    ],
+    [
+      "esp:3V3",
+      "command_input_expander:RESET",
+      "red",
+      []
+    ],
+    [
+      "command_input_expander:GPA0",
+      "cmd_light_salon:1.l",
+      "green",
+      []
+    ],
+    [
+      "cmd_light_salon:2.l",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "command_input_expander:GPA1",
+      "cmd_light_cuisine:1.l",
+      "green",
+      []
+    ],
+    [
+      "cmd_light_cuisine:2.l",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "command_input_expander:GPA2",
+      "cmd_light_salle_de_bain:1.l",
+      "green",
+      []
+    ],
+    [
+      "cmd_light_salle_de_bain:2.l",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "command_input_expander:GPA3",
+      "cmd_light_entree:1.l",
+      "green",
+      []
+    ],
+    [
+      "cmd_light_entree:2.l",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "command_input_expander:GPA4",
+      "cmd_light_chambre:1.l",
+      "green",
+      []
+    ],
+    [
+      "cmd_light_chambre:2.l",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "command_input_expander:GPA5",
+      "cmd_light_bureau:1.l",
+      "green",
+      []
+    ],
+    [
+      "cmd_light_bureau:2.l",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "command_input_expander:GPA6",
+      "cmd_light_gite:1.l",
+      "green",
+      []
+    ],
+    [
+      "cmd_light_gite:2.l",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "command_input_expander:GPB0",
+      "cmd_light_garage:1.l",
+      "green",
+      []
+    ],
+    [
+      "cmd_light_garage:2.l",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "command_input_expander:GPB1",
+      "cmd_light_jardin:1.l",
+      "green",
+      []
+    ],
+    [
+      "cmd_light_jardin:2.l",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "command_input_expander:GPB2",
+      "cmd_light_piscine:1.l",
+      "green",
+      []
+    ],
+    [
+      "cmd_light_piscine:2.l",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "command_input_expander:GPB3",
+      "cmd_fan:1.l",
+      "green",
+      []
+    ],
+    [
+      "cmd_fan:2.l",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "command_input_expander:GPB4",
+      "cmd_door:1.l",
+      "green",
+      []
+    ],
+    [
+      "cmd_door:2.l",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "command_input_expander:GPB5",
+      "cmd_buzzer:1.l",
+      "green",
+      []
+    ],
+    [
+      "cmd_buzzer:2.l",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "command_input_expander:GPB6",
+      "cmd_pump:1.l",
+      "green",
+      []
+    ],
+    [
+      "cmd_pump:2.l",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:3V3",
+      "room_relay_expander:RESET",
+      "red",
+      []
+    ],
+    [
+      "esp:TX2",
+      "haven_relay_expander:SDA",
+      "blue",
+      []
+    ],
+    [
+      "esp:D15",
+      "haven_relay_expander:SCL",
+      "yellow",
+      []
+    ],
+    [
+      "esp:3V3",
+      "haven_relay_expander:VDD",
+      "red",
+      []
+    ],
+    [
+      "esp:3V3",
+      "haven_relay_expander:RESET",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "haven_relay_expander:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:3V3",
+      "haven_relay_expander:A0",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "haven_relay_expander:A1",
+      "black",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "haven_relay_expander:A2",
+      "black",
+      []
+    ],
+    [
+      "haven_relay_expander:GPA0",
+      "device_living_resistor:1",
+      "green",
+      []
+    ],
+    [
+      "device_living_resistor:2",
+      "device_living_led:A",
+      "green",
+      []
+    ],
+    [
+      "device_living_led:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "haven_relay_expander:GPA1",
+      "device_climate_relay:IN",
+      "green",
+      []
+    ],
+    [
+      "device_climate_relay:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_climate_relay:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "device_climate_relay:COM",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_climate_relay:NO",
+      "device_climate_resistor:2",
+      "orange",
+      []
+    ],
+    [
+      "device_climate_resistor:1",
+      "device_climate_led:A",
+      "orange",
+      []
+    ],
+    [
+      "device_climate_led:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "haven_relay_expander:GPA2",
+      "device_ventilation_relay:IN",
+      "green",
+      []
+    ],
+    [
+      "device_ventilation_relay:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_ventilation_relay:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "device_ventilation_relay:COM",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_ventilation_relay:NO",
+      "device_ventilation_resistor:2",
+      "orange",
+      []
+    ],
+    [
+      "device_ventilation_resistor:1",
+      "device_ventilation_led:A",
+      "orange",
+      []
+    ],
+    [
+      "device_ventilation_led:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "haven_relay_expander:GPA3",
+      "device_kitchen_resistor:1",
+      "green",
+      []
+    ],
+    [
+      "device_kitchen_resistor:2",
+      "device_kitchen_led:A",
+      "green",
+      []
+    ],
+    [
+      "device_kitchen_led:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "haven_relay_expander:GPA4",
+      "device_speaker_relay:IN",
+      "green",
+      []
+    ],
+    [
+      "device_speaker_relay:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_speaker_relay:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "device_speaker_relay:COM",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_speaker_relay:NO",
+      "device_speaker_resistor:2",
+      "orange",
+      []
+    ],
+    [
+      "device_speaker_resistor:1",
+      "device_speaker_led:A",
+      "orange",
+      []
+    ],
+    [
+      "device_speaker_led:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "haven_relay_expander:GPA5",
+      "device_dining_resistor:1",
+      "green",
+      []
+    ],
+    [
+      "device_dining_resistor:2",
+      "device_dining_led:A",
+      "green",
+      []
+    ],
+    [
+      "device_dining_led:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "haven_relay_expander:GPA6",
+      "device_bedroom_resistor:1",
+      "green",
+      []
+    ],
+    [
+      "device_bedroom_resistor:2",
+      "device_bedroom_led:A",
+      "green",
+      []
+    ],
+    [
+      "device_bedroom_led:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "device_shades_servo:PWM",
+      "esp:RX2",
+      "green",
+      []
+    ],
+    [
+      "device_shades_servo:V+",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_shades_servo:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "haven_relay_expander:GPA7",
+      "device_garden_resistor:1",
+      "green",
+      []
+    ],
+    [
+      "device_garden_resistor:2",
+      "device_garden_led:A",
+      "green",
+      []
+    ],
+    [
+      "device_garden_led:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "haven_relay_expander:GPB0",
+      "device_pool_resistor:1",
+      "green",
+      []
+    ],
+    [
+      "device_pool_resistor:2",
+      "device_pool_led:A",
+      "green",
+      []
+    ],
+    [
+      "device_pool_led:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "haven_relay_expander:GPB1",
+      "device_irrigation_relay:IN",
+      "green",
+      []
+    ],
+    [
+      "device_irrigation_relay:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_irrigation_relay:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "device_irrigation_relay:COM",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_irrigation_relay:NO",
+      "device_irrigation_resistor:2",
+      "orange",
+      []
+    ],
+    [
+      "device_irrigation_resistor:1",
+      "device_irrigation_led:A",
+      "orange",
+      []
+    ],
+    [
+      "device_irrigation_led:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "device_gate_servo:PWM",
+      "esp:D25",
+      "green",
+      []
+    ],
+    [
+      "device_gate_servo:V+",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_gate_servo:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "haven_relay_expander:GPB2",
+      "device_camera_relay:IN",
+      "green",
+      []
+    ],
+    [
+      "device_camera_relay:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_camera_relay:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "device_camera_relay:COM",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "device_camera_relay:NO",
+      "device_camera_resistor:2",
+      "orange",
+      []
+    ],
+    [
+      "device_camera_resistor:1",
+      "device_camera_led:A",
+      "orange",
+      []
+    ],
+    [
+      "device_camera_led:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:TX2",
+      "i2c_sda_pullup:1",
+      "blue",
+      []
+    ],
+    [
+      "i2c_sda_pullup:2",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "esp:D15",
+      "i2c_scl_pullup:1",
+      "yellow",
+      []
+    ],
+    [
+      "i2c_scl_pullup:2",
+      "esp:3V3",
+      "red",
+      []
+    ]
+  ],
+  "dependencies": {
+    "chip-mcp23017": "github:mohankumargupta/wokwi-mcp23017@v0.0.1"
+  }
+}

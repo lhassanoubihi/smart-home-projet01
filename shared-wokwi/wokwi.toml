@@ -1,0 +1,12 @@
+[wokwi]
+version = 1
+# Build sketch.ino first. Arduino CLI must emit these names in build/.
+# The paths are relative to this file, as required by Wokwi for VS Code.
+firmware = "build/sketch.ino.bin"
+elf = "build/sketch.ino.elf"
+
+# Run python shared-wokwi/setup.py once after cloning to fetch the pinned
+# chip.wasm and chip.json. The JSON file is discovered from the WASM basename.
+[[chip]]
+name = "mcp23017"
+binary = "chip.wasm"

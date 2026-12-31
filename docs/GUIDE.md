@@ -69,25 +69,22 @@ Puis lancer `npm run dev`. En production, `VITE_API_BASE_URL` doit pointer vers 
 
 Le module jardin utilise une hystérésis : pompe ON sous 35 % d’humidité, OFF au-dessus de 60 %. Le module air signale PM2.5 ≥ 35 µg/m³ et revient au calme sous 25 µg/m³. L’assistant IA utilise la reconnaissance du navigateur (`SpeechRecognition`) et la synthèse vocale locale ; il faut autoriser le microphone et utiliser un navigateur compatible. Le transcrit est envoyé à `/api/assistant/chat` avec le jeton du compte, mais aucune donnée audio n’est envoyée à cette API. Les commandes passent ensuite par `/api/commands` et MQTT. Pour activer les réponses Gemini, renseigner `GEMINI_API_KEY` et `GEMINI_MODEL` uniquement dans le `.env` du backend ; sans clé, le backend utilise des réponses locales marquées. Le catalogue complet est dans [ASSISTANT.md](ASSISTANT.md).
 
-## 5. Wokwi avec HiveMQ ou un broker public TLS
+## 5. Projet Wokwi unique avec HiveMQ ou un broker public TLS
 
-Wokwi ne peut pas joindre directement un broker sur votre PC sans passerelle. Utiliser un broker accessible par Internet, par exemple HiveMQ Cloud ou un VPS.
+Le projet actif pour Haven et le legacy est [`shared-wokwi/`](../shared-wokwi/README.md) : un seul ESP32, deux clients MQTT et deux configurations distinctes. Wokwi ne peut pas joindre directement un broker sur votre PC sans passerelle ; utiliser un broker accessible par Internet, par exemple HiveMQ Cloud ou un VPS.
 
-1. Créer les comptes `esp32-groupe01` et `backend`, avec les droits de `broker/acl`.
-2. Copier `sketch.ino`, `diagram.json`, `libraries.txt` et un `secrets.h` local dans le projet Wokwi. Ne pas versionner `secrets.h`.
-3. Renseigner dans `secrets.h` l’hôte, le port TLS, l’identifiant MQTT et le mot de passe du broker.
-4. Installer les bibliothèques listées dans `firmware/libraries.txt`, puis compiler avec Arduino CLI ou l’IDE Arduino :
+1. Créer les comptes legacy `esp32-groupe01` et `backend`, avec les droits de `broker/acl`, et les comptes Haven séparés dans `haven/broker/`.
+2. Exécuter `python shared-wokwi/setup.py`, puis copier `shared-wokwi/secrets.h.example` vers `shared-wokwi/secrets.h`. Ne jamais versionner les secrets.
+3. Renseigner séparément les paramètres legacy (`MQTT_*`, TLS et `CA_CERT`) et Haven (`HAVEN_MQTT_*`). Ne pas recopier les identifiants ou le namespace de l’un dans l’autre.
+4. Installer les bibliothèques de `shared-wokwi/libraries.txt` et compiler avec Arduino CLI en suivant la commande du guide du projet partagé. Les fichiers attendus sont `shared-wokwi/build/sketch.ino.bin` et `.elf`.
+5. Dans VS Code, sélectionner `shared-wokwi/wokwi.toml` puis **Wokwi: Start Simulator**. Pour Wokwi en ligne, importer `shared-wokwi/diagram.json` ; pour `wokwi-cli`, utiliser les fichiers de chip préparés par `setup.py`.
+6. Configurer l’API legacy avec `MQTT_HOST`, `MQTT_PORT=8883`, `MQTT_CA` et `MQTT_BACKEND_PASSWORD` dans `.env`. Haven conserve son propre backend et ses variables `HAVEN_MQTT_*`.
 
-   ```bash
-   arduino-cli compile --fqbn esp32:esp32:esp32 --output-dir firmware/build firmware/sketch.ino
-   ```
+Dans la simulation, les boutons du panneau legacy sont sur le MCP23017 à l’adresse `0x22`. Le salon reste sur GPIO2 ; le ventilateur et la pompe sont sur les canaux 9/10 de l’expanseur `0x20`. Les sorties Haven sont sur `0x21`, avec les stores sur GPIO16/`RX2` et le portail sur GPIO25/`D25`. Les LED et relais sont des sorties : cliquer sur leur image ne génère pas de commande. Les règles de sécurité et les droits de chaque API restent inchangés.
 
-5. Vérifier que `firmware/build/sketch.ino.bin` et `.elf` existent, puis ouvrir `firmware/wokwi.toml` avec Wokwi CLI ou importer `diagram.json` sur wokwi.com. Le diagramme ajoute les neuf zones via un MCP23017 et un panneau de 14 boutons via un second MCP23017 (`0x21`) ; son chip externe épinglé doit être récupérable par l’éditeur en ligne. Pour Wokwi CLI, suivre la configuration `[[chip]]` dans `firmware/ROOM_LIGHTING.md`.
-6. Configurer l’API avec `MQTT_HOST`, `MQTT_PORT=8883`, `MQTT_CA` et `MQTT_BACKEND_PASSWORD` dans `.env`.
+Le circuit partage les huit capteurs physiques : sol sur **GPIO36 (`VP`)**, PM2.5 simulé sur **GPIO39 (`VN`)**, et les autres capteurs selon le catalogue. Le bus I²C utilise **SDA GPIO17/`TX2`**, **SCL GPIO15/`D15`** et des pull-ups de 4,7 kΩ. Les charges sont des LED basse tension de simulation, pas un circuit secteur. Le PM2.5 Wokwi reste un **proxy analogique**, pas un capteur PMS5003 certifié.
 
-Dans la simulation Wokwi en cours d’exécution, cliquer sur les boutons étiquetés du panneau de commande pour inverser les lumières, le ventilateur, la porte, le buzzer ou la pompe. Les LED et relais restent des sorties : leur image seule ne génère pas de commande. Chaque pression est debouncée et suivie d’une telemetry ; les règles de sécurité et les droits de l’API sont conservés. Le détail du câblage est dans [ROOM_LIGHTING.md](../firmware/ROOM_LIGHTING.md).
-
-Le circuit ajoute l’entrée analogique du sol sur **GPIO36 (`VP` Wokwi)** — représentée par un potentiomètre dans Wokwi, avec la même lecture et les mêmes seuils que le firmware —, une entrée analogique PM2.5 sur **GPIO39 (`VN` Wokwi)**, le relais de pompe sur **GPIO16 (`RX2` Wokwi)** et les neuf relais d’éclairage sur l’extension I²C (**SDA GPIO17/`TX2`, SCL GPIO15/`D15`**). Les charges du diagramme sont des LED basse tension de simulation, pas un circuit secteur. Le PM2.5 Wokwi est un **proxy analogique de simulation**, pas la certification d’un capteur PMS5003 réel ; sur matériel réel, prévoir le driver UART du capteur si disponible. Les topics restent `telemetry`, `commands`, `alerts`, `status`, `cards`, `rfid`, `ack` et `predictions`.
+Les topics legacy restent `iot/groupe01/telemetry`, `commands`, `alerts`, `status`, `cards`, `rfid`, `ack` et `predictions` ; Haven utilise exclusivement `haven/haven01/...`.
 
 `broker/hivemq.conf` est un modèle HiveMQ TLS, pas un secret ni une configuration validée pour toutes les versions. Adapter les keystores PKCS#12 et les propriétés d’authentification à la version du serveur, fournir les mots de passe par variables d’environnement et tester les refus ACL. Ne jamais désactiver TLS pour contourner un certificat invalide.
 

@@ -1,4 +1,9 @@
-# Éclairage par zone
+# Éclairage par zone — source legacy
+
+> Les adresses et le câblage ci-dessous décrivent le diagramme legacy autonome.
+> Le seul projet Wokwi actif est [`../shared-wokwi/`](../shared-wokwi/README.md) :
+> le panneau de boutons y est à `0x22`, le ventilateur et la pompe sont sur les
+> canaux 9/10 de `0x20`, et Haven utilise un troisième expanseur à `0x21`.
 
 La répartition des huit capteurs et de leurs 24 câbles est documentée dans
 [docs/DISTRIBUTED_SENSORS.md](../docs/DISTRIBUTED_SENSORS.md).

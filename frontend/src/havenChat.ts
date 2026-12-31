@@ -85,8 +85,26 @@ export function applyHavenChatCommand(command: HavenChatCommand, syncApi = true)
   if (!link || !link.values.includes(command.value)) return false;
   const state = useHome.getState();
   const id = command.device_id as DeviceId;
-  if (currentValue(state, id) === command.value) return true;
-  const apply = () => state.toggleDevice(id);
+  // Unlike the other binary devices, a partially open shade is not yet in the
+  // requested endpoint state. Do not mistake its threshold for an exact value.
+  const alreadyApplied = id === "shades"
+    ? (command.value === "open" ? state.shades.open >= 1 : state.shades.open <= 0)
+    : currentValue(state, id) === command.value;
+  if (alreadyApplied) return true;
+  const apply = () => {
+    if (id === "shades") {
+      // setShadesOpen also updates the Haven actuator through the store.
+      state.setShadesOpen(command.value === "open" ? 1 : 0);
+      return;
+    }
+    if (id === "gate") {
+      // The gate has exactly two states; toggle only when they differ.
+      const locked = command.value === "locked";
+      if (state.gate.locked !== locked) state.toggleDevice(id);
+      return;
+    }
+    state.toggleDevice(id);
+  };
   if (syncApi) apply();
   else runHavenLocalCommand(apply);
   return true;

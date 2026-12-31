@@ -84,3 +84,26 @@ test("local Haven chat answers sensors and applies catalog commands", async (t) 
   assert.equal(deviceIsOn(useHome.getState(), "pool"), !before);
   useHome.getState().toggleDevice("pool");
 });
+
+test("Haven chat applies exact gate and shades values, including partial shades", async (t) => {
+  const server = await loadFrontend(t);
+  const { useHome } = await server.ssrLoadModule("/src/store.ts");
+  const { applyHavenChatCommand } = await server.ssrLoadModule("/src/havenChat.ts");
+
+  useHome.getState().applyScene("evening");
+  assert.equal(useHome.getState().shades.open, 0.65);
+  assert.equal(applyHavenChatCommand({ device_id: "shades", value: "closed" }, false), true);
+  assert.equal(useHome.getState().shades.open, 0);
+
+  useHome.getState().setShadesOpen(0.2);
+  assert.equal(applyHavenChatCommand({ device_id: "shades", value: "closed" }, false), true);
+  assert.equal(useHome.getState().shades.open, 0);
+  assert.equal(applyHavenChatCommand({ device_id: "shades", value: "open" }, false), true);
+  assert.equal(useHome.getState().shades.open, 1);
+
+  assert.equal(useHome.getState().gate.locked, true);
+  assert.equal(applyHavenChatCommand({ device_id: "gate", value: "unlocked" }, false), true);
+  assert.equal(useHome.getState().gate.locked, false);
+  assert.equal(applyHavenChatCommand({ device_id: "gate", value: "locked" }, false), true);
+  assert.equal(useHome.getState().gate.locked, true);
+});

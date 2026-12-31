@@ -1,0 +1,7 @@
+MQTT
+ArduinoJson
+DHT sensor library
+MFRC522
+ESP32Servo
+Adafruit MCP23017 Arduino Library
+Adafruit BusIO

@@ -15,6 +15,10 @@ backups/
 firmware/secrets.h
 firmware/**/secrets.h
 haven/**/secrets.h
+shared-wokwi/secrets.h
+shared-wokwi/build/
+shared-wokwi/chip.wasm
+shared-wokwi/chip.json
 __pycache__/
 .venv/
 .venv-haven/
