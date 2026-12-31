@@ -16,12 +16,17 @@ deux projets actifs : utiliser uniquement `shared-wokwi/wokwi.toml` et
 - `sketch.ino` : firmware commun, avec deux clients MQTT indépendants ;
 - `wokwi.toml` : configuration Wokwi pour VS Code/CLI ;
 - `generate_diagram.py` : régénération et validation du diagramme ;
-- `setup.py` : récupération vérifiée du chip MCP23017 `v0.0.1` ;
+- `setup.py` : récupération vérifiée du chip MCP23017 `v0.0.1` et préparation de
+  trois variantes locales pour isoler l'état de chaque expander ;
 - `libraries.txt` : bibliothèques Arduino ;
 - `secrets.h.example` : modèle local à copier, jamais à committer.
 
-`chip.wasm`, `chip.json` et `build/` sont ignorés par Git. Le script `setup.py`
-les prépare localement sans demander de mot de passe ni de jeton.
+Les fichiers `chip.wasm`, `chip.json`, les trois paires de variantes MCP23017 et
+`build/` sont ignorés par Git. Le script `setup.py` les prépare localement sans
+demander de mot de passe ni de jeton. Les variantes utilisent le même binaire
+épinglé mais des noms de chip distincts : le modèle upstream conserve son état
+dans une variable globale, qui ne permet pas d'utiliser trois instances sous un
+nom unique.
 
 ## 1. Cloner et préparer dans VS Code
 
@@ -63,10 +68,12 @@ arduino-cli compile --fqbn esp32:esp32:esp32 \
 Vérifier la présence de `shared-wokwi/build/sketch.ino.bin` et
 `shared-wokwi/build/sketch.ino.elf` avant de lancer la simulation.
 
-Pour le chip externe local, `python shared-wokwi/setup.py --check` vérifie les
-empreintes SHA-256 des deux fichiers. L'éditeur Wokwi en ligne peut résoudre la
-dépendance `chip-mcp23017` inscrite dans `diagram.json` ; pour `wokwi-cli`, les
-fichiers préparés par `setup.py` et la section `[[chip]]` sont nécessaires.
+Pour le chip externe local, `python shared-wokwi/setup.py --check` vérifie
+l'empreinte SHA-256 des artefacts upstream ainsi que les trois paires locales.
+Les trois types du diagramme correspondent aux trois entrées `[[chip]]` de
+`wokwi.toml`. La simulation locale Wokwi exige les fichiers préparés par
+`setup.py` ; le fonctionnement de l'éditeur Wokwi en ligne avec ces variantes
+n'est pas établi.
 
 ## 3. Séparation Haven / legacy
 

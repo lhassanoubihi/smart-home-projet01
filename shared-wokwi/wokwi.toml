@@ -5,8 +5,16 @@ version = 1
 firmware = "build/sketch.ino.bin"
 elf = "build/sketch.ino.elf"
 
-# Run python shared-wokwi/setup.py once after cloning to fetch the pinned
-# chip.wasm and chip.json. The JSON file is discovered from the WASM basename.
+# The upstream chip uses one global state per chip name. These aliases isolate
+# the three expander instances while keeping the same pinned WASM implementation.
 [[chip]]
-name = "mcp23017"
-binary = "chip.wasm"
+name = "room-mcp23017"
+binary = "room-mcp23017.wasm"
+
+[[chip]]
+name = "haven-mcp23017"
+binary = "haven-mcp23017.wasm"
+
+[[chip]]
+name = "command-mcp23017"
+binary = "command-mcp23017.wasm"

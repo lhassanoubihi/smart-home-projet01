@@ -145,7 +145,7 @@
       "attrs": {}
     },
     {
-      "type": "chip-mcp23017",
+      "type": "chip-room-mcp23017",
       "id": "room_relay_expander",
       "left": 600,
       "top": -360,
@@ -415,7 +415,7 @@
       }
     },
     {
-      "type": "chip-mcp23017",
+      "type": "chip-command-mcp23017",
       "id": "command_input_expander",
       "left": 1500,
       "top": -360,
@@ -576,7 +576,7 @@
       }
     },
     {
-      "type": "chip-mcp23017",
+      "type": "chip-haven-mcp23017",
       "id": "haven_relay_expander",
       "left": 1500,
       "top": -700,
@@ -2244,7 +2244,5 @@
       []
     ]
   ],
-  "dependencies": {
-    "chip-mcp23017": "github:mohankumargupta/wokwi-mcp23017@v0.0.1"
-  }
+  "dependencies": {}
 }

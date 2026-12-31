@@ -19,6 +19,8 @@ shared-wokwi/secrets.h
 shared-wokwi/build/
 shared-wokwi/chip.wasm
 shared-wokwi/chip.json
+shared-wokwi/*-mcp23017.wasm
+shared-wokwi/*-mcp23017.json
 __pycache__/
 .venv/
 .venv-haven/
